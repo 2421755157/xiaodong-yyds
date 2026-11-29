@@ -1523,10 +1523,6 @@ export const SPOT_IMAGES_DB = {
   "img/baike/ea819ca5cb41be3c.jpg",
   3
  ],
- "古城": [
-  "img/baike/54b8368a7ae2aa83.jpg",
-  3
- ],
  "古堰画乡": [
   "img/baike/d6c1c6a56c240393.jpg",
   3
@@ -1929,10 +1925,6 @@ export const SPOT_IMAGES_DB = {
  ],
  "垓下遗址": [
   "img/baike/8086f728c0f6a612.jpg",
-  3
- ],
- "城墙": [
-  "img/baike/ea9b1a1a8290ec27.jpg",
   3
  ],
  "城子山": [
@@ -4487,10 +4479,6 @@ export const SPOT_IMAGES_DB = {
   "img/baike/f2feafa4bdc2adf5.jpg",
   3
  ],
- "温泉": [
-  "img/baike/00cc0137ff85a3fb.jpg",
-  3
- ],
  "渭河源": [
   "img/baike/d419be2476bd7f50.jpg",
   3
@@ -4517,14 +4505,6 @@ export const SPOT_IMAGES_DB = {
  ],
  "湖北|荆州|关帝庙": [
   "img/baike/aab6f147fcbee1d1.jpg",
-  3
- ],
- "湖北|荆州|博物馆": [
-  "img/baike/4a95afa25ed4f5c2.jpg",
-  3
- ],
- "湖北|鄂州|博物馆": [
-  "img/baike/268683006e8edfed.jpg",
   3
  ],
  "湖北|鄂州|莲花山": [
@@ -5579,10 +5559,6 @@ export const SPOT_IMAGES_DB = {
   "img/baike/f7487cfeeba32337.jpg",
   3
  ],
- "老街": [
-  "img/baike/33baa40a05fd40d9.jpg",
-  3
- ],
  "老顶山": [
   "img/baike/e9d92ed05a84b138.jpg",
   3
@@ -5789,10 +5765,6 @@ export const SPOT_IMAGES_DB = {
  ],
  "荆州古城": [
   "img/baike/a44a1fbd3d105323.jpg",
-  3
- ],
- "草原": [
-  "img/baike/18684c86d45f577e.jpg",
   3
  ],
  "草原天路": [
@@ -7538,5 +7510,33 @@ export const SPOT_IMAGES_DB = {
  "安徽|铜陵|凤凰山": [
   "img/baike/f7d338a9ead2d6e0.jpg",
   2
+ ],
+ "荆州博物馆": [
+  "img/baike/50887f566d4534b5.jpg",
+  3
+ ],
+ "鄂州市博物馆": [
+  "img/baike/19f4936d81ca4bcd.jpg",
+  3
+ ],
+ "北海老街": [
+  "img/baike/41519fd5c363ec9e.jpg",
+  3
+ ],
+ "咸宁温泉谷": [
+  "img/baike/a807a73a2788bcf1.jpg",
+  3
+ ],
+ "大理古城": [
+  "img/baike/096f5fb3bacf888f.jpg",
+  3
+ ],
+ "那曲草原": [
+  "img/baike/412d5a113daa786a.jpg",
+  3
+ ],
+ "西安城墙": [
+  "img/baike/6da5266c79116561.jpg",
+  3
  ]
 };

@@ -181,10 +181,6 @@ export const GALLERY_SHARD_13 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t043405a36196838bdd.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01e7fc2a40a79de005.jpg"
  ],
- "老街": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t040fd2b24cc6fac924.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t018818e93008ead0f3.jpg"
- ],
  "花山岩画": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04b146cce03552a2b8.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01d3f17f1f4747a8ef.jpg"
@@ -270,5 +266,9 @@ export const GALLERY_SHARD_13 = {
  "龙脊梯田": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01c90dd5227e48cce1.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01720c485bb05308fe.jpg"
+ ],
+ "北海老街": [
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t040fd2b24cc6fac924.jpg",
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t018818e93008ead0f3.jpg"
  ]
 };

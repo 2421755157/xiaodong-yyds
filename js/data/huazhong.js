@@ -198,7 +198,7 @@ export const HUAZHONG = [
       { n: '荆州', desc: '古城，三国。', cover: 'linear-gradient(135deg,#4a4a3a,#7a7a5a)',
         spots: [
           { n: '荆州古城', t: 'ruin', d: '三国重镇。' },
-          { n: '博物馆', t: 'park', d: '楚文化。' },
+          { n: '荆州博物馆', t: 'park', d: '楚文化。' },
           { n: '关帝庙', t: 'temple', d: '关羽。' },
           { n: '楚王车马阵', t: 'ruin', d: '熊家冢。' },
           { n: '洪湖', t: 'water', d: '湿地。' },
@@ -229,7 +229,7 @@ export const HUAZHONG = [
         ] },
       { n: '咸宁', desc: '温泉，桂花。', cover: 'linear-gradient(135deg,#3a5a3a,#6a8a6a)',
         spots: [
-          { n: '温泉', t: 'park', d: '地热。' },
+          { n: '咸宁温泉谷', t: 'park', d: '地热。' },
           { n: '赤壁', t: 'ruin', d: '武赤壁。' },
           { n: '九宫山', t: 'mountain', d: '道教。' },
           { n: '隐水洞', t: 'mountain', d: '溶洞。' },
@@ -257,7 +257,7 @@ export const HUAZHONG = [
           { n: '莲花山', t: 'mountain', d: '元极。' },
           { n: '梁子湖', t: 'water', d: '武昌鱼。' },
           { n: '观音阁', t: 'temple', d: '江心。' },
-          { n: '博物馆', t: 'park', d: '吴文化。' },
+          { n: '鄂州市博物馆', t: 'park', d: '吴文化。' },
         ] },
     ] },
   { n: '湖南', c: '湘', cap: '长沙', cover: 'linear-gradient(135deg,#3a5a4a,#6a8a5a,#a8d89a)',

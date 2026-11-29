@@ -279,7 +279,7 @@ export const XINAN = [
         spots: [
           { n: '洱海', t: 'water', d: '风花雪月。' },
           { n: '苍山', t: 'mountain', d: '十九峰。' },
-          { n: '古城', t: 'town', d: '南诏。' },
+          { n: '大理古城', t: 'town', d: '南诏。' },
           { n: '崇圣寺三塔', t: 'temple', d: '大理国。' },
           { n: '双廊', t: 'town', d: '渔村。' },
         ] },
@@ -446,7 +446,7 @@ export const XINAN = [
           { n: '羌塘', t: 'mountain', d: '无人区。' },
           { n: '色林措', t: 'water', d: '西藏最大湖。' },
           { n: '赞丹寺', t: 'temple', d: '小布达拉宫。' },
-          { n: '草原', t: 'mountain', d: '赛马节。' },
+          { n: '那曲草原', t: 'mountain', d: '赛马节。' },
         ] },
       { n: '昌都', desc: '康巴，茶马。', cover: 'linear-gradient(135deg,#4a3a3a,#7a5a5a)',
         spots: [

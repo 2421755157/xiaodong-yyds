@@ -1480,10 +1480,6 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t015d3052b2068e77e9.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01f69ff0ff69efaf4b.jpg"
  ],
- "古城": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t0171c17648a15fb911.jpg",
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t015b6184bc2b3cfa1b.jpg"
- ],
  "古堰画乡": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t012becfa5aaefcd1d0.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01d3cd632edb7e4ac2.jpg"
@@ -1874,10 +1870,6 @@ export const SPOT_GALLERY_DB = {
  "垓下遗址": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04aebfaac3e19d75a2.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t034c81f66ab77e4570.jpg"
- ],
- "城墙": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01af5f56a920e6b5c9.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0178d6a518e5b6e324.jpg"
  ],
  "城子山": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01c57ce681ed149a43.jpg",
@@ -2656,6 +2648,10 @@ export const SPOT_GALLERY_DB = {
  "山西|临汾|壶口瀑布": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01d023feedbd69bbf2.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t018803cce687757abf.jpg"
+ ],
+ "山西|吕梁|杏花村": [
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0125df9a0c11f3e8be.jpg",
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01145c85a2f8f60734.jpg"
  ],
  "山西博物院": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04bf4379b199e54e5a.jpg",
@@ -4356,10 +4352,6 @@ export const SPOT_GALLERY_DB = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t04c45e303aba49a335.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01d2a397106aa1f123.jpg"
  ],
- "温泉": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0162d0cb2232a03e04.jpg",
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01627fdee97711bc45.jpg"
- ],
  "渭河源": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t04967a0b02beed730f.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01bdf0ea2c17f0584f.jpg"
@@ -4387,13 +4379,6 @@ export const SPOT_GALLERY_DB = {
  "湖北|荆州|关帝庙": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t011c610c91392690da.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01af0bfd52efc3f936.jpg"
- ],
- "湖北|荆州|博物馆": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t04fc9ce7b83df428ef.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t015bc901958f952149.jpg"
- ],
- "湖北|鄂州|博物馆": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01203cd02fdc6e9ce9.jpg"
  ],
  "湖北|鄂州|莲花山": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t040eb2fa3cf3193798.jpg",
@@ -5436,10 +5421,6 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t049ae76807a4ee8c39.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01ea7b242cc9e46785.jpg"
  ],
- "老街": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t040fd2b24cc6fac924.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t018818e93008ead0f3.jpg"
- ],
  "老顶山": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0195912cd590bf36c0.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t017d957373699b0e49.jpg"
@@ -5642,10 +5623,6 @@ export const SPOT_GALLERY_DB = {
  "荆州古城": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01be9c703850741460.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t012baa394bed9fe41b.jpg"
- ],
- "草原": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04b029e411ff9c82c6.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04ca393e917274f049.jpg"
  ],
  "草原天路": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t040f550b0c52c9f73f.jpg",
@@ -6390,6 +6367,9 @@ export const SPOT_GALLERY_DB = {
  ],
  "铁山寺": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t012628c1a77fc2d25e.jpg"
+ ],
+ "铁西森林公园": [
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t038378e4eee982ec78.jpg"
  ],
  "铜官山": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t043976d48c8c5e2fe9.jpg",
@@ -7331,5 +7311,36 @@ export const SPOT_GALLERY_DB = {
  "特克斯八卦城": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01277ff485f8ad7c18.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t010c5b5435d1690fd3.jpg"
+ ],
+ "甘肃|临夏|枣园": [
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t018360f943121c6ac3.jpg",
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01d793a60ec20e124d.jpg"
+ ],
+ "安徽|铜陵|凤凰山": [
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01062c261254a076be.jpg",
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01924821129b527d22.jpg"
+ ],
+ "荆州博物馆": [
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t015bc901958f952149.jpg",
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01d2f3dfcc6b7bc31a.jpg"
+ ],
+ "鄂州市博物馆": [
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01203cd02fdc6e9ce9.jpg"
+ ],
+ "北海老街": [
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t040fd2b24cc6fac924.jpg",
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t018818e93008ead0f3.jpg"
+ ],
+ "大理古城": [
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t0171c17648a15fb911.jpg",
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t015b6184bc2b3cfa1b.jpg"
+ ],
+ "那曲草原": [
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t04554986432e5d0318.jpg",
+  "https://p5.ssl.qhimgs1.com/dr/720_720_/t04bd80859e3d8610cf.jpg"
+ ],
+ "西安城墙": [
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01af5f56a920e6b5c9.jpg",
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t016f9f78377fdf86d0.jpg"
  ]
 };

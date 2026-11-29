@@ -282,5 +282,9 @@ export const GALLERY_SHARD_24 = {
  "黄河铁桥": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01abc7bef0cd3d65e1.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t016d0e4a7688a7e9f0.jpg"
+ ],
+ "甘肃|临夏|枣园": [
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t018360f943121c6ac3.jpg",
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01d793a60ec20e124d.jpg"
  ]
 };

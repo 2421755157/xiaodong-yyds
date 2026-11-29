@@ -37,4 +37,4 @@ export const GALLERY_SHARD_OF = {
  "黑龙江": 33
 };
 
-export const GALLERY_SPOT_COUNT = 1870;
+export const GALLERY_SPOT_COUNT = 1873;

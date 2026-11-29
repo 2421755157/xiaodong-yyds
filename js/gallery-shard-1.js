@@ -59,10 +59,6 @@ export const GALLERY_SHARD_1 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t018b5adfe1c464a599.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0151ec54f5521fc7c0.jpg"
  ],
- "古城": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t0171c17648a15fb911.jpg",
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t015b6184bc2b3cfa1b.jpg"
- ],
  "和顺": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01e85fdf4f4eaeea23.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04302404e3c72683b4.jpg"
@@ -338,5 +334,9 @@ export const GALLERY_SHARD_1 = {
  ],
  "龙王塘": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t017f9ed39ae4a9be88.jpg"
+ ],
+ "大理古城": [
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t0171c17648a15fb911.jpg",
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t015b6184bc2b3cfa1b.jpg"
  ]
 };

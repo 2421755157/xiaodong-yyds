@@ -1114,6 +1114,54 @@ try:
 except Exception as e:
     problems.append('省份简介库校验失败（%s）' % e)
 
+# 29) 景点名不能是「泛称裸词」
+#     景点名同时是全站检索词：抓简介、抓图、拼音索引、搜索都以它为输入。
+#     目录里写一个光秃秃的「城墙」，百科只能返回「城墙」这个概念 —— 简介在讲
+#     古代防御设施、主图是从泰安望泰山、历史沿革是城墙通论；「温泉」抓到新疆
+#     温泉县的照片，「古城」抓到丽江，照片还有「草原」配的是蒙古草原和玉龙雪山
+#     全景。省市的地区校验挡得住「别省」，挡不住「同一个词条的通用概念」：
+#     页面有字有图，全是别的对象，比缺图更难发现。
+#     唯一的解法是让名字唯一指向本地那处（西安城墙 / 大理古城 / 那曲草原）。
+#     清单与旧资料处置见 data/spot_renames.json + tools/rename_spots.py。
+#     个别名字确有理由（如按地名命名的城市公园），记在 data/spot_name_ok.json。
+_GENERIC_NAMES = {
+    '博物馆', '温泉', '古城', '老街', '城墙', '草原', '公园', '古镇', '广场',
+    '动物园', '植物园', '步行街', '湿地', '溶洞', '瀑布', '峡谷', '长城',
+    '森林公园', '湿地公园', '地质公园', '水上乐园', '纪念馆', '美术馆', '海洋馆',
+    '风景区', '景区', '度假区', '寺', '庙', '塔', '湖', '山', '岛', '街',
+}
+
+
+def _generic_name(name):
+    """泛称裸词的判定。单独抽出来是为了能在下面做正反例自检。"""
+    return name if name in _GENERIC_NAMES else ''
+
+
+try:
+    _gn_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'),
+                                  encoding='utf-8'))
+    _gn_ok_src = os.path.join(ROOT, 'data', 'spot_name_ok.json')
+    _gn_ok = json.load(io.open(_gn_ok_src, encoding='utf-8')) if os.path.exists(_gn_ok_src) else {}
+    # 自检：闸门必须真的能抓到已知的坏名，又能放过带限定词的好名，
+    # 否则改了正则/词表就会静默失效（这条检查本身变成摆设）。
+    _gn_selftest = (_generic_name('城墙') == '城墙'
+                    and not _generic_name('西安城墙')
+                    and not _generic_name('咸宁温泉谷'))
+    _gn_bad = []
+    for _s in _gn_spots:
+        _nm = _s.get('name', '')
+        if _generic_name(_nm) and _nm not in _gn_ok:
+            _gn_bad.append('%s|%s|%s' % (_s.get('prov', ''), _s.get('city', ''), _nm))
+    if not _gn_selftest:
+        problems.append('泛称景点名检查自检失败（正反例判定不对）—— 闸门已失效')
+    if _gn_bad:
+        problems.append('景点名是泛称裸词 %d 处（%s）—— 这种名字只能搜到词条概念，'
+                        '简介/主图会挂别的对象；改成真名并按 data/spot_renames.json '
+                        '的格式迁移旧资料（tools/rename_spots.py）'
+                        % (len(_gn_bad), '、'.join(_gn_bad[:3])))
+except Exception as e:
+    problems.append('泛称景点名校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

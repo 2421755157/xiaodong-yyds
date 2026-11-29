@@ -156,10 +156,6 @@ export const GALLERY_SHARD_21 = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t040e30176199e5e615.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01c72371a4ca59a0d1.jpg"
  ],
- "温泉": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0162d0cb2232a03e04.jpg",
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01627fdee97711bc45.jpg"
- ],
  "湖北|武汉|东湖": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t0153618a20ad9e7a8d.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0189cb9773d2d90434.jpg"
@@ -167,13 +163,6 @@ export const GALLERY_SHARD_21 = {
  "湖北|荆州|关帝庙": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t011c610c91392690da.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01af0bfd52efc3f936.jpg"
- ],
- "湖北|荆州|博物馆": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t04fc9ce7b83df428ef.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t015bc901958f952149.jpg"
- ],
- "湖北|鄂州|博物馆": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01203cd02fdc6e9ce9.jpg"
  ],
  "湖北|鄂州|莲花山": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t040eb2fa3cf3193798.jpg",
@@ -290,5 +279,12 @@ export const GALLERY_SHARD_21 = {
  "龟峰山": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t013673deb476cc5589.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t048703c3c06e022583.jpg"
+ ],
+ "荆州博物馆": [
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t015bc901958f952149.jpg",
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01d2f3dfcc6b7bc31a.jpg"
+ ],
+ "鄂州市博物馆": [
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01203cd02fdc6e9ce9.jpg"
  ]
 };

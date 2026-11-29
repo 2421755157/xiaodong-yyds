@@ -121,10 +121,6 @@ export const GALLERY_SHARD_26 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04448b7640f6e2c1b6.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t04b45a1bc50a4bdc1f.jpg"
  ],
- "草原": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04b029e411ff9c82c6.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04ca393e917274f049.jpg"
- ],
  "萨迦寺": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01f2fad99024814056.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t040eddc587fa58cfcf.jpg"
@@ -143,5 +139,9 @@ export const GALLERY_SHARD_26 = {
  "鲁朗": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t0451a8293feb723d65.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t015fa21230ea6dc800.jpg"
+ ],
+ "那曲草原": [
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t04554986432e5d0318.jpg",
+  "https://p5.ssl.qhimgs1.com/dr/720_720_/t04bd80859e3d8610cf.jpg"
  ]
 };

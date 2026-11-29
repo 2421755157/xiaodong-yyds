@@ -72,6 +72,10 @@ export const GALLERY_SHARD_11 = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01d023feedbd69bbf2.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t018803cce687757abf.jpg"
  ],
+ "山西|吕梁|杏花村": [
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0125df9a0c11f3e8be.jpg",
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01145c85a2f8f60734.jpg"
+ ],
  "山西博物院": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04bf4379b199e54e5a.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04b3687c7eb6c42c6b.jpg"

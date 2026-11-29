@@ -1185,6 +1185,41 @@ await test('省份简介: 每张省卡都有文案可显示（词条或手写兜
   assert.deepEqual(blank.map(p => p.n), [], '这些省的卡片会没有文案');
 });
 
+// ─────────────────── 改名景点（泛称裸名） ───────────────────
+// 景点名就是检索词：叫「城墙」的景点，百科只能给「城墙」这个概念（主图还是
+// 从泰安望泰山），叫「温泉」给的是新疆温泉县。改名之后必须重新抓资料，
+// 否则页面会退化成只剩手写的一句话 —— 这两条守的就是「改了名没补资料」。
+const RENAMES = JSON.parse(readFileSync(new URL('../data/spot_renames.json', import.meta.url), 'utf8')).renames;
+const SPOTS = JSON.parse(readFileSync(new URL('../data/spots_uniq.json', import.meta.url), 'utf8'));
+
+await test('改名景点: 旧泛称名已从景点索引消失，新名都在', async () => {
+  const names = new Set(SPOTS.map(s => s.name));
+  const alive = RENAMES.filter(r => names.has(r.to)).map(r => r.to);
+  assert.equal(alive.length, RENAMES.length,
+    '这些新名没进索引：' + RENAMES.map(r => r.to).filter(n => !names.has(n)).join('、'));
+  // 旧名可能另有合法景点在用（例如别的城市的「古城」），只报同一个省市里的残名
+  const stale = RENAMES.filter(r => {
+    const [prov, city, old] = r.key.split('|');
+    return SPOTS.some(s => s.name === old && s.prov === prov && s.city === city);
+  }).map(r => r.key);
+  assert.deepEqual(stale, [], '这些旧泛称名还在：' + stale.join('、'));
+});
+
+await test('改名景点: 每处都有简介与主图（改名后必须补资料）', async () => {
+  const desc = {};
+  for (let i = 0; i < 8; i++) {
+    const m = await import('../js/spot-desc-shard-' + i + '.js');
+    Object.assign(desc, m['DESC_SHARD_' + i]);
+  }
+  const { SPOT_IMAGES_DB } = await import('../js/spot-images-db.js');
+  const missing = RENAMES.filter(r => {
+    const d = desc[r.to] || desc[r.key];
+    const img = SPOT_IMAGES_DB[r.to] || SPOT_IMAGES_DB[r.key];
+    return !d || !img || !img[0];
+  }).map(r => r.to);
+  assert.deepEqual(missing, [], '这些改名景点仍缺简介或主图：' + missing.join('、'));
+});
+
 // ─────────────────────────── 汇总 ───────────────────────────// 注意：不要写 '\n通过 %d，失败 %d' % (...) ——
 // 全角逗号会让 util.format 把 %d 当字面量，整行输出成 NaN。
 console.log('\n通过 ' + passed + '，失败 ' + failed + '，跳过 ' + skipped);

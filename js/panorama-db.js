@@ -339,13 +339,6 @@ export const PANORAMA_DB = {
   "w": 8960,
   "h": 1677
  },
- "草原": {
-  "url": "https://upload.wikimedia.org/wikipedia/commons/0/02/%E7%8E%89%E9%BE%99%E9%9B%AA%E5%B1%B1%E3%80%81%E8%8D%89%E5%8E%9F%E5%85%A8%E6%99%AF%E5%9B%BE_-_panoramio.jpg",
-  "type": "wide",
-  "title": "File:玉龙雪山、草原全景图 - panoramio.jpg",
-  "w": 7776,
-  "h": 2262
- },
  "文庙": {
   "url": "https://upload.wikimedia.org/wikipedia/commons/4/46/%E8%92%99%E8%87%AA%E6%96%87%E5%BA%99_2024-08-25_01.jpg",
   "type": "wide",
@@ -415,13 +408,6 @@ export const PANORAMA_DB = {
   "title": "File:科技园 武汉大学 大全景 (2013-08-12) - panoramio.jpg",
   "w": 4999,
   "h": 1448
- },
- "温泉": {
-  "url": "https://upload.wikimedia.org/wikipedia/commons/5/51/Beppu_Kannawa_Panorama_01.jpg",
-  "type": "wide",
-  "title": "File:Beppu Kannawa Panorama 01.jpg",
-  "w": 5400,
-  "h": 1600
  },
  "西山": {
   "url": "https://upload.wikimedia.org/wikipedia/commons/4/4e/%E8%A5%BF%E5%B1%B1%E9%AB%98%E5%8E%9F%E3%82%AD%E3%83%A3%E3%83%B3%E3%83%97%E5%A0%B4%E5%85%A8%E6%99%AF.jpg",

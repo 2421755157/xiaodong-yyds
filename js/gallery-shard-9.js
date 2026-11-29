@@ -313,5 +313,9 @@ export const GALLERY_SHARD_9 = {
  "龙湖公园": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01606aa3a9150e4d38.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04a5caef1155a33210.jpg"
+ ],
+ "安徽|铜陵|凤凰山": [
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01062c261254a076be.jpg",
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01924821129b527d22.jpg"
  ]
 };

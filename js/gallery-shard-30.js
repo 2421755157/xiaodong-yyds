@@ -45,10 +45,6 @@ export const GALLERY_SHARD_30 = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01513474c809424508.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01a37fb5c6af88b40c.jpg"
  ],
- "城墙": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01af5f56a920e6b5c9.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0178d6a518e5b6e324.jpg"
- ],
  "大唐不夜城": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01156f79d1490adb73.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t018a384c3c47fa6b78.jpg"
@@ -226,5 +222,9 @@ export const GALLERY_SHARD_30 = {
  "黎坪": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04dd281608df823e28.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t04a3fe01bbd6ad130d.jpg"
+ ],
+ "西安城墙": [
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01af5f56a920e6b5c9.jpg",
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t016f9f78377fdf86d0.jpg"
  ]
 };

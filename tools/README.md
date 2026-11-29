@@ -34,6 +34,8 @@ tools/
 ├── fix_remote_images.py   修图库：死链主图补本地图、CDN 原图换 720px 缩放地址
 ├── fix_bad_subject.py    换掉「主图挂错对象」的照片（清单 img_subject_fix.json，幂等；
 │                          重名景点用 piped 写分城键，否则导出层会整条丢掉）
+├── rename_spots.py       景点改名（泛称裸名 → 真名）：清单 spot_renames.json，
+│                          按「城市块 + spots 数组」定位改名，旧键资料逐条 keep/drop
 ├── fix_dup_images.py      重名景点分城抓图（西湖/东湖这类按「省|市|名」各存一张）
 ├── build_home_stats.mjs   导出首页统计常量（省得首屏为 4 个数字拉 800KB 的库）
 ├── fill_missing_desc.py   补维基通道没抓到的简介（走百科 openapi + 城市一致性校验）
@@ -47,7 +49,7 @@ tools/
 ├── fetch_coords.py       抓景点坐标 → js/coords-db.js（维基 + Wikidata + Photon，无需密钥）
 ├── resolve_disambig.py   消歧义词条重定向（「盘山可以指：…」→ 正确条目）
 ├── check_integrity.py    静态集成检查（DOM id / import 路径 / 导出名 / 数据闸门）
-└── e2e_check.mjs         端到端测试（CDP 直连浏览器，138 项交互断言）
+└── e2e_check.mjs         端到端测试（CDP 直连浏览器，161 项交互断言）
 
 data/                     原始缓存（断点续跑用，可直接提交进仓库）
 ├── spots_uniq.json        1891 个去重景点索引
@@ -57,6 +59,7 @@ data/                     原始缓存（断点续跑用，可直接提交进仓
 ├── coords.json            景点坐标原始数据（重名景点按「省|市|名」分键）
 ├── coords_tried.json      查过但确实没有坐标的键（下轮不再重复请求）
 ├── img_db.json            图片原始数据（含补充图组）
+├── spot_renames.json      景点改名清单（泛称裸名 → 真名；旧键资料 keep/drop 逐条写明）
 └── spot_city_owners.json  景点归属裁定表（一处景观只挂一座城市，check #17 校验）
 ```
 
@@ -64,7 +67,7 @@ data/                     原始缓存（断点续跑用，可直接提交进仓
 
 ```bash
 python tools/check_integrity.py    # 0 个问题才提交
-node tools/e2e_check.mjs           # 106/106 才提交（需先起服务与浏览器调试端口）
+node tools/e2e_check.mjs           # 161/161 才提交（需先起服务与浏览器调试端口）
 ```
 它会检查：JS 里引用的每个 `$('#id')` 在 index.html 里是否存在、
 每条 `import` 路径是否有对应文件、每个具名导入在目标文件里是否真的被导出
@@ -432,6 +435,29 @@ python tools/fetch_descriptions.py --export-only
 python tools/fetch_long_desc.py --export-only
 node tools/build_home_stats.mjs
 ```
+
+### 景点名不能是泛称裸词（11-29）
+
+景点名就是全站的检索词：抓简介、抓图、拼音索引、搜索都拿它当输入。目录里写一个
+光秃秃的「城墙」，百科只会返回**概念本身**——简介在讲古代防御设施、历史沿革是城墙
+通论、主图是从泰安望泰山；「温泉」抓到新疆温泉县的照片，「古城」抓到丽江古城，
+「草原」甚至配了一张同名山水画《雪山草原》和玉龙雪山全景。地区的省市校验挡得住
+「别省」，挡不住「同一个词条的通用概念」：页面有字有图，全是别的对象，比缺图更难发现。
+
+七处已于 11-29 改成真名（荆州博物馆 / 鄂州市博物馆 / 咸宁温泉谷 / 大理古城 /
+北海老街 / 西安城墙 / 那曲草原）。旧键上的资料不一定都对，逐条判断后迁移或丢弃：
+
+```bash
+python tools/rename_spots.py --dry-run     # 清单 data/spot_renames.json，每条写明 keep/drop
+python tools/rename_spots.py               # 改名 + 迁移/清理旧键（幂等）
+node tools/build-spot-index.mjs            # 索引必须重建，否则新名不在库里
+python tools/fetch_baike_api.py --names "西安城墙,大理古城"   # 按新名重抓
+python tools/download_baike_img.py && python tools/merge_baike.py --names "西安城墙,大理古城"
+```
+
+`check_integrity.py` 第 29 项守这条（泛称词表 + 正反例自检），确有理由的名字
+（如按地名命名的城市公园）记进 `data/spot_name_ok.json`；`unit_test.mjs` 另守
+「改名后必须补资料」——只改名不重抓，页面会退化成只剩手写的一句话。
 
 ### 简介「真空通过」地域校验的三类脏数据（11-18）
 
