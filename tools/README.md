@@ -18,7 +18,7 @@ tools/
 ├── common.py              公共模块：代理、清洗、相关性判定、敏感词过滤
 ├── build-spot-index.mjs   从 js/china-data.js 生成景点/省市索引
 ├── fetch_descriptions.py  抓简介（景点 + 省市）→ spot-desc-db.js / region-desc-db.js
-│                          （导出后自动重跑 shard_desc.py）
+│                          （导出后自动重跑 shard_desc.py；region 只导出省份条目）
 ├── shard_desc.py         简介库按省切 8 片 → js/spot-desc-shard-*.js（列表/详情只下一片）
 ├── fetch_images.py        抓照片（主图 / 补充图组）→ data/img_db.json
 ├── fetch_baike_api.py     ★ 主通道：百科 openapi 摘要 + 360 图搜照片（无需浏览器）
@@ -53,7 +53,7 @@ data/                     原始缓存（断点续跑用，可直接提交进仓
 ├── spots_uniq.json        1891 个去重景点索引
 ├── regions_uniq.json      388 个省市索引
 ├── desc_db.json           景点简介原始数据
-├── region_db.json         省市简介原始数据
+├── region_db.json         省市简介原始数据（含 348 条城市词条：前端不上屏，未导出）
 ├── coords.json            景点坐标原始数据（重名景点按「省|市|名」分键）
 ├── coords_tried.json      查过但确实没有坐标的键（下轮不再重复请求）
 ├── img_db.json            图片原始数据（含补充图组）

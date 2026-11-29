@@ -1166,6 +1166,25 @@ await test('存储配额: 老存档没有 coverOrder 也能按封面键序淘汰
   assert.ok(!st.getCover('old1'), '没有键序时应按对象键序淘汰最旧的那张');
 });
 
+// ─────────────────────── 省份简介库 ───────────────────────
+// 省卡文案来自 js/region-desc-db.js（键 "p:省名"）。城市卡用的是 js/data 里
+// 手写的那一句，所以城市键不该再出现在这份库里 —— 出现了也查不到，只会在
+// 每次进站时白下 94KB（cityDesc 当年查的是 "p:省|市"，前缀就对不上）。
+await test('省份简介: 每个键都能被前端省名查到（无城市键/幽灵键）', async () => {
+  const { REGION_DESC_DB } = await import('../js/region-desc-db.js');
+  const keys = Object.keys(REGION_DESC_DB);
+  assert.ok(keys.length >= 30, '省份条目应 ≥30 条，实际 ' + keys.length);
+  const names = new Set(PROVINCES.map(p => p.n));
+  const bad = keys.filter(k => !k.startsWith('p:') || k.includes('|') || !names.has(k.slice(2)));
+  assert.deepEqual(bad, [], '这些键前端永远查不到：' + bad.slice(0, 5).join('、'));
+});
+
+await test('省份简介: 每张省卡都有文案可显示（词条或手写兜底）', async () => {
+  const { REGION_DESC_DB } = await import('../js/region-desc-db.js');
+  const blank = PROVINCES.filter(p => !(REGION_DESC_DB['p:' + p.n] || p.desc));
+  assert.deepEqual(blank.map(p => p.n), [], '这些省的卡片会没有文案');
+});
+
 // ─────────────────────────── 汇总 ───────────────────────────// 注意：不要写 '\n通过 %d，失败 %d' % (...) ——
 // 全角逗号会让 util.format 把 %d 当字面量，整行输出成 NaN。
 console.log('\n通过 ' + passed + '，失败 ' + failed + '，跳过 ' + skipped);

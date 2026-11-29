@@ -1074,6 +1074,46 @@ try:
 except Exception as e:
     problems.append('主图对象校验失败（%s）' % e)
 
+# 28) 省份简介库只许装省份条目，且键要真能查到
+#     城市卡片用的是 js/data/*.js 里手写的一句话（"燕晋咽喉，赵州桥。"），
+#     从来没读过词条：cityDesc 查的是「p:省|市」，而库里城市键是「c:省|市」，
+#     前缀对不上、永远落空。于是 348 条城市词条（93.8KB）每次进站都要下，
+#     下完一个像素都不显示，还跟省卡封面抢带宽。2026-11-29 起导出只留 "p:省"。
+#     这道检查守三件事：
+#       · 城市键又混回来（导出逻辑被改回去 / 手动补库）→ 白下 94KB
+#       · 省名拼错（"p:内蒙"）→ 前端按 "p:内蒙古" 查，永远取不到，静默退成手写
+#       · 空值 → 同上，占着键位却什么也不显示
+try:
+    _rd_src = io.open(os.path.join(JS, 'region-desc-db.js'), encoding='utf-8').read()
+    _rd_at = _rd_src.index('REGION_DESC_DB')
+    _rd = json.loads(_rd_src[_rd_src.index('{', _rd_at):_rd_src.rindex('}') + 1])
+    _rd_regions = json.load(io.open(os.path.join(ROOT, 'data', 'regions_uniq.json'),
+                                    encoding='utf-8'))
+    _rd_provs = {r['name'] for r in _rd_regions if r.get('level') == 'prov'}
+    _rd_nonprov, _rd_ghost, _rd_empty, _rd_waste = [], [], [], 0
+    for _k, _v in _rd.items():
+        if not _k.startswith('p:') or '|' in _k:
+            _rd_nonprov.append(_k)
+            _rd_waste += len(_k.encode('utf-8')) + len(
+                json.dumps(_v, ensure_ascii=False).encode('utf-8'))
+            continue
+        if _k[2:] not in _rd_provs:
+            _rd_ghost.append(_k)
+        if not (_v or '').strip():
+            _rd_empty.append(_k)
+    if _rd_nonprov:
+        problems.append('region-desc-db.js 混进了 %d 条非省份条目（%s），约 %.1fKB —— '
+                        '城市词条不上屏，导出时要去掉'
+                        % (len(_rd_nonprov), '、'.join(_rd_nonprov[:3]), _rd_waste / 1024))
+    if _rd_ghost:
+        problems.append('region-desc-db.js 有 %d 个省名对不上（%s）—— 前端按 "p:省名" 查，'
+                        '这些条目永远取不到' % (len(_rd_ghost), '、'.join(_rd_ghost[:3])))
+    if _rd_empty:
+        problems.append('region-desc-db.js 有 %d 条空简介（%s）—— 占着键位却只显示手写文案'
+                        % (len(_rd_empty), '、'.join(_rd_empty[:3])))
+except Exception as e:
+    problems.append('省份简介库校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

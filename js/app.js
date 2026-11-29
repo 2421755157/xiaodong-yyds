@@ -21,7 +21,6 @@ import { staticMapUrl, hasStaticMap, MAP_VIEWS, mapViewByKey, baiduMapLink } fro
 import { lazyDB } from './lazy-db.js';
 import { loadProvDesc, loadAllDesc, descGet, descHas, descTried,
          descAllLoaded } from './desc-shard.js';
-import { REGION_DESC_DB } from './region-desc-db.js';
 import { PROV_COVER, CITY_COVER } from './cover-db.js';
 import { LONG_SHARD_OF } from './long-shard-map.js';
 import { HOME_STATS } from './home-stats.js';
@@ -43,6 +42,10 @@ const COORD_DB = lazyDB(() => import('./coords-db.js'), m => m.COORD_DB);
 const PANORAMA_DB = lazyDB(() => import('./panorama-db.js'), m => m.PANORAMA_DB);
 // 拼音索引（66KB，只在输入英文时加载），支持 gugong / bdlg 这类输入
 const PINYIN_DB = lazyDB(() => import('./pinyin-db.js'), m => m.PINYIN_DB);
+// 省份简介（9KB，只给省卡与城市层的横幅供文案）。
+// 以前是静态 import：欢迎页那一屏一个像素都用不上，却要陪着下 104KB
+// （其中 94KB 是城市词条，见下）。现在进站渲染省市层时再拉。
+const REGION_DESC = lazyDB(() => import('./region-desc-db.js'), m => m.REGION_DESC_DB);
 
 // ═══ 景点真实简介（维基词条首段静态库）优先，手写 d 字段作为回退 ═══
 // 同名景点（西湖/象鼻山/世界之窗）在库里是「省|市|名」分开存的，
@@ -110,8 +113,11 @@ function wireCover(card) {
 }
 
 // ═══ 省市真实简介（维基词条静态库）═══
-function provDesc(p) { return REGION_DESC_DB['p:' + p.n] || p.desc || ''; }
-function cityDesc(p, c) { return REGION_DESC_DB['p:' + p.n + '|' + c.n] || c.desc || ''; }
+function provDesc(p) { return REGION_DESC.get('p:' + p.n) || p.desc || ''; }
+// 城市卡片一直用手写的那一句（"燕晋咽喉，赵州桥。"），不挂词条：
+// 库里城市键是「c:省|市」，而这里历史上查的是「p:省|市」，从没命中过 ——
+// 那 348 条词条等于每次进站白下 94KB。已不再导出到前端（源在 data/region_db.json）。
+function cityDesc(c) { return c.desc || ''; }
 // 横幅/卡片用的短版：取首句并限长
 function tagline(t, max = 36) {
   t = (t || '').replace(/\s+/g, '');
@@ -288,6 +294,14 @@ let navSeq = 0;          // 渲染令牌：async 渲染期间若用户又切了�
 async function renderNav() {
   const seq = ++navSeq;
   const grid = $('#spot-grid');
+  // 省卡与城市层横幅的文案来自省份简介库（9KB）。欢迎页不下载它，
+  // 所以进站后第一次渲染要在这里等一趟；失败（弱网掐断）就用手写文案顶上，
+  // lazyDB 只试一次，不会每次重绘都重新发请求。
+  // 景点层的横幅也是城市文案，用不到这份库，别白拉。
+  if (nav.level !== 'spot' && !REGION_DESC.ready()) {
+    await REGION_DESC.load();
+    if (seq !== navSeq) return;
+  }
   if (nav.level === 'spot' && !spotImagesReady()) {
     // 冷缓存下要等 120KB 图库。给一个延迟 300ms 才出现的弱提示：
     // 快的情况根本察觉不到，慢的时候用户至少知道在加载而不是卡死。
@@ -345,7 +359,7 @@ async function renderNav() {
       addCard(grid, {
         html: coverHTML(c.cover, c.n.charAt(0), CITY_COVER[nav.prov.n + '|' + c.n]) +
           '<div class="spot-body"><h4>' + c.n + '</h4><span class="tag">' + nav.prov.n + '</span>' +
-          '<p>' + tagline(cityDesc(nav.prov, c), 40) + '</p><div class="spot-meta"><span><b>' + c.spots.length + '</b> 处风景</span>' +
+          '<p>' + tagline(cityDesc(c), 40) + '</p><div class="spot-meta"><span><b>' + c.spots.length + '</b> 处风景</span>' +
           '<span class="spot-enter">查看 →</span></div></div>',
         label: c.n + '，' + c.spots.length + ' 处风景，查看景点',
         cover: true,
@@ -355,7 +369,7 @@ async function renderNav() {
     });
   } else {
     // 景点列表
-    $('#hero-line').innerHTML = tagline(cityDesc(nav.prov, nav.city), 44) + '<br><span style="font-size:14px;color:var(--ink-dim)">' + nav.prov.n + ' ' + nav.city.n + ' · ' + nav.city.spots.length + ' 处风景</span>';
+    $('#hero-line').innerHTML = tagline(cityDesc(nav.city), 44) + '<br><span style="font-size:14px;color:var(--ink-dim)">' + nav.prov.n + ' ' + nav.city.n + ' · ' + nav.city.spots.length + ' 处风景</span>';
     nav.city.spots.forEach((s, i) => {
       const typeInfo = SPOT_TYPE[s.t] || SPOT_TYPE.park;
       const isPro = PRO_SCENES[nav.city.n + '|' + s.n];

@@ -1694,6 +1694,7 @@ function check(name, ok, detail = '') {
     const heavy = [];
     if (has(/spot-desc-db\\.js/) || has(/spot-desc-shard-\\d+\\.js/)) heavy.push('简介库');
     if (has(/spot-images-db\\.js/)) heavy.push('景点图库');
+    if (has(/region-desc-db\\.js/)) heavy.push('省份简介库');
     if (has(/three\\.module(?:\\.min)?\\.js/)) heavy.push('three');
     if (has(/\\/js\\/scenes\\.js/)) heavy.push('scenes.js');
     if (has(/img\\/cover\\//)) heavy.push('省卡封面图');
@@ -1730,6 +1731,24 @@ function check(name, ok, detail = '') {
     gateCards + ' 张卡片，首卡简介 ' + firstDesc.length + ' 字：' + firstDesc.slice(0, 18));
   check('省份网格不拉景点简介库（590KB 空转）',
     provDescDb === false, '已拉=' + provDescDb);
+
+  // 10c) 省卡文案要真的是词条（不是退成手写那一句），而且只为这一档下 9KB
+  //      手写省简介最长 21 字，词条首段截到 40 字 —— 长度就是判据。
+  //      历史上这份库是静态 import：欢迎页跟着下 104KB，其中 94KB 是城市词条，
+  //      而城市卡看的是手写文案，那 94KB 从没上过屏。
+  const regInfo = JSON.parse(await cdp.eval(`(() => {
+    const es = performance.getEntriesByType('resource').filter(r => /region-desc-db\\.js/.test(r.name));
+    const first = ((document.querySelector('#spot-grid .spot-card p') || {}).textContent || '').trim();
+    return JSON.stringify({ n: es.length, kb: es.length ? +(es[0].transferSize / 1024).toFixed(1) : 0,
+      desc: first });
+  })()`));
+  check('省份简介库只为省卡下 9KB（城市词条已摘掉）',
+    regInfo.n === 1 && regInfo.kb > 0 && regInfo.kb < 20,
+    `请求 ${regInfo.n} 次 / ${regInfo.kb}KB（整库时 102KB）`);
+  check('省卡文案用的是词条原文（没退成手写那一句）',
+    regInfo.desc.length >= 28,
+    regInfo.desc.length + ' 字：' + regInfo.desc.slice(0, 20) +
+    '（手写省简介最长 21 字）');
 
   // 11) 说明性文字对比度
   //     三级灰 --ink-faint 是给「还没有足迹」这类说明文字用的，13px 属于小字，
