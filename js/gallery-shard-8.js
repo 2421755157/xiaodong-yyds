@@ -14,7 +14,6 @@ export const GALLERY_SHARD_8 = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0111e5ffe88360ac41.jpg"
  ],
  "北武当": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t04e885b7abf5de4677.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t045713eb95ef7af4d1.jpg"
  ],
  "同心清真大寺": [
@@ -86,7 +85,6 @@ export const GALLERY_SHARD_8 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0499195cad26349006.jpg"
  ],
  "高庙": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t04714d665cf473895f.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0414952ed212ae7f5b.jpg"
  ],
  "黄河宿集": [

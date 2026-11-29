@@ -21,7 +21,10 @@ from common import DATA, JS, base_of, is_blocked, js_export, load_json, \
 SRC_CONF = {'wikidata': 3, 'wiki': 3, 'kept3': 3, 'kept2': 2, 'commons': 2,
             'wiki-search': 2, 'article': 2, 'region': 1,
             # 百度百科词条主图：景点专属，按最高置信度处理
-            'baike': 3}
+            'baike': 3,
+            # 360 图搜（按「城市+景点名」检索，tools/fix_bad_subject.py 逐张核过图）：
+            # 用来替换百科词条配错的同名异地照片，可信度低于词条主图、高于地区泛图
+            'qsou': 2}
 
 
 def main():

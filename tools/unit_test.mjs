@@ -836,10 +836,24 @@ await test('取图: 惠州西湖拿到的是自己的照片，不是杭州那张
   assert.notEqual(huizhou, hz, '两处西湖不能共用同一张照片');
 });
 
-await test('取图: 没抓到本地照的分城键回落到占位图，不借外地照片', () => {
-  // 铜陵凤凰山：标题里没出现「铜陵」的候选全被否掉，宁可空着
-  const u = si.getSpotCover('凤凰山', '安徽', 'mountain',
-    spotDescKey('安徽', '铜陵', '凤凰山'));
+await test('取图: 铜陵凤凰山拿到自己的照片，三处凤凰山不共用同一张', async () => {
+  // 2026-11-29：铜陵凤凰山原来挂的是杭州凤凰山（标题里没有「铜陵」，闸门却放行了）。
+  // 换图后这里守两件事：铜陵这处不再回落占位图；四处凤凰山各用各的照片。
+  await si.loadSpotImages();
+  const twin = [
+    si.getSpotCover('凤凰山', '安徽', 'mountain', spotDescKey('安徽', '铜陵', '凤凰山')),
+    si.getSpotCover('凤凰山', '辽宁', 'mountain', spotDescKey('辽宁', '丹东', '凤凰山')),
+    si.getSpotCover('凤凰山', '广东', 'mountain', spotDescKey('广东', '潮州', '凤凰山')),
+  ];
+  assert.ok(!twin[0].startsWith('data:'), '铜陵凤凰山应有实景图，实际回落成占位图');
+  const real = twin.filter(u => !u.startsWith('data:'));
+  assert.equal(new Set(real).size, real.length, '有照片的凤凰山共用同一张');
+});
+
+await test('取图: 导出层没有这条时回落到占位图，不凭空借图', () => {
+  // 马鞍山太白楼：同名那处在济宁，导出层整条丢掉了裸名键，这里只能拿到占位图
+  const u = si.getSpotCover('太白楼', '安徽', 'ruin',
+    spotDescKey('安徽', '马鞍山', '太白楼'));
   assert.ok(u.startsWith('data:'), '缺图应回落到主题占位图，实际：' + u.slice(0, 60));
 });
 

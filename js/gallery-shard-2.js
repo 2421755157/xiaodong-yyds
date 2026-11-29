@@ -2,7 +2,6 @@
 // 生成：tools/shard_gallery.py。源是 js/spot-gallery-db.js，一省一片，详情页按需加载。
 export const GALLERY_SHARD_2 = {
  "七星湖": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t011ed216f3023cabf3.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t049181856f112db968.jpg"
  ],
  "乌兰布统": [
@@ -123,7 +122,6 @@ export const GALLERY_SHARD_2 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t011cdfb729c5f72e79.jpg"
  ],
  "火山地质公园": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04b38709ffec301970.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t014a13f0352247e143.jpg"
  ],
  "玉龙沙湖": [

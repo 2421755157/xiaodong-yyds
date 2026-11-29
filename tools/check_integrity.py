@@ -1017,6 +1017,63 @@ try:
 except Exception as e:
     problems.append('闸门自检失败（%s）' % e)
 
+# 27) 主图别挂错对象：图片标题里出现别省/别市的地名，说明抓的是同名异地那一处
+#     `fetch_images.py` 的主图闸门只要求「词条标题含景点名」，于是铜陵凤凰山配了
+#     杭州凤凰山、昌吉天池配了长白山天池、平凉大云寺配了临汾博物馆里那块匾额，
+#     鹰潭泸溪河甚至配成了深圳商场的「泸溪河桃酥」门店。这些照片不 404、卡片上
+#     也看着像样，只有把标题里的地名读进去才发现是别处 —— 只能扫。
+#     判据只用「省名 / 地级市名 + 该地名的省份与景点不同」，宁漏不错：
+#     · 地名是景点名的一部分时跳过（马鞍山·濮塘 里的「鞍山」、上海东方明珠里的「海东」）；
+#     · 同省的地名跳过（泉州少林寺 之于 福建莆田南少林 是同省，靠人工清单管）。
+#     人工核过、确认「标题虽提别处、照片确实是本地」的进 data/img_subject_ok.json。
+try:
+    _rg = json.load(io.open(os.path.join(ROOT, 'data', 'regions_uniq.json'),
+                            encoding='utf-8'))
+    _city2prov = {r['city']: r['prov'] for r in _rg if r.get('level') == 'city'}
+    _provs = sorted({r['name'] for r in _rg if r.get('level') == 'prov'},
+                    key=len, reverse=True)
+    _cities = sorted(_city2prov, key=len, reverse=True)
+    _src = json.load(io.open(os.path.join(ROOT, 'data', 'img_db.json'), encoding='utf-8'))
+    _uniq = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'),
+                              encoding='utf-8'))
+    _cnt = {}
+    for _s in _uniq:
+        _cnt[_s['name']] = _cnt.get(_s['name'], 0) + 1
+    _where = {_s['name']: (_s['prov'], _s['city'])
+              for _s in _uniq if _cnt[_s['name']] == 1}
+    _ok_src = os.path.join(ROOT, 'data', 'img_subject_ok.json')
+    _ok = json.load(io.open(_ok_src, encoding='utf-8')) if os.path.exists(_ok_src) else {}
+    _wrong_subject = []
+    for _k, _v in _src.items():
+        _parts = _k.split('|')
+        _nm = _parts[-1]
+        if '|' in _k:
+            _pv, _ct = _parts[0], _parts[1]
+        else:
+            _pv, _ct = _where.get(_nm, (None, None))
+        if not _pv:
+            continue
+        _title = (_v.get('t') or '') + ' ' + os.path.basename(_v.get('u') or '')
+        if not _title.strip():
+            continue
+        _hit = []
+        for _p in _provs:
+            if _p != _pv and _p in _title and _p not in _nm and _p[:-1] not in _nm:
+                _hit.append(_p)
+        for _c in _cities:
+            if _c == _ct or _c in _nm:
+                continue
+            if _c in _title and _city2prov[_c] != _pv:
+                _hit.append(_c)
+        if _hit and _k not in _ok and _nm not in _ok:
+            _wrong_subject.append('%s（标题里是%s）' % (_k, '/'.join(sorted(set(_hit)))))
+    if _wrong_subject:
+        problems.append('主图挂的可能是同名异地的照片 %d 张（如 %s）→ 换图见 '
+                        'data/img_subject_fix.json + python tools/fix_bad_subject.py'
+                        % (len(_wrong_subject), '；'.join(_wrong_subject[:3])))
+except Exception as e:
+    problems.append('主图对象校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

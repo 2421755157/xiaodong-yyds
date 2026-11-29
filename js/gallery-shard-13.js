@@ -25,9 +25,6 @@ export const GALLERY_SHARD_13 = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0174e7e1f64f0df777.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t047cc74a81a6a0e19f.jpg"
  ],
- "乐业大石围": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t040e419ad7f651a635.jpg"
- ],
  "八寨沟": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01df1753444c1cfb90.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t018ffa338deac69621.jpg"
@@ -60,8 +57,7 @@ export const GALLERY_SHARD_13 = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04efcb6062310b7fa2.jpg"
  ],
  "古龙山": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01b5e345ce853ac9e2.jpg",
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01b55f9f6990994e21.jpg"
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01b5e345ce853ac9e2.jpg"
  ],
  "四恩寺": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01620f607b2e9c5d47.jpg",
@@ -128,8 +124,7 @@ export const GALLERY_SHARD_13 = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01e4902a3e302f98c1.jpg"
  ],
  "广西博物馆": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t044f5c87f4fcb47870.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04571d7fe175c002b0.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t044f5c87f4fcb47870.jpg"
  ],
  "德天瀑布": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01fa79b49077569747.jpg",

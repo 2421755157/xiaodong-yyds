@@ -96,7 +96,6 @@ export const GALLERY_SHARD_6 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t047c56afd19a88d42d.jpg"
  ],
  "唐家河": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0156a801e88286f0d2.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t043e1a7a62516626e1.jpg"
  ],
  "嘉阳小火车": [
@@ -281,7 +280,6 @@ export const GALLERY_SHARD_6 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t016ffed45e21dd4974.jpg"
  ],
  "瓦屋山": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t043f6f1d160efbd472.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t017600a7c558662384.jpg"
  ],
  "白衣古镇": [

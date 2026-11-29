@@ -57,7 +57,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "七星湖": [
   "img/baike/66153d0f2e1583d1.jpg",
-  3
+  2
  ],
  "七星潭": [
   "img/baike/6e55a612a8174b87.jpg",
@@ -117,7 +117,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "三块石": [
   "img/baike/d7ed193679690e62.jpg",
-  3
+  2
  ],
  "三娘湾": [
   "img/baike/f404459a2af02a72.jpg",
@@ -413,7 +413,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "丹顶鹤保护区": [
   "img/baike/87e283fea5019b3e.jpg",
-  3
+  2
  ],
  "丽景门": [
   "img/baike/f1876376d7dec8f5.jpg",
@@ -465,7 +465,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "乐业大石围": [
   "img/baike/45a9eab862f5d5eb.jpg",
-  3
+  2
  ],
  "乐山大佛": [
   "img/baike/9be9c950fed5ca77.jpg",
@@ -925,7 +925,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "六祖故里": [
   "img/baike/367c6be76ce8ce93.jpg",
-  3
+  2
  ],
  "兰亭": [
   "img/baike/c2cbe4b77185c039.jpg",
@@ -1157,7 +1157,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "北武当": [
   "img/baike/50d9208a2199f9d7.jpg",
-  3
+  2
  ],
  "北武当山": [
   "img/baike/66cbeebcf6c9698a.jpg",
@@ -1333,7 +1333,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "南少林": [
   "img/baike/d18a43bd9fa2d343.jpg",
-  3
+  2
  ],
  "南山一棵树": [
   "img/baike/20d2cb7459054b08.jpg",
@@ -1569,7 +1569,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "古龙山": [
   "img/baike/6a42367133c186f7.jpg",
-  3
+  2
  ],
  "古龙峡": [
   "img/baike/542cb789074fc4d0.jpg",
@@ -1757,7 +1757,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "唐家河": [
   "img/baike/b912ea0cc9cec0a0.jpg",
-  3
+  2
  ],
  "商丘古城": [
   "img/baike/5afc4134f480c4e6.jpg",
@@ -2013,7 +2013,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "大云寺": [
   "img/baike/d97af03934c22544.jpg",
-  3
+  2
  ],
  "大亚湾": [
   "img/baike/31ecc6f718edcca6.jpg",
@@ -2237,7 +2237,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "天池": [
   "img/baike/2b5107cccc081088.jpg",
-  3
+  2
  ],
  "天河山": [
   "img/baike/470ae9ab574a9be0.jpg",
@@ -2733,7 +2733,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "山西|吕梁|杏花村": [
   "img/baike/fa48857d977cd219.jpg",
-  3
+  2
  ],
  "山西博物院": [
   "img/baike/b19e90d4401cf03d.jpg",
@@ -3037,7 +3037,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "广西博物馆": [
   "img/baike/41cc18e3424a9496.jpg",
-  3
+  2
  ],
  "庐山": [
   "img/baike/d6fc44e1efe4202c.jpg",
@@ -3477,7 +3477,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "明月山": [
   "img/baike/af2a01beb59c5e4d.jpg",
-  3
+  2
  ],
  "明月岛": [
   "img/baike/b6f987977c6dca85.jpg",
@@ -3905,11 +3905,11 @@ export const SPOT_IMAGES_DB = {
  ],
  "梅岭": [
   "img/baike/d872ac8d73a66e4a.jpg",
-  3
+  2
  ],
  "梅花山": [
   "img/baike/f1c4f5f6832958ba.jpg",
-  3
+  2
  ],
  "梅里雪山": [
   "img/baike/86c780b1c6fd893a.jpg",
@@ -3917,7 +3917,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "梦湖": [
   "img/baike/f3a3b2c9d3ec8c48.jpg",
-  3
+  2
  ],
  "梧桐山": [
   "img/baike/d7cdd4fb7d4c98d8.jpg",
@@ -4089,7 +4089,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "永泰古城": [
   "img/baike/752979c3d0215174.jpg",
-  3
+  2
  ],
  "汉文化景区": [
   "img/baike/42a1d40e80b15e12.jpg",
@@ -4157,7 +4157,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "沙漠公园": [
   "img/baike/36850ac38e931c84.jpg",
-  3
+  2
  ],
  "沙澧河": [
   "img/baike/73298ff8cdc19544.jpg",
@@ -4265,7 +4265,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "泸溪河": [
   "img/baike/f16d9639d603a9a8.jpg",
-  3
+  2
  ],
  "洋河酒厂": [
   "img/baike/f9e784c006688e61.jpg",
@@ -4661,7 +4661,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "火山地质公园": [
   "img/baike/85d8a1cf7944594c.jpg",
-  3
+  2
  ],
  "火山群": [
   "img/baike/40e25c884b7c209c.jpg",
@@ -4985,7 +4985,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "瓦屋山": [
   "img/baike/c177f3c254c140a7.jpg",
-  3
+  2
  ],
  "瓷房子": [
   "img/baike/b175e264a347531d.jpg",
@@ -5693,7 +5693,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "花果山": [
   "img/baike/f98e2808653d1243.jpg",
-  3
+  2
  ],
  "花溪": [
   "img/baike/60a559ab80398075.jpg",
@@ -5809,7 +5809,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "药王山": [
   "img/baike/cf113845d1fe6c8d.jpg",
-  3
+  2
  ],
  "药王谷": [
   "img/baike/7ec070ec7616a4f2.jpg",
@@ -6013,7 +6013,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "西九华山": [
   "img/baike/ae0cfe34730a6cd4.jpg",
-  3
+  2
  ],
  "西塘": [
   "img/baike/f8fc9b24efc19364.jpg",
@@ -6101,7 +6101,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "观音山": [
   "img/baike/f257f5a7cba4d5fa.jpg",
-  3
+  2
  ],
  "观音湖": [
   "img/baike/164fc5907889907f.jpg",
@@ -6485,7 +6485,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "金山": [
   "img/baike/334facb5d20ccbf4.jpg",
-  3
+  2
  ],
  "金山寺": [
   "img/baike/3ce432d16022059e.jpg",
@@ -6561,7 +6561,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "铁西森林公园": [
   "img/baike/6b4c1c39f7b9d036.jpg",
-  3
+  2
  ],
  "铜官山": [
   "img/baike/e7aec064eda2e4c7.jpg",
@@ -6945,7 +6945,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "青龙古镇": [
   "img/baike/e98a7083864911b4.jpg",
-  3
+  2
  ],
  "靖宇陵园": [
   "img/baike/83f7f669b6260367.jpg",
@@ -7089,7 +7089,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "高庙": [
   "img/baike/738685329a971d1e.jpg",
-  3
+  2
  ],
  "高昌故城": [
   "img/baike/f43bb61d86744a44.jpg",
@@ -7189,7 +7189,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "鸣沙山": [
   "img/baike/8fc391421362302b.jpg",
-  3
+  2
  ],
  "鸣沙山月牙泉": [
   "img/baike/bd07dad777365b4a.jpg",
@@ -7530,5 +7530,13 @@ export const SPOT_IMAGES_DB = {
  "特克斯八卦城": [
   "img/baike/e56e77b44b6cb916.jpg",
   3
+ ],
+ "甘肃|临夏|枣园": [
+  "img/baike/423779291258bd30.jpg",
+  2
+ ],
+ "安徽|铜陵|凤凰山": [
+  "img/baike/f7d338a9ead2d6e0.jpg",
+  2
  ]
 };

@@ -32,6 +32,8 @@ tools/
 │                          （导出后自动重跑 shard_gallery.py）
 ├── shard_gallery.py      图组库一省一片 → js/gallery-shard-*.js + gallery-shard-map.js（详情页只下一片）
 ├── fix_remote_images.py   修图库：死链主图补本地图、CDN 原图换 720px 缩放地址
+├── fix_bad_subject.py    换掉「主图挂错对象」的照片（清单 img_subject_fix.json，幂等；
+│                          重名景点用 piped 写分城键，否则导出层会整条丢掉）
 ├── fix_dup_images.py      重名景点分城抓图（西湖/东湖这类按「省|市|名」各存一张）
 ├── build_home_stats.mjs   导出首页统计常量（省得首屏为 4 个数字拉 800KB 的库）
 ├── fill_missing_desc.py   补维基通道没抓到的简介（走百科 openapi + 城市一致性校验）

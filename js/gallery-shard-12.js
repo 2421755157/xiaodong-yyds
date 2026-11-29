@@ -46,8 +46,7 @@ export const GALLERY_SHARD_12 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0470c269fcd3d5a870.jpg"
  ],
  "六祖故里": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t010155f2f6bb39ab6e.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t044b2c57927772da32.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t010155f2f6bb39ab6e.jpg"
  ],
  "凌霄岩": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01db62dde3e5b12b53.jpg",

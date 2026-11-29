@@ -75,7 +75,6 @@ export const GALLERY_SHARD_27 = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t045a39d3537af23bdb.jpg"
  ],
  "梅花山": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t017444cdbe006fb590.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t04534077814a960bff.jpg"
  ],
  "梵净山": [

@@ -1450,11 +1450,19 @@ function check(name, ok, detail = '') {
       && hz.cover.indexOf('img/baike/') >= 0 && hzHome.cover.indexOf('img/baike/') >= 0,
     `惠州=${hzLocalCover || hz.cover.slice(0, 18)} 杭州=${hzCover || hzHome.cover.slice(0, 18)}`);
 
-  // 分城键没抓到本地照时，只能回落占位图，不能借同名的外地照片
-  const tl = await openSpotByHash('安徽', '铜陵', '凤凰山', 2);
+  // 分城键没抓到本地照时，只能回落占位图，不能借同名的外地照片。
+  // 用马鞍山太白楼做样本：同名那处在济宁，导出层整条丢掉了裸名键。
+  const tb = await openSpotByHash('安徽', '马鞍山', '太白楼', 2);
   check('没本地照时分城景点回落到占位图',
-    tl.name === '凤凰山' && (tl.cover === '' || tl.cover.indexOf('data:') === 0),
-    '封面=' + (tl.cover ? tl.cover.slice(0, 30) : '(空)'));
+    tb.name === '太白楼' && (tb.cover === '' || tb.cover.indexOf('data:') === 0),
+    '封面=' + (tb.cover ? tb.cover.slice(0, 30) : '(空)'));
+
+  // 2026-11-29：铜陵凤凰山原来挂的是杭州那张（标题里没有「铜陵」，闸门却放行了），
+  // 换图后必须真的拿到本地实景照 —— 只改数据不重导出时这里会红。
+  const tl = await openSpotByHash('安徽', '铜陵', '凤凰山', 2);
+  check('换过图的铜陵凤凰山有自己的照片，不借杭州那张',
+    tl.name === '凤凰山' && tl.cover.indexOf('img/baike/') >= 0,
+    '封面=' + (tl.cover ? tl.cover.slice(0, 34) : '(空)'));
 
   // 呼和浩特那座寺院本名「大召寺」（无量寺），「大昭寺」是拉萨的。
   // 以前列表里写成大昭寺，与拉萨同名，抓回来只能是拉萨的正文，所以一直只显示手写的一句话。

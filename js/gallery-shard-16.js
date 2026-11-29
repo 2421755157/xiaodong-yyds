@@ -85,7 +85,6 @@ export const GALLERY_SHARD_16 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0189acdc778a005a1e.jpg"
  ],
  "明月山": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t0100697191d8be521b.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01c50f84f1d2dda3f0.jpg"
  ],
  "杨岐山": [
@@ -93,12 +92,10 @@ export const GALLERY_SHARD_16 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01596a2f19ef25edfd.jpg"
  ],
  "梅岭": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01490ea52fbfd6cfa7.jpg",
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t010f6b85155bd3737b.jpg"
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01490ea52fbfd6cfa7.jpg"
  ],
  "梦湖": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t014cb304e190f26318.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01d4ce3b86c2a5289a.jpg"
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t014cb304e190f26318.jpg"
  ],
  "武功山": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0197014c31fe4431d6.jpg",

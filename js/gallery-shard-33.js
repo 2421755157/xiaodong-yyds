@@ -212,9 +212,6 @@ export const GALLERY_SHARD_33 = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04963af64f11f10951.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t032e5e8f0c9d9af2cf.jpg"
  ],
- "铁西森林公园": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t038378e4eee982ec78.jpg"
- ],
  "锦河大峡谷": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01950f5afd42c3ae86.jpg"
  ],

@@ -1,0 +1,213 @@
+{
+ "note": "主图挂错对象的一次性修正清单：key 是「省|市|名」，url 是新图来源，why 记录原图错在哪。tools/fix_bad_subject.py 读它落库（幂等）。",
+ "items": [
+  {
+   "key": "山西|太原|青龙古镇",
+   "url": "https://p1.ssl.qhimgs1.com/dr/720_720_/t01c8ed134d2bf323d1.jpg",
+   "title": "360图搜：太原青龙古镇",
+   "why": "原标题是贵州镇远青龙桥，整张是别省的古镇"
+  },
+  {
+   "key": "山西|吕梁|杏花村",
+   "url": "https://p5.ssl.qhimgs1.com/dr/720_720_/t0453d2565cba0b1815.jpg",
+   "title": "360图搜：汾阳杏花村",
+   "why": "原图是徐州吕梁湖的杏花村"
+  },
+  {
+   "key": "内蒙古|鄂尔多斯|七星湖",
+   "url": "https://p3.ssl.qhimgs1.com/dr/720_720_/t011ed216f3023cabf3.jpg",
+   "title": "360图搜：鄂尔多斯七星湖",
+   "why": "原图是河北塞罕坝七星湖"
+  },
+  {
+   "key": "内蒙古|乌兰察布|火山地质公园",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t04b38709ffec301970.jpg",
+   "title": "360图搜：乌兰察布火山地质公园",
+   "why": "原图是长白山火山地质公园"
+  },
+  {
+   "key": "辽宁|抚顺|三块石",
+   "url": "http://club2.autoimg.cn/album/g8/M10/B2/C6/userphotos/2015/10/19/09/500_wKgH3lYkRMGAJ6P0AA1GNk6yDkg913.jpg",
+   "title": "360图搜：抚顺三块石国家森林公园",
+   "why": "原图是佳木斯港三块石"
+  },
+  {
+   "key": "黑龙江|鸡西|铁西森林公园",
+   "url": "https://p2.ssl.qhimgs1.com/dr/720_720_/t038378e4eee982ec78.jpg",
+   "title": "360图搜：鸡西铁西森林公园",
+   "why": "原图是沈阳铁西森林公园"
+  },
+  {
+   "key": "江苏|连云港|花果山",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t015a277e94902dbe1d.jpg",
+   "title": "360图搜：连云港花果山",
+   "why": "原图是秦皇岛花果山水帘洞"
+  },
+  {
+   "key": "江苏|盐城|丹顶鹤保护区",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t01fc78d43ecc10e7d4.jpg",
+   "title": "360图搜：盐城丹顶鹤湿地",
+   "why": "原图是黑龙江扎龙保护区"
+  },
+  {
+   "key": "江西|南昌|梅岭",
+   "url": "https://p1.ssl.qhimgs1.com/dr/720_720_/t010f6b85155bd3737b.jpg",
+   "title": "360图搜：南昌梅岭",
+   "why": "原图是南京雨花台梅岭"
+  },
+  {
+   "key": "江西|宜春|明月山",
+   "url": "https://p1.ssl.qhimgs1.com/dr/720_720_/t0100697191d8be521b.jpg",
+   "title": "360图搜：宜春明月山",
+   "why": "原图是杭州宝石山西湖赏月"
+  },
+  {
+   "key": "江西|鹰潭|泸溪河",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t04e6d05f78a6dbca4d.jpg",
+   "title": "360图搜：龙虎山泸溪河",
+   "why": "原图是深圳商场的泸溪河桃酥门店"
+  },
+  {
+   "key": "江西|抚州|梦湖",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t01d4ce3b86c2a5289a.jpg",
+   "title": "360图搜：抚州梦湖",
+   "why": "原图是杭州萧山湘湖梦湖桥"
+  },
+  {
+   "key": "山东|菏泽|金山",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t04dc384b21bef8f74a.jpg",
+   "title": "360图搜：巨野金山景区",
+   "why": "原图是汕头金中校园"
+  },
+  {
+   "key": "河南|信阳|西九华山",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t01957b70196027a265.jpg",
+   "title": "360图搜：西九华山",
+   "why": "原图是安徽九华山东麓"
+  },
+  {
+   "key": "福建|莆田|南少林",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t017ed445c010b3d98b.jpg",
+   "title": "360图搜：莆田南少林寺",
+   "why": "原图是泉州少林寺（同省不同市，另一座寺）"
+  },
+  {
+   "key": "广东|东莞|观音山",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t0451b9a43e4f3def84.jpg",
+   "title": "360图搜：东莞观音山",
+   "why": "原图是厦门观音山梦幻海岸"
+  },
+  {
+   "key": "广东|云浮|六祖故里",
+   "url": "https://p2.ssl.qhimgs1.com/dr/720_720_/t044b2c57927772da32.jpg",
+   "title": "360图搜：六祖故里",
+   "why": "原图是新兴县一条市政道路，没有景点信息"
+  },
+  {
+   "key": "广西|南宁|广西博物馆",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t04571d7fe175c002b0.jpg",
+   "title": "360图搜：广西壮族自治区博物馆",
+   "why": "原图是昆明晋宁区博物馆的藏品"
+  },
+  {
+   "key": "广西|百色|乐业大石围",
+   "url": "https://p5.ssl.qhimgs1.com/dr/720_720_/t040e419ad7f651a635.jpg",
+   "title": "360图搜：乐业大石围天坑",
+   "why": "原图是百色市区中山桥"
+  },
+  {
+   "key": "广西|百色|古龙山",
+   "url": "https://p1.ssl.qhimgs1.com/dr/720_720_/t01b55f9f6990994e21.jpg",
+   "title": "360图搜：古龙山峡谷",
+   "why": "原图是百色市区中山桥"
+  },
+  {
+   "key": "四川|广元|唐家河",
+   "url": "https://p2.ssl.qhimgs1.com/dr/720_720_/t0156a801e88286f0d2.jpg",
+   "title": "360图搜：唐家河自然保护区",
+   "why": "原图是天津唐家口"
+  },
+  {
+   "key": "四川|眉山|瓦屋山",
+   "url": "https://p2.ssl.qhimgs1.com/dr/720_720_/t043f6f1d160efbd472.jpg",
+   "title": "360图搜：瓦屋山",
+   "why": "原图是镇江句容瓦屋山"
+  },
+  {
+   "key": "贵州|六盘水|梅花山",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t017444cdbe006fb590.jpg",
+   "title": "360图搜：六盘水梅花山",
+   "why": "原图是南京梅花山"
+  },
+  {
+   "key": "陕西|铜川|药王山",
+   "url": "https://p2.ssl.qhimgs1.com/dr/720_720_/t014918ddb8c1afd872.jpg",
+   "title": "360图搜：铜川药王山",
+   "why": "原图是拉萨药王山"
+  },
+  {
+   "key": "甘肃|武威|沙漠公园",
+   "url": "https://p3.ssl.qhimgs1.com/dr/720_720_/t044d8028c1869260c3.jpg",
+   "title": "360图搜：武威沙漠公园",
+   "why": "原图是新疆克拉美丽沙漠公园"
+  },
+  {
+   "key": "甘肃|平凉|大云寺",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t014bad4204cee11c7a.jpg",
+   "title": "360图搜：平凉大云寺",
+   "why": "原图是临汾博物馆的大云寺匾额"
+  },
+  {
+   "key": "甘肃|白银|永泰古城",
+   "url": "https://p3.ssl.qhimgs1.com/dr/720_720_/t01f5f0b9f52b39a619.jpg",
+   "title": "360图搜：永泰古城",
+   "why": "原图是大同古城永泰街"
+  },
+  {
+   "key": "甘肃|临夏|枣园",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t03c3d971be8b0ec6bb.jpg",
+   "title": "360图搜：刘家峡枣园",
+   "why": "原图是延安枣园",
+   "piped": true,
+   "drop_bare": "枣园"
+  },
+  {
+   "key": "宁夏|中卫|高庙",
+   "url": "https://p5.ssl.qhimgs1.com/dr/720_720_/t04714d665cf473895f.jpg",
+   "title": "360图搜：中卫高庙",
+   "why": "原图是昆明高庙兴国寺"
+  },
+  {
+   "key": "宁夏|石嘴山|北武当",
+   "url": "https://p1.ssl.qhimgs1.com/dr/720_720_/t04e885b7abf5de4677.jpg",
+   "title": "360图搜：石嘴山北武当",
+   "why": "原图是吉林北武当"
+  },
+  {
+   "key": "新疆|哈密|鸣沙山",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t0140700c68c0e90f13.jpg",
+   "title": "360图搜：哈密鸣沙山",
+   "why": "原图是敦煌鸣沙山月牙泉"
+  },
+  {
+   "key": "新疆|昌吉|天池",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t01f76723faf057d2d4.jpg",
+   "title": "360图搜：天山天池",
+   "why": "原图是长白山天池"
+  },
+  {
+   "key": "安徽|铜陵|凤凰山",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t017d2c5b7f4fbde59d.jpg",
+   "title": "360图搜：铜陵凤凰山景区",
+   "why": "原图是杭州凤凰山",
+   "piped": true,
+   "drop_bare": "凤凰山"
+  }
+ ],
+ "migrate": [
+  {
+   "from": "枣园",
+   "to": "陕西|延安|枣园"
+  }
+ ]
+}

@@ -162,7 +162,6 @@ export const GALLERY_SHARD_30 = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t019c7f8155301a7bd5.jpg"
  ],
  "药王山": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t014918ddb8c1afd872.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01758687187f70059a.jpg"
  ],
  "蜀河古镇": [

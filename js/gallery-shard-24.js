@@ -66,8 +66,7 @@ export const GALLERY_SHARD_24 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01f86ff6f67cb53faa.jpg"
  ],
  "大云寺": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t013bc21f379c96a8c6.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t014bad4204cee11c7a.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t013bc21f379c96a8c6.jpg"
  ],
  "大佛寺": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04e8570c5b92af8f04.jpg",
@@ -135,11 +134,9 @@ export const GALLERY_SHARD_24 = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t048edb48b1492ec1df.jpg"
  ],
  "永泰古城": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01e0989f16e20c4295.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01f5f0b9f52b39a619.jpg"
+  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01e0989f16e20c4295.jpg"
  ],
  "沙漠公园": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t044d8028c1869260c3.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01ca52ebb70faa8f13.jpg"
  ],
  "渭河源": [

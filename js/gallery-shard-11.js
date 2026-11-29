@@ -72,9 +72,6 @@ export const GALLERY_SHARD_11 = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01d023feedbd69bbf2.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t018803cce687757abf.jpg"
  ],
- "山西|吕梁|杏花村": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t0453d2565cba0b1815.jpg"
- ],
  "山西博物院": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04bf4379b199e54e5a.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04b3687c7eb6c42c6b.jpg"
@@ -211,7 +208,6 @@ export const GALLERY_SHARD_11 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t011a100917ffa84f5d.jpg"
  ],
  "青龙古镇": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01c8ed134d2bf323d1.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t011c40b85c0c2afed5.jpg"
  ],
  "鹳雀楼": [

@@ -148,6 +148,21 @@
 逐条记在 `data/img_small_ok.json` 并写明原因。`check_integrity.py` 第 23 项双向守：
 新增偏小主图必须记账，账上条目变大要销账。
 
+### 主图不许挂错对象
+主图闸门只要求「词条标题含景点名」，同名异地就全放行了：铜陵凤凰山配了杭州凤凰山、
+昌吉天池配了长白山天池、平凉大云寺配了临汾博物馆里那块匾额，鹰潭泸溪河甚至配成了
+深圳商场的「泸溪河桃酥」门店。照片不 404、卡片上看着也挺像样，只有把标题里的地名
+读进去才发现是别处 —— 只能扫。
+
+`check_integrity.py` 第 27 项按「标题里的省名 / 地级市名与景点归属不同」筛，
+误报（跨词切出来的「上海东方明珠→海东」「唐山南湖→山南」这类）逐条记进
+`data/img_subject_ok.json` 并写明为什么是本地照片。要换图时把 URL 与「原图错在哪」
+写进 `data/img_subject_fix.json`，跑 `python tools/fix_bad_subject.py`（幂等，覆盖原路径、
+压到 ≤800px / ≤220KB），再 `python tools/export_db.py`。
+
+重名景点（凤凰山 ×4、枣园 ×2）还要注意：裸名条目在导出层会被整条丢掉，只换图不换键，
+前端依旧是一张占位图 —— 清单里用 `piped` 写成「省|市|名」，`drop_bare` 顺手清掉那颗雷。
+
 ### 网址即位置
 - 地址栏同步当前层级：`#/江苏` → 城市列表，`#/江苏/无锡` → 景点列表
 - 链接可直接分享，刷新不丢位置；下次进入自动回到上次浏览的省市
@@ -226,8 +241,8 @@
 
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
-node tools/unit_test.mjs          # 单元测试：纯函数 100 项（无需浏览器）
-node tools/e2e_check.mjs          # 端到端：真实浏览器跑 158 项交互断言
+node tools/unit_test.mjs          # 单元测试：纯函数 101 项（无需浏览器）
+node tools/e2e_check.mjs          # 端到端：真实浏览器跑 159 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
 
