@@ -2255,7 +2255,7 @@ function check(name, ok, detail = '') {
   //     等于让用户一直等一张不会来的图。同时占位格不可点，名称也不该像按钮。
   await cdp.navigate(BASE + '?gal=1#/' + enc('吉林') + '/' + enc('通化') + '/' + enc('三角龙湾'));
   await waitFor(() => cdp.eval("!!document.querySelector('#intro-gallery figure')"), 12000);
-  const phInfo = await waitFor(async () => {
+  const readPh = async () => {
     const s = await cdp.eval(`(() => {
       const figs = [...document.querySelectorAll('#intro-gallery figure')];
       if (figs.length !== 3) return null;
@@ -2272,13 +2272,22 @@ function check(name, ok, detail = '') {
       });
     })()`);
     return s ? JSON.parse(s) : null;
-  }, 15000);
+  };
+  // 只等「第三格是占位图」会拍到过渡态：线上慢网时弹窗在本省图组分片到货前就打开，
+  // 那一版占位图写「加载中」是实话（库里可能还有图没到）。必须等它切成
+  // 「暂无更多实景」再判 —— 等不到才算真的谎称加载中，并把当时的状态报出来。
+  const phInfo = await waitFor(async () => {
+    const o = await readPh();
+    return o && o.hint ? o : null;
+  }, 20000);
+  const phNow = phInfo || await readPh();
   check('图集凑不满时不再谎称"加载中"',
-    !!phInfo && phInfo.hint && !phInfo.loading,
-    phInfo ? '占位提示=暂无更多实景，仍含加载中=' + phInfo.loading : '第三格没等到占位图');
+    !!phInfo && !phInfo.loading,
+    phInfo ? '占位提示=暂无更多实景，仍含加载中=' + phInfo.loading
+      : '20s 内一直是过渡态：' + (phNow ? JSON.stringify(phNow) : '第三格没等到占位图'));
   check('占位格不可点、名称不冒充按钮',
-    !!phInfo && phInfo.zoom && phInfo.tab === null && phInfo.aria.startsWith('暂无更多实景图'),
-    phInfo ? 'no-zoom=' + phInfo.zoom + ' tabindex=' + phInfo.tab + ' aria=' + phInfo.aria : '');
+    !!phNow && phNow.zoom && phNow.tab === null && phNow.aria.startsWith('暂无更多实景图'),
+    phNow ? 'no-zoom=' + phNow.zoom + ' tabindex=' + phNow.tab + ' aria=' + phNow.aria : '');
 
   // 15b) 自定义封面：编码体积 + 存储写满时的兜底
   //      自定义封面存在 localStorage（上限 5MB）。按老参数（最长边 1400 / q0.72），
