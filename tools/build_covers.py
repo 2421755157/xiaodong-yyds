@@ -17,6 +17,11 @@
        宽度 ≥MIN_CITY_W 的那张，卡片在 2x 屏要 632 设备像素，400px 的早年
        缩略图会被放大 1.6 倍。
 
+人工替换：
+    data/prov_cover_override.json 里列出的省不再走图搜，直接用本省城市/景点的
+    自有照片（≥640 宽）。图搜回来的省封面常是 400px 缩略图、还带自媒体水印
+    （"头条@"、"××新闻网"），省卡是进站第一屏，最扎眼。
+
 用法：python tools/build_covers.py [--force] [--prov-only]
 """
 import hashlib
@@ -36,6 +41,7 @@ from common import DATA, JS, dup_names, load_json, save_json, spot_key
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, 'img', 'cover')
 CACHE = os.path.join(DATA, 'cover_cache.json')
+OVERRIDE = os.path.join(DATA, 'prov_cover_override.json')
 FORCE = '--force' in sys.argv
 PROV_ONLY = '--prov-only' in sys.argv
 
@@ -187,9 +193,20 @@ def main():
     cache = load_json(CACHE, {})
     spots = load_json(os.path.join(DATA, 'spots_uniq.json'), [])
 
+    # 人工替换清单：图搜回来的是 400px 缩略图，还常带自媒体水印（"头条@"、
+    # "××新闻网"）。省卡是进站第一屏，糊 + 水印最扎眼。清单里的省直接改用
+    # **本省城市/景点自己的照片**（≥640 宽，来源可追溯），不再走图搜。
+    # 换了哪些、为什么换，写在 data/prov_cover_override.json 里。
+    override = load_json(OVERRIDE, {})
+
     prov_cover = {}
     task = []
     for prov, (q, kw) in LANDMARK.items():
+        ov = override.get(prov)
+        if ov and ov.get('file'):
+            prov_cover[prov] = ov['file']
+            print('  ✓ %-4s 用人工替换 %s ← %s' % (prov, ov['file'], ov.get('from', '')))
+            continue
         key = 'p:' + prov
         rel = 'img/cover/%s.jpg' % hashlib.md5(prov.encode('utf-8')).hexdigest()[:16]
         path = os.path.join(ROOT, rel.replace('/', os.sep))

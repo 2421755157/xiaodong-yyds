@@ -238,6 +238,18 @@ function check(name, ok, detail = '') {
   // 关掉缓存。对线上站点跑时必须这样，否则 GitHub Pages 的 max-age=600
   // 会让浏览器用上一次的旧模块，测出来一堆"回归"，其实只是缓存。
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+
+  // 量 rAF 帧率。**必须自带墙钟兜底**：页面被挤到后台时 rAF 可能完全不回调，
+  // 纯 rAF 驱动的 Promise 会永远不 resolve，整轮测试挂死在 Runtime.evaluate 上
+  // （2026-11-30 实测：一段临时诊断就这么把 168 条断言整轮中断，只剩一行
+  // "测试异常: 超时: Runtime.evaluate"）。有兜底时前台照常返回帧数，
+  // 后台返回一个很小的数，交给断言如实报"rAF 被节流"。
+  const measureRaf = (ms = 300) => cdp.eval(`new Promise(r => {
+    let n = 0; const t0 = performance.now(); let done = false;
+    const fin = () => { if (!done) { done = true; r(n); } };
+    setTimeout(fin, ${ms} + 1500);
+    (function f() { n++; performance.now() - t0 < ${ms} ? requestAnimationFrame(f) : fin(); })();
+  })`);
   // 百度静态图要求 Referer 在白名单内（线上是 2421755157.github.io），
   // 本地 localhost 必然被拒 → 注入生产域名的 Referer，才能真实验证静态图能否加载。
   //
@@ -392,7 +404,11 @@ function check(name, ok, detail = '') {
   await sleep(600);
   const provCovRaw = await cdp.eval(`(async () => {
     const imgs = [...document.querySelectorAll('.spot-card .spot-cover img')];
-    const local = imgs.filter(i => (i.getAttribute('src') || '').startsWith('img/cover/'));
+    // 「本地图」= 同源 img/ 下的文件。省封面原本一律在 img/cover/（图搜下载），
+    // 2026-11-30 起有 12 张改用本省城市/景点自己的照片（img/baike/，见
+    // data/prov_cover_override.json）——去掉图库水印。判据跟着放宽到 img/，
+    // 但仍然要求「全部本地、发请求都是 200」，外链与 404 照样红。
+    const local = imgs.filter(i => (i.getAttribute('src') || '').startsWith('img/'));
     // 视口外的卡片是 loading=lazy，解码张数取决于窗口大小；
     // 所以再直接取几张图发请求，确认文件本身可取（不是 404）
     const probe = await Promise.all(local.slice(0, 3).map(u =>
@@ -881,6 +897,12 @@ function check(name, ok, detail = '') {
   //      到货上：第一次搜索必须先下完 570KB 才渲染，1Mbps 实测首条结果 5.8s。
   //      这里把分片请求扣在 Fetch 拦截里不放行，首条结果照样得出来；
   //      顺带证明「出结果时整库请求一个都没发」。
+  //
+  //      耗时上限放宽到 3000ms：这条是**墙钟**判据，宿主机负载敏感的。
+  //      修复后实测 251ms（空载）/ 1.7~2.0s（C 盘 100% 满、浏览器解码排队的
+  //      日子），同一份代码来回跳；而真正要守的是"不等分片"——下一条
+  //      「出首条结果时一个简介分片请求都没发」才是硬判据。3s 仍能拦住
+  //      当年 5.8s 那种"先下完 570KB 再渲染"的回归。
   descHold = true;
   descHeld.length = 0;
   const descBefore = descReqSeen;
@@ -903,7 +925,7 @@ function check(name, ok, detail = '') {
   const sf = JSON.parse(sFirst);
   const descReqBeforeFirst = descReqSeen - descBefore;
   check('首条搜索结果不等整库简介（分片被扣住时照样出名称命中）',
-    sf.n > 0 && sf.label.includes('西湖') && sf.ms < 1500,
+    sf.n > 0 && sf.label.includes('西湖') && sf.ms < 3000,
     `${sf.ms}ms 首条="${sf.label}" 共 ${sf.n} 条`);
   check('出首条结果时一个简介分片请求都没发', descReqBeforeFirst === 0,
     `请求数 ${descReqBeforeFirst}，被扣住 ${descHeld.length} 个`);
@@ -1920,10 +1942,9 @@ function check(name, ok, detail = '') {
   await cdp.eval("document.getElementById('quiz-close').click()");
   await sleep(300);
 
-  // TEMP-DIAG
-  console.log('DIAG vis=' + await cdp.eval('document.visibilityState')
-    + ' raf=' + await cdp.eval("new Promise(r=>{let n=0;const s=performance.now();(function f(){n++;performance.now()-s<200?requestAnimationFrame(f):r(n);})();})")
-    + ' active=' + await cdp.eval("document.activeElement?(document.activeElement.id||document.activeElement.tagName):'null'"));
+  // 11e 要验「开弹窗时焦点落在卡片上」，而 dialog.js 是等渲染落定、下一帧才聚焦的。
+  // 页面被别的 target 挤到后台时 rAF 不跑，焦点永远不落 → 整条断言假红。
+  await cdp.send('Page.bringToFront');
 
   // 11e) 心情鉴定卡：整份报告是画在 canvas 上的，必须有等价文字
   //      之前这张卡对读屏是隐形的 —— 弹窗名字取的是英文 id「mood-modal」，
@@ -2001,10 +2022,7 @@ function check(name, ok, detail = '') {
   //     前提是页面真的在前台：后台 target 的 rAF 被节流到约 2 次/秒，画布 450ms
   //     不带变一下，会让"静止"假通过、"恢复流动"假失败。先把它量出来当守门断言。
   await cdp.send('Page.bringToFront');
-  const rafTicks = await cdp.eval(`new Promise(r => {
-    let n = 0; const t0 = performance.now();
-    (function f() { n++; performance.now() - t0 < 300 ? requestAnimationFrame(f) : r(n); })();
-  })`);
+  const rafTicks = await measureRaf(300);
   check('动效测试跑在前台页面（rAF 未被节流）', rafTicks >= 10,
     '300ms 内 ' + rafTicks + ' 帧，visibility=' + await cdp.eval('document.visibilityState'));
 

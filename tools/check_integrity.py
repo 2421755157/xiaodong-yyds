@@ -155,6 +155,25 @@ if os.path.exists(cover_path):
         if not os.path.exists(os.path.join(ROOT, rel.replace('/', os.sep))):
             problems.append('cover-db.js: %s 的封面文件不存在  %s' % (key, rel))
 
+    # 省封面分辨率：省卡与城市/景点卡同宽（2x 屏 632 设备像素），但省封面的
+    # 图源是图搜结果，早年回来的一批是 400×265 缩略图，进站第一屏就能看出糊。
+    # 2026-11-30 逐张核过 34 张：4 张只有 400px 上下（内蒙古/新疆/海南/西藏），
+    # 另 8 张分辨率够但压着图库水印（"图查查""百家号/××""携程网"、摄影师签名）。
+    # 12 张已按 data/prov_cover_override.json 换成本省城市/景点的自有照片（720~800 宽）。
+    # 这里守住分辨率这一半：省封面宽度不得低于 640（水印只能靠人眼，故记在清单里）。
+    _prov_small = []
+    for key, rel in sorted(prov_cov.items()):
+        p = os.path.join(ROOT, rel.replace('/', os.sep))
+        if not os.path.exists(p):
+            continue                    # 文件缺失上面已经报过
+        _wh = img_w(p)
+        if _wh and _wh[0] < 640:
+            _prov_small.append('%s（%dpx）' % (key, _wh[0]))
+    if _prov_small:
+        problems.append('省封面偏小（<640px，2x 屏要放大）%d 张：%s → 写进 '
+                        'data/prov_cover_override.json 并重跑 tools/build_covers.py'
+                        % (len(_prov_small), '、'.join(_prov_small)))
+
     # 城市封面另外三条（省份封面是手工指定地标去图搜的，不适用）：
     #   ① 每座城市都要有封面 —— 漏一座就是一张光秃秃的渐变卡；
     #   ② 挂的必须是**本城**景点自己的照片。旧版按裸名取图（baike_img_local 一个
