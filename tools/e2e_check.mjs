@@ -2580,6 +2580,35 @@ function check(name, ok, detail = '') {
     'animation-name=' + (tRM || '空'));
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 
+  // 17) 3D 运行时的预热时机：主页不预支，打开景点详情才下
+  //     「进入 3D 漫游」按钮只长在景点详情弹窗里（#intro-enter），在主页翻省份/
+  //     城市卡片时一次都用不上。原先进站就在空闲时段预下 5 个模块 777KB
+  //     （gzip 约 194KB，其中 three 内核 169KB），停在列表上的访客白付。
+  //     判据只看网络层记账（cdp.net）：performance 条目会随缓冲区/缓存状态丢条目。
+  //     ⚠ 必须先回 about:blank 再进站：同文档 hash 跳转不重建模块图，
+  //     之前进过 3D 的话 three 已在内存里，怎么改都不会再发请求（假绿）。
+  const netFrom = cdp.net.length;
+  await cdp.navigate('about:blank');
+  await cdp.navigate(BASE);
+  await sleep(3500);
+  const homeTail = cdp.net.slice(netFrom);
+  const threeAtHome = homeTail.filter(u => /\/js\/(?:vendor\/three\/|scenes\.js|roam\.js|textures\.js)/.test(u));
+  check('主页空闲不预下 3D 运行时（入口只在景点详情里）',
+    threeAtHome.length === 0,
+    threeAtHome.length ? '多下载 ' + threeAtHome.length + ' 个：' + threeAtHome[0].replace(BASE, '') : '未请求');
+
+  // 反过来也要守住：真进了详情就必须开始下，否则点「进入 3D」才现下，体验倒退。
+  const spotFrom = cdp.net.length;
+  await cdp.navigate(BASE + '#/江苏/苏州/拙政园');
+  const threeAfter = await waitFor(() => {
+    const hit = cdp.net.slice(spotFrom).some(u => /three\.module(?:\.min)?\.js/.test(u));
+    return hit || null;
+  }, 9000);
+  const spotModalOpen = await cdp.eval("document.getElementById('intro-modal').hidden === false");
+  check('打开景点详情后才开始下 3D 运行时（点按钮时不干等）',
+    threeAfter === true && spotModalOpen === true,
+    'three 已请求=' + !!threeAfter + '，详情已开=' + spotModalOpen);
+
   console.log('\n通过 ' + results.filter(r => r.ok).length + '/' + results.length);
   const failed = results.filter(r => !r.ok);
   if (failed.length) {

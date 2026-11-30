@@ -234,7 +234,10 @@ STATIC = re.compile(r"^\s*(?:import\s+[^;]*?from\s+|import\s+)['\"]([^'\"]+)['\"
 解法三件套：
 1. **纯数据与引擎分离**：把 `PRO_SCENES`/时辰主题/种子抽成零依赖的 `scenes-meta.js`
 2. **动态 import**：`loadThreeRuntime()` 里 `Promise.all([import('three'), ...])`
-3. **空闲预热**：`requestIdleCallback` 里提前拉，用户点进去时已就绪，两头都不亏
+3. **空闲预热**：`requestIdleCallback` 里提前拉，用户点进去时已就绪，两头都不亏。
+   预热时机要选在「用户已经走到会用得上它的那一屏」，不能一进站就抢跑：
+   3D 的入口只在景点详情弹窗里，所以 777KB 的运行时跟 `openSpot()` 走，
+   而不是跟进站走（实测主页空闲 6s 的下载量 1713KB → 936KB）。
 
 **注意保留兼容再导出**：`scenes.js` 末尾 `export { ... } from './scenes-meta.js'`，
 老写法 `import { PRO_SCENES } from './scenes.js'` 不至于当场炸。

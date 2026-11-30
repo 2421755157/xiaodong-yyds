@@ -1,7 +1,7 @@
 // ═══ 3D 场景的「轻量层」：画质档位 + 时辰主题 + 场景映射 ═══
 // 拆分原因：app.js 首屏只需要 PRO_SCENES / spotSeed / 时辰主题这些纯数据，
 // 但原来它们和 buildScene 写在同一个模块里，而该模块顶层 import 了 three →
-// 首屏被迫下载 257KB(gzip) 的 three.js 才能渲染卡片列表。
+// 首屏被迫下载 169KB(gzip) 的 three.js 才能渲染卡片列表。
 // 这里零依赖，可被首屏安全静态引入；three 相关的部分留在 scenes.js 按需加载。
 
 // ─── 画质档位（由 app.js 按设备设定）───

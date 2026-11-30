@@ -1,7 +1,7 @@
 // ═══ 夜游神 · 主逻辑（全国版：省→市→景点）═══
 //
 // ⚠ 加载约束：本文件**不得**静态 import 'three' / scenes.js / roam.js / panorama.js。
-// three 内核 gzip 就有 257KB，而 3D 只在用户点「进入 3D 漫游」时才需要；
+// three 内核 gzip 就有 169KB（整个 3D 运行时约 194KB），而 3D 只在用户点「进入 3D 漫游」时才需要；
 // 一旦静态引入，用户只是"看一眼景点卡片"也得先把整个 3D 引擎下完。
 // 首屏只引零依赖的 scenes-meta.js（纯数据）与 env.js（环境探测），
 // 重活全部交给 three-loader.js 在真正需要时按需拉取。
@@ -1368,6 +1368,10 @@ async function openSpot(prov, city, spot, pushEntry = false) {
   // 视频
   $('#intro-video').href = 'https://search.bilibili.com/all?keyword=' + encodeURIComponent(prov.n + city.n + spot.n);
   $('#intro-modal').hidden = false;
+  // 3D 运行时从这一刻开始下（空闲时段 + 1.5s 让出带宽，见 three-loader.js）：
+  // 「进入 3D 漫游」按钮就在这个弹窗里，之前翻卡片的那段时间它毫无用处，
+  // 所以不再在进站时预下。没有 WebGL 的设备直接跳过——它永远点不进 3D。
+  warmUpThree({ webgl: hasWebGL() });
   routeClosing = false;        // 新开一处：路由上次关弹窗的标记已经用掉了
   // 地址栏同步到具体景点，复制出去就是这一处的直达链接
   const h = spotHash(prov, city, spot);
@@ -1404,6 +1408,10 @@ async function openSpot(prov, city, spot, pushEntry = false) {
   }
   $('#intro-enter').onclick = () => {
     $('#intro-modal').hidden = true;
+    // 预热是「打开详情后 1.5s + 空闲」才起步（见 three-loader.js），
+    // 慢网下有人先点了按钮：弹窗已经关掉、3D 画面还没起来，静默一两秒会被当成没点动。
+    // 这里只在这种时候补一句话，正常路径（引擎已就绪）一个字都不多说。
+    if (!THREE) toast('3D 引擎加载中…', 1800);
     enterSpot(prov, city, spot);
   };
 }
@@ -2054,10 +2062,10 @@ function bind() {
     }
     show('#home');
     toast('欢迎，' + name + '。夜游神已上线，山河等你。');
-    // 欢迎页期间刻意没预热（省掉 1MB 无用下载），进站后在这里补上。
-    // 此时首屏已经画完，两者依旧走空闲时段，不影响首页渲染。
+    // 欢迎页期间刻意没预热，进站后只补「景点图库」这一份（122KB）：
+    // 它决定第一次点开景点时主图是不是在手上，属于马上要用。
+    // 3D 运行时不在这里下——它的入口只长在景点详情里，见 openSpot()。
     warmUpSpotImages();
-    warmUpThree();
   };
   $('#gate-enter').addEventListener('click', tryEnter);
   $('#gate-name').addEventListener('keydown', e => { if (e.key === 'Enter') tryEnter(); });
@@ -2510,14 +2518,18 @@ if (returning) {
   toast('已按链接直达。称呼用的是「旅人」，可在「我的」里修改。', 4000);
 } else { show('#gate'); startGateParticles(); }
 
-// 首屏已经出来了，这时再空闲预热：
-//  · 景点图库（120KB）—— 用户点进景点列表时通常已就绪，不用干等
-//  · 3D 运行时（three 内核 257KB）—— 点「进入 3D 漫游」时不用干等
-// 两者都不占用首屏关键路径。
-// 但前提是"首屏"确实是主页：停在欢迎页时预热的全是用户几秒后才会用到、
+// 首屏已经出来了，这时再空闲预热「景点图库」（122KB）：
+// 用户点开第一处景点时主图通常已就绪，不用干等。
+//
+// 3D 运行时（gzip 约 194KB）**不在这里**：它唯一的入口是景点详情弹窗里的
+// 「进入 3D 漫游」，停在省市/城市列表上的访客一次都用不到。原先进站就预下，
+// 等于让每个只是翻翻卡片的人都替一个不会被点的按钮付 777KB（实测主页空闲
+// 6s：54 个请求 1713KB，其中 3D 运行时 10 个文件 777KB）。现在挪到
+// openSpot() —— 详情打开的那一刻开始下，读完简介再点按钮仍然来得及。
+//
+// 前提是"首屏"确实是主页：停在欢迎页时预热的全是用户几秒后才会用到、
 // 也可能永远不会用到的东西（新访客可能直接关掉页面），所以只在已进站时预热。
 // 从欢迎页进来的人由 tryEnter() 在进站后补上。
 if (returning || deep) {
   warmUpSpotImages();
-  warmUpThree();
 }

@@ -386,6 +386,18 @@ await test('3D 预热: 无 Network Information API 时默认预热', () => {
   assert.equal(tl.shouldWarmUp(undefined), true);
   assert.equal(tl.shouldWarmUp({}), true);
 });
+// 没有 WebGL 的设备永远点不进 3D（点了只会弹「当前浏览器不支持 WebGL」），
+// 那 194KB 下回来一次都用不上。这条判据必须压过「网络很好」。
+await test('3D 预热: 设备不支持 WebGL 时一律不预热', () => {
+  assert.equal(tl.shouldWarmUp(null, { webgl: false }), false);
+  assert.equal(tl.shouldWarmUp({ saveData: false, effectiveType: '4g' }, { webgl: false }), false);
+  assert.equal(tl.shouldWarmUp({ effectiveType: '4g' }, { webgl: true }), true, '支持 WebGL 时按网络条件走');
+});
+await test('3D 预热: 老的两参数写法（只传 connection）行为不变', () => {
+  assert.equal(tl.shouldWarmUp(null, {}), true);
+  assert.equal(tl.shouldWarmUp({ saveData: true, effectiveType: '4g' }, {}), false);
+  assert.equal(tl.shouldWarmUp(undefined, undefined), true);
+});
 
 // ── 景点简介的键与回退（同名景点不能串城）──
 // 背景：简介库原先只按景点名做键，「西湖」在杭州和惠州各一处，于是惠州页面
