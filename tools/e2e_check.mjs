@@ -643,9 +643,15 @@ function check(name, ok, detail = '') {
   check('来源标注链接', srcLink.includes('baike.baidu.com'), srcLink ? '有' : '无（该景点无真实简介时隐藏）');
 
   // 5b) 历史沿革长介绍（按省分片，按需加载）
-  await sleep(1200);
+  //     这里以前是 sleep(1200) 后直接读文本：本地（0ms RTT）够用，线上不够。
+  //     本机到 GitHub Pages 边缘实测 1.4s/请求，long-db-N.js 落地要 2s 上下，
+  //     读到的就是"区块已显示、正文还是空"——把"还没到"当成了"没有"。
+  //     等状态，不猜时间（与全局 waitFor 的理由一致）。
+  const histText = await waitFor(async () => {
+    const t = await cdp.eval("(document.getElementById('hist-text')||{}).textContent || ''");
+    return t.length > 60 ? t : null;
+  }, 9000) || await cdp.eval("(document.getElementById('hist-text')||{}).textContent || ''");
   const histVisible = await cdp.eval("!document.getElementById('intro-history').hidden");
-  const histText = await cdp.eval("(document.getElementById('hist-text')||{}).textContent || ''");
   check('历史沿革区块显示', histVisible === true, 'hidden=' + histVisible);
   check('历史沿革有内容', histText.length > 60, histText.length + ' 字：' + histText.slice(0, 30) + '…');
   const histTitle = await cdp.eval("(document.getElementById('hist-title')||{}).textContent || ''");
@@ -1298,7 +1304,18 @@ function check(name, ok, detail = '') {
       })()`);
       return j || 0;
     }, 15000);
-    return raw ? JSON.parse(raw) : { name: '', desc: '', cover: '' };
+    if (!raw) return { name: '', desc: '', cover: '' };
+    const out = JSON.parse(raw);
+    // 封面是异步补的：直达链接进来时图片库未必就绪，openSpot 会先铺占位、库到货后再换真图。
+    // 原实现只看第一眼，线上就把「还没换上来」记成了「没有封面」。这里最多再等 3s。
+    if (!out.cover) {
+      const cv = await waitFor(async () => {
+        const s = await cdp.eval("((document.querySelector('#intro-cover img')||{}).src) || ''");
+        return s || null;
+      }, 3000);
+      if (cv) out.cover = cv;
+    }
+    return out;
   };
   const hz = await openSpotByHash('广东', '惠州', '西湖');
   check('同名景点简介不串城（惠州西湖）',
@@ -1575,7 +1592,10 @@ function check(name, ok, detail = '') {
   //     整段正文全在讲别处，比没有正文糟得多，而且不报错不 404。
   const longTextOf = async (prov, city, name) => {
     await openSpotByHash(prov, city, name, 2);
-    for (let i = 0; i < 12; i++) {
+    // 6s 而不是原来的 3s：本机到 GitHub Pages 边缘实测 1.3~1.5s/请求，
+    // 一省一片 80~140KB，加上前面几处排队，3s 会把"还在路上"读成"被清空"。
+    // 判据没变（仍要求真的读到正文），只是不再用一个拍脑袋的短期限去卡它。
+    for (let i = 0; i < 24; i++) {
       const t = await cdp.eval(`(() => {
         const box = document.getElementById('intro-history');
         if (!box || box.hidden) return '';
@@ -1629,9 +1649,19 @@ function check(name, ok, detail = '') {
   //     所以读到一个状态后要再确认一次稳定，别把"还没加载"当成"确实没有"。
   const longStateOf = async (prov, city, name) => {
     await openSpotByHash(prov, city, name, 2);
+    // 先等「本省那一片」真的落地，再判有/没有。
+    // 原实现靠「连续两次读到同样的状态就定稿」，线上（1.3~1.5s/请求）会在
+    // 正文还在路上时就把「空」定稿，于是杭州西湖被判成"被清空了"。
+    // 判据改成资源时间线里出现 long-db-<该省片号>.js —— 是事实，不是猜。
+    const idx = await cdp.eval(
+      `import('./js/long-shard-map.js').then(m => m.LONG_SHARD_OF[${JSON.stringify(prov)}])`);
+    if (Number.isInteger(idx)) {
+      await waitFor(() => cdp.eval("performance.getEntriesByType('resource')"
+        + ".some(r => r.name.endsWith('long-db-" + idx + ".js'))"), 9000);
+    }
     let prev = null;
     const t0 = Date.now();
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 16; i++) {
       const st = await cdp.eval(`(() => {
         const nm = (document.getElementById('intro-name') || {}).textContent || '';
         const box = document.getElementById('intro-history');
@@ -1640,7 +1670,7 @@ function check(name, ok, detail = '') {
                  txt: open ? ((document.getElementById('hist-text') || {}).textContent || '') : '' };
       })()`);
       if (st.nm === name) {
-        if (prev && prev.open === st.open && prev.txt === st.txt && Date.now() - t0 > 900) return st;
+        if (prev && prev.open === st.open && prev.txt === st.txt && Date.now() - t0 > 700) return st;
         prev = st;
       }
       await sleep(250);
@@ -2338,6 +2368,18 @@ function check(name, ok, detail = '') {
   const spotUrl = tag => BASE.replace(/\/$/, '') + '/?c=' + tag + '#/'
     + enc('吉林') + '/' + enc('通化') + '/' + enc('三角龙湾');
   const uploadCover = async () => {
+    // 等详情真的打开再投文件：bindCoverPicker 是 openSpot 里挂的，
+    // 而 openSpot 头部要 await 本省简介分片。线上（1.4s/请求）navigate 返回时
+    // 弹窗往往还没开，这时 setFileInputFiles 发的 change 没人接——文件"投了个寂寞"，
+    // 断言只能看到"封面没存进去"。等状态，别赌时序。
+    await waitFor(async () => {
+      const ok = await cdp.eval(`(() => {
+        const m = document.getElementById('intro-modal');
+        const n = document.getElementById('intro-name');
+        return !!m && !m.hidden && !!n && n.textContent === '三角龙湾';
+      })()`);
+      return ok || null;
+    }, 12000);
     const doc = await cdp.send('DOM.getDocument', { depth: -1 });
     const q = await cdp.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '#cover-input' });
     await cdp.send('DOM.setFileInputFiles', { nodeId: q.nodeId, files: [coverFile] });
