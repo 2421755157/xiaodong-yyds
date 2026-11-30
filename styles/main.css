@@ -207,7 +207,11 @@ input,textarea{font-family:inherit;color:var(--ink)}
   box-shadow:0 0 8px rgba(211,185,138,.8);z-index:6;pointer-events:none;
 }
 #hotspot-tip{
-  position:absolute;left:50%;bottom:96px;transform:translateX(-50%);
+  /* 和 #toast 同一个坑：base 的 translateX(-50%) 会被 rise 末帧的 transform:none
+     覆盖（fill-mode:both），动画一停提示就从场景中线往右排，1280 宽实测偏右 56px。
+     改成左右钉 0 + 自适应宽度 + margin:auto，动画只动 Y 轴。 */
+  position:absolute;left:0;right:0;bottom:96px;margin:0 auto;
+  width:max-content;max-width:calc(100vw - 40px);
   background:rgba(10,14,13,.75);border:1px solid var(--gold-dim);
   padding:10px 22px;border-radius:6px;z-index:6;text-align:center;
   backdrop-filter:blur(8px);pointer-events:none;animation:rise .3s ease both;
@@ -291,13 +295,26 @@ input,textarea{font-family:inherit;color:var(--ink)}
   100%{transform:scaleY(0) translateY(40px);filter:blur(12px);opacity:0}
 }
 
-/* toast */
+/* toast
+   两处毛病都落在"越要紧的提示越看不清"上，一起修：
+   ① 居中原来靠 left:50% + translateX(-50%)，可入场动画 rise 的末帧是
+      transform:none、fill-mode 又是 both —— 动画一停就把位移盖掉，整条提示
+      从屏幕中线开始往右排（390 宽实测右端超出 129px，只剩前半句）。
+      改成左右都钉 0、宽度由内容撑开、margin:auto 居中，动画只管 Y 轴。
+   ② 只有 white-space:nowrap 没有 max-width：最长那条（分享链接直达，实测
+      459px）在 320 屏上左右各被切 70px。现在限宽进视口并允许折行，
+      短提示仍是原来的单行胶囊。 */
 #toast{
-  position:fixed;left:50%;bottom:60px;transform:translateX(-50%);
+  position:fixed;left:0;right:0;bottom:60px;margin:0 auto;
+  width:max-content;max-width:calc(100vw - 32px);
   background:rgba(16,24,22,.92);border:1px solid var(--gold-dim);
-  color:var(--ink);padding:12px 26px;border-radius:99px;
+  color:var(--ink);padding:12px 26px;border-radius:22px;
   font-size:13px;letter-spacing:2px;z-index:50;
-  animation:rise .3s ease both;backdrop-filter:blur(8px);white-space:nowrap;
+  animation:rise .3s ease both;backdrop-filter:blur(8px);
+  white-space:normal;text-align:center;line-height:1.55;
+  /* 纯反馈，不接点击：320×568 上两行的提示条占 442~508，正好把详情操作条
+     （452~485）整条盖住，挂着的 2.6 秒里「上一处/下一处」点不动。 */
+  pointer-events:none;
 }
 
 ::-webkit-scrollbar{width:8px}
@@ -727,6 +744,9 @@ input,textarea{font-family:inherit;color:var(--ink)}
    对开启该选项的用户（前庭功能敏感）是持续的干扰。 */
 @media (prefers-reduced-motion:reduce){
   .spot-card,.hero,.spot-grid *{animation:none!important}
+  /* 提示条是"每做一次操作就上滑一次"的常驻反馈，比卡片入场更频繁，
+     对前庭敏感的人来说更该安静地出现。 */
+  #toast{animation:none!important}
   .spot-card{transition:none}
   .spot-card:hover,.spot-card:focus-visible{transform:none}
   .spot-cover img{transition:none}

@@ -1920,6 +1920,11 @@ function check(name, ok, detail = '') {
   await cdp.eval("document.getElementById('quiz-close').click()");
   await sleep(300);
 
+  // TEMP-DIAG
+  console.log('DIAG vis=' + await cdp.eval('document.visibilityState')
+    + ' raf=' + await cdp.eval("new Promise(r=>{let n=0;const s=performance.now();(function f(){n++;performance.now()-s<200?requestAnimationFrame(f):r(n);})();})")
+    + ' active=' + await cdp.eval("document.activeElement?(document.activeElement.id||document.activeElement.tagName):'null'"));
+
   // 11e) 心情鉴定卡：整份报告是画在 canvas 上的，必须有等价文字
   //      之前这张卡对读屏是隐形的 —— 弹窗名字取的是英文 id「mood-modal」，
   //      canvas 没有角色/名字/描述，焦点直接落在「收好」上：听完只知道
@@ -2462,6 +2467,99 @@ function check(name, ok, detail = '') {
     return n && n !== mBefore ? n : 0;
   }, 6000);
   check('窄屏箭头点击仍能翻到下一处', !!mAfter, mBefore + ' → ' + (mAfter || '(未变)'));
+
+  // 16) 提示条（toast）：全站反馈只有这一个出口，之前两处毛病都是"越要紧越看不清"
+  //     ① 居中靠 left:50% + translateX(-50%)，可入场动画 rise 的末帧是 transform:none、
+  //        fill-mode 又是 both —— 动画一停位移就被覆盖，提示从屏幕中线开始往右排，
+  //        390 宽实测右端超出 129px，分享链接/存储写满这类提示只剩前半句。
+  //     ② 只有 white-space:nowrap 没有 max-width：最长那条（459px）在 320 屏左右各切 70px。
+  //     这里不测文案，测 CSS 契约：真实长度的提示在任何宽度下都必须完整、居中。
+  const TOAST_LONG = '已按链接直达。称呼用的是「旅人」，可在「我的」里修改。';
+  const TOAST_SHORT = '已恢复站点默认封面';
+  const toastBox = async (msg, w, h) => {
+    await cdp.send('Emulation.setDeviceMetricsOverride',
+      { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+    const raw = await cdp.eval(`(async () => {
+      const t = document.getElementById('toast');
+      t.hidden = true; void t.offsetWidth;        // display:none 会重置入场动画，与真实再次弹出一致
+      t.textContent = ${JSON.stringify(msg)};
+      t.hidden = false;
+      await new Promise(r => setTimeout(r, 420)); // .3s 动画跑完再量，专门抓"末帧覆盖居中"
+      const b = t.getBoundingClientRect();
+      return JSON.stringify({
+        w: Math.round(b.width), h: Math.round(b.height),
+        l: Math.round(b.left), r: Math.round(b.right),
+        cx: +(b.left + b.width / 2).toFixed(1), vw: innerWidth,
+      });
+    })()`);
+    await sleep(120);
+    return JSON.parse(raw);
+  };
+  const t320 = await toastBox(TOAST_LONG, 320, 568);
+  check('最窄屏的提示条完整可见且真正居中（动画结束也不跑偏）',
+    t320.l >= 0 && t320.r <= t320.vw && Math.abs(t320.cx - t320.vw / 2) <= 1,
+    `320 宽下 左${t320.l}/右${t320.r}，中心 ${t320.cx} vs ${t320.vw / 2}`);
+  check('长提示在窄屏折行而不是被裁掉',
+    t320.w <= 320 - 32 + 1 && t320.h > 50,
+    `宽 ${t320.w}px（上限 288），高 ${t320.h}px（单行约 46，折行 66）`);
+  // 此时提示条正压在详情操作条上（320×568 实测 442~508 完全覆盖按钮 452~485）。
+  // 它是纯反馈，不该把点击吃掉 —— 否则提示挂着的 2.6 秒里按钮下半截点不动。
+  const tHit = await cdp.eval(`(() => {
+    const t = document.getElementById('toast');
+    const b = document.getElementById('intro-next');
+    if (!b || b.hidden || !b.getBoundingClientRect().height) return JSON.stringify({ skip: '按钮不可见' });
+    const r = b.getBoundingClientRect(), tr = t.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.bottom - 4;
+    const el = document.elementFromPoint(x, y);
+    return JSON.stringify({
+      overlap: Math.round(Math.min(tr.bottom, r.bottom) - Math.max(tr.top, r.top)),
+      inBtn: !!(el && (el.id === 'intro-next' || el.closest('#intro-next'))),
+      hit: el ? (el.id || el.className || el.tagName) : 'null',
+    });
+  })()`);
+  const hit = JSON.parse(tHit);
+  check('提示条不抢点击：盖住操作条时按钮仍点得着',
+    hit.overlap > 0 && hit.inBtn === true,
+    hit.skip || `重叠 ${hit.overlap}px，最底 4px 命中 ${hit.hit}`);
+  // 3D 场景的热点提示是同一个毛病：base 的 translateX(-50%) 被 rise 末帧的
+  // transform:none 盖掉，提示以场景中线为左缘、整块偏右半个身位（1280 宽偏 56px）。
+  // 不必真进 3D（要 WebGL）：让 #stage 参与布局但不显示，量的是同一个盒模型。
+  const tipBox = await cdp.eval(`(async () => {
+    const st = document.getElementById('stage');
+    const wasHidden = st.hidden;
+    st.hidden = false;                          // 站内 [hidden] 是 display:none!important，只能摘属性
+    st.style.visibility = 'hidden'; st.style.pointerEvents = 'none';
+    const tip = document.getElementById('hotspot-tip');
+    const keep = tip.innerHTML;
+    tip.innerHTML = '<b>拙政园</b><span>按 G 看解说</span>';
+    tip.hidden = true; void tip.offsetWidth; tip.hidden = false;
+    await new Promise(r => setTimeout(r, 450));
+    const b = tip.getBoundingClientRect(), p = st.getBoundingClientRect();
+    const out = { w: Math.round(b.width), cx: Math.round(b.left + b.width / 2),
+                  pc: Math.round(p.left + p.width / 2) };
+    tip.innerHTML = keep; tip.hidden = true;
+    st.style.visibility = ''; st.style.pointerEvents = '';
+    st.hidden = wasHidden;
+    return JSON.stringify(out);
+  })()`);
+  const tip = JSON.parse(tipBox);
+  check('3D 热点提示也真正居中（同一个动画末帧覆盖问题）',
+    tip.w > 0 && Math.abs(tip.cx - tip.pc) <= 1,
+    `中心 ${tip.cx} vs 场景中心 ${tip.pc}（宽 ${tip.w}px）`);
+  const t320s = await toastBox(TOAST_SHORT, 320, 568);
+  check('短提示仍是单行胶囊，没为了长文案把观感做塌',
+    t320s.h <= 48 && t320s.w < 200 && t320s.l >= 0 && t320s.r <= t320s.vw,
+    `${t320s.w}×${t320s.h}px，左${t320s.l}`);
+  const t1440 = await toastBox(TOAST_LONG, 1440, 900);
+  check('桌面宽屏仍单行居中（原来的样子没变）',
+    t1440.h <= 48 && Math.abs(t1440.cx - 720) <= 1 && t1440.w < 500,
+    `${t1440.w}×${t1440.h}px，中心 ${t1440.cx}`);
+  await cdp.send('Emulation.setEmulatedMedia', { features: REDUCE });
+  await sleep(200);
+  const tRM = await cdp.eval("getComputedStyle(document.getElementById('toast')).animationName");
+  await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+  check('减少动效时提示条不再上滑', tRM === 'none' || tRM === '',
+    'animation-name=' + (tRM || '空'));
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 
   console.log('\n通过 ' + results.filter(r => r.ok).length + '/' + results.length);
