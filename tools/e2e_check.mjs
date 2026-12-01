@@ -158,7 +158,10 @@ class CDP {
   // 更要命的是这段空窗里页面其实早已切换，断言却可能在切换瞬间读到**上一处
   // 景点**的 DOM——「分片失败后打开同片景点能自动重试」偶发假失败就是这么来的。
   // 现在按 loaderId 分流：换文档才等 load，纯 hash 跳转只等地址生效。
-  async navigate(url, timeout = 20000) {
+  // 20s → 30s：线上慢链路（12-01 实测单页冷启动 13~15s，GitHub Pages 每请求 1.4s）
+  // 会偶发在 Page.loadEventFired 之前到期，整轮被"测试异常"中断。期限仍是有界的，
+  // 真挂死（页面永远不 load）照样会在 30s 后判红。
+  async navigate(url, timeout = 30000) {
     const loaded = this.waitEvent('Page.loadEventFired', timeout);
     const nav = await this.send('Page.navigate', { url, transitionType: 'typed' });
     if (nav && nav.loaderId) {
@@ -1611,7 +1614,8 @@ function check(name, ok, detail = '') {
     // 6s 而不是原来的 3s：本机到 GitHub Pages 边缘实测 1.3~1.5s/请求，
     // 一省一片 80~140KB，加上前面几处排队，3s 会把"还在路上"读成"被清空"。
     // 判据没变（仍要求真的读到正文），只是不再用一个拍脑袋的短期限去卡它。
-    for (let i = 0; i < 24; i++) {
+    // 12-01 线上慢到单页冷启动 15s，6s 又把拙政园读成"被清空"——窗口放到 15s。
+    for (let i = 0; i < 60; i++) {
       const t = await cdp.eval(`(() => {
         const box = document.getElementById('intro-history');
         if (!box || box.hidden) return '';
@@ -1707,8 +1711,12 @@ function check(name, ok, detail = '') {
   //     分支会把**空对象**缓存进 longChunkCache：弱网下只要有一次分片请求被中断，
   //     这一片（原先是 1/8 全国，现在是整省）的景点在本次会话里就再也看不到
   //     历史沿革，只有刷新才恢复（本套件"杭州西湖的历史沿革被清空了"偶发失败
-  //     就是这么来的）。现在失败不入缓存，这次先当没有正文，下次打开同省景点会重试。
-  await cdp.navigate(BASE);
+  //     就是"杭州西湖的历史沿革被清空了"偶发失败就是这么来的）。现在失败不入缓存，
+  //     这次先当没有正文，下次打开同省景点会重试。
+  //     重置必须**换一个文档**：只把 hash 去掉是同文档导航，模块图（以及
+  //     longChunkCache）都还在，那片根本不会再发请求，掐断/扣留就都落空
+  //     （线上 12-01 实测，注入 0 次、断言假红）。带一个查询串才会真重载。
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?e2e=' + Date.now());
   await sleep(3000);
   longBlockHits = 0;
   // 片号当场从映射表取：一省一片之后「第 8 片」已经没有意义，
@@ -1754,20 +1762,23 @@ function check(name, ok, detail = '') {
   //     用户已经翻到「惠州西湖」，迟到的 905 字照样写进 #hist-text ——
   //     西湖本来没有这一块历史沿革，却整段显示成灵隐寺的来历（2026-12-01 实测）。
   //     现在 openSpot 每次换景点记一个序号，回调回来时序号不对就丢弃。
-  await cdp.navigate(BASE);
+  //     同样要用带查询串的地址换一个文档：同一个文档里浙江那片可能已经加载过
+  //     （前面几条用例翻的都是浙江景点），不重新请求就无从"扣住"。
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?e2e=' + Date.now());
   await sleep(2500);
   const zjIdx2 = await cdp.eval(
     "import('./js/long-shard-map.js').then(m => m.LONG_SHARD_OF['浙江'])");
   longHeld.length = 0;
   longHoldIdx = zjIdx2;
   await openSpotByHash('浙江', '杭州', '灵隐寺', 2);
-  await sleep(700);
+  // 等那片真的被扣住（弱网下请求要等详情打开后才发起），不猜时间
+  await waitFor(() => Promise.resolve(longHeld.length ? 1 : 0), 10000);
   const heldCount = longHeld.length;
   // 翻到另一省的景点：广东那片照常放行，只有浙江那片被扣着
   await cdp.navigate(BASE.replace(/\/$/, '') + '#/' + encodeURIComponent('广东') + '/'
     + encodeURIComponent('惠州') + '/' + encodeURIComponent('西湖'));
   await waitFor(() => cdp.eval(
-    "document.getElementById('intro-name').textContent === '西湖'"), 12000);
+    "document.getElementById('intro-name').textContent === '西湖'"), 15000);
   const readHist = () => cdp.eval(`(() => {
     const box = document.getElementById('intro-history');
     return JSON.stringify({
@@ -1782,7 +1793,8 @@ function check(name, ok, detail = '') {
   for (const rid of longHeld) {
     await cdp.send('Fetch.continueRequest', { requestId: rid }).catch(() => {});
   }
-  await sleep(1800);
+  // 放行后要等这片真的下载完（线上单请求 1.4s 上下，1.8s 太贴边）
+  await sleep(3500);
   const afterRelease = JSON.parse(await readHist());
   check('上一处的长文晚到，不会串到当前景点的历史沿革',
     heldCount >= 1 && afterRelease.name === '西湖' && !afterRelease.txt.includes('灵隐'),
