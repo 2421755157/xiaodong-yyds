@@ -44,6 +44,7 @@ tools/
 ├── fetch_long_desc.py    抓历史沿革长介绍 → js/long-db-*.js（按省切片，见 shard_long.py）
 ├── shard_long.py         长介绍库一省一片 → js/long-db-*.js + js/long-shard-map.js
 ├── clean_long_desc.py    清洗长介绍：剔掉整段讲别处的正文（幂等，与抓取闸门同一份判定）
+├── trim_dup_long.py      历史沿革别把简介再说一遍：整条重复删、整句重复裁（幂等，先 --dry-run）
 ├── rekey_long_desc.py    长介绍分城键迁移：重名景点按「省|市|名」各存一条（幂等，先 --dry-run）
 ├── place_guard.py        景点文案「张冠李戴」判定：短简介 desc_reject()、长介绍 long_reject()
 ├── fetch_panorama.py     抓真实全景图 → js/panorama-db.js（sphere/wide）

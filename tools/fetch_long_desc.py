@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import (DATA, NOISE_PAREN, PINYIN_PAREN, ZHW, get_json,
                     is_disambig, load_json, save_json, search_title,
                     split_key)
-from place_guard import long_reject
+from place_guard import intro_repeat, long_reject
 import shard_long
 
 CACHE = os.path.join(DATA, 'long_db.json')
@@ -185,7 +185,7 @@ if __name__ == '__main__':
         blocked = load_json(os.path.join(DATA, 'desc_block.json'), {})
         long_block = load_json(os.path.join(DATA, 'long_block.json'), {})
 
-        stat = {'fail': 0, 'short': 0, 'disambig': 0, 'wrong': 0}
+        stat = {'fail': 0, 'short': 0, 'disambig': 0, 'wrong': 0, 'dup': 0}
 
         def work(item):
             key, title = item
@@ -214,6 +214,13 @@ if __name__ == '__main__':
             if why:
                 stat['wrong'] += 1
                 return key, ''
+            # 词条只有段首那一段时，抓回来的「正文」往往就是简介本身或它的后半截，
+            # 详情页会把同一段话上下各显示一遍。判据与 tools/trim_dup_long.py 同一份。
+            intro = short.get(key)
+            intro = intro[0] if isinstance(intro, list) else (intro or '')
+            if intro and intro_repeat(body, intro):
+                stat['dup'] += 1
+                return key, ''
             return key, body
 
         with ThreadPoolExecutor(max_workers=a.workers) as ex:
@@ -226,9 +233,10 @@ if __name__ == '__main__':
                     save_json(CACHE, db)
                     print('  %d/%d 命中 %d  %.0fs [已保存]' % (done, len(todo), hit, time.time() - t0), flush=True)
         save_json(CACHE, db)
-        print('本轮命中 %d / %d，总计 %d（抓取失败 %d，正文过短 %d，消歧义 %d，讲的是别处 %d）'
+        print('本轮命中 %d / %d，总计 %d（抓取失败 %d，正文过短 %d，消歧义 %d，'
+              '讲的是别处 %d，与简介重复 %d）'
               % (hit, done, len(db), stat['fail'], stat['short'], stat['disambig'],
-                 stat['wrong']))
+                 stat['wrong'], stat['dup']))
 
         # ── 阶段B：短简介记录的词条名取不到时，用搜索反查真实词条名再抓 ──
         # 冷门景点的中文名常常不是维基词条名（「清名桥古运河」→「清名桥」），

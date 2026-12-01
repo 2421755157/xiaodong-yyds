@@ -310,3 +310,56 @@ def long_reject(text, places, ok=False, blocked=False, name=None, long_block=Non
             return None
         reasons.append(why)
     return reasons[0] if reasons else '与所在地不符'
+
+
+# ═══ 长介绍把简介又说了一遍 ═══
+# 详情页是「简介」在上、「历史沿革」在下。维基词条只有段首那一段时，
+# 抓取管线把它同时塞进了两个库：简介取前 400 字，长介绍取「去掉首句之后的正文」,
+# 于是同一段话在一屏里出现两次 —— 用户往下滑以为看到了新内容，读到一半发现是重播。
+# 例：海昏侯的简介 403 字，历史沿革 360 字，一个字不差地是简介的后 360 字；
+# 京娘湖的长介绍开头 61 字就是简介全文，后面才接新内容。
+#
+# 判据只认「整句」：重复的那一段必须以句末标点收尾（。！？），否则会在
+# 「…保存最完整的古代城市，」这种半句处下刀，切出来的正文读不通。
+# 整段被简介包含 → 这条长介绍没有任何新信息，整条不要；
+# 整句重复后还有内容 → 只裁掉重复的前缀。
+_INTRO_CUT_MIN = 40     # 少于这么多字的整句重复不值得动（「位于北京市。」）
+_INTRO_KEEP_MIN = 20    # 裁完剩不到这么多字，就当它没有独立价值
+
+
+def _squash(text):
+    """去掉空白与零宽字符：简介和长介绍的分段/缩进不一致，逐字比对前先抹平。"""
+    return re.sub(r'[\s\u200b]', '', text or '')
+
+
+def _cut_index(text, n):
+    """第 n 个非空白字符在原文里的下标（+1），用于在原文上裁剪而不是用抹平后的串。"""
+    cnt = 0
+    for i, ch in enumerate(text):
+        if not ch.isspace() and ch != '\u200b':
+            cnt += 1
+            if cnt == n:
+                return i + 1
+    return len(text)
+
+
+def intro_repeat(long_text, desc_text):
+    """长介绍开头是不是把简介抄了一遍？返回 (动作, 重复字数, 裁完剩下的正文)。
+
+    动作：'drop' 整条不要 / 'trim' 只保留剩下的部分；None 表示没有整句重复。
+    """
+    if not long_text or not desc_text:
+        return None
+    d = _squash(desc_text)
+    s = _squash(long_text)
+    if len(s) < 60 or not d:
+        return None
+    if s in d:                                  # 整条都在简介里，零新信息
+        return ('drop', len(s), '')
+    for cut in range(min(len(d), len(s)), _INTRO_CUT_MIN - 1, -1):
+        if s[cut - 1] in '。！？' and d.endswith(s[:cut]):
+            rest = long_text[_cut_index(long_text, cut):].lstrip('，。；、 \n\u200b')
+            if len(_squash(rest)) < _INTRO_KEEP_MIN:
+                return ('drop', cut, '')
+            return ('trim', cut, rest)
+    return None

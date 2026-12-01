@@ -163,6 +163,19 @@
 重名景点（凤凰山 ×4、枣园 ×2）还要注意：裸名条目在导出层会被整条丢掉，只换图不换键，
 前端依旧是一张占位图 —— 清单里用 `piped` 写成「省|市|名」，`drop_bare` 顺手清掉那颗雷。
 
+### 历史沿革别把简介再说一遍
+详情页是「简介」在上、「历史沿革」在下。词条只有段首那一段时，`fetch_long_desc`
+把同一段话同时写进了两个库（简介取前 400 字、长介绍取「去掉首句的正文」），
+于是海昏侯的历史沿革 360 字一字不差就是简介的后 360 字，同一个页面上下各念一遍。
+
+判定只认**整句**重复（`place_guard.intro_repeat`）：整条都在简介里就整条撤掉
+（详情页隐藏这一节），只有开头重复就裁到第一个整句 —— 裁掉的那部分简介里本来
+就看得见；重复停在半句处（「…保存最完整的古代城市，」）一律不动，下刀会把句子切瘸。
+`tools/trim_dup_long.py` 幂等，裁掉的原文记在 `data/long_dup.json`；另有 4 条裁完会
+连带删掉正文里唯一出现的本市名（地域闸门会判成「讲的是别处」），登记在
+`data/long_dup_keep.json` 原样保留。抓取管线入库前过同一道闸，
+`check_integrity.py` 第 30 项盯着别再长回来。
+
 ### 网址即位置
 - 地址栏同步当前层级：`#/江苏` → 城市列表，`#/江苏/无锡` → 景点列表
 - 链接可直接分享，刷新不丢位置；下次进入自动回到上次浏览的省市
@@ -252,8 +265,8 @@
 
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
-node tools/unit_test.mjs          # 单元测试：纯函数 101 项（无需浏览器）
-node tools/e2e_check.mjs          # 端到端：真实浏览器跑 171 项交互断言
+node tools/unit_test.mjs          # 单元测试：纯函数 109 项（无需浏览器）
+node tools/e2e_check.mjs          # 端到端：真实浏览器跑 173 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
 
@@ -319,6 +332,7 @@ python tools/probe_staticmap_params.py       # 静态图参数边界备忘（防
 python tools/clean_long_disambig.py          # 清洗长介绍里的消歧义残留
 python tools/clean_long_desc.py              # 长介绍整段讲别处 / 同名异地清单页
 python tools/clean_desc.py                   # 简介整段讲别处（剔完自动重导出分片与首页统计）
+python tools/trim_dup_long.py                # 历史沿革别把简介再说一遍（整条重复删、整句重复裁）
 node   tools/baidu_retry.mjs                 # 百科 HTML 通道低频重试（风控解封后自动补抓）
 node   tools/fetch_baike.mjs --all           # 百科 HTML 通道（需无头浏览器，被风控时用不了）
 ```
@@ -351,7 +365,7 @@ node   tools/fetch_baike.mjs --all           # 百科 HTML 通道（需无头浏
 │   ├── streetview.js   # 实景街景（百度全景 / 高德单视角）
 │   ├── config.js       # 密钥 + 百度服务能力（BAIDU_CAPS）
 │   ├── spot-images-db.js   # 景点真实照片静态库（构建期抓取，372KB，按需加载）
-│   ├── spot-desc-db.js     # 景点真实简介库（1655 条，按省分 8 片懒加载）
+│   ├── spot-desc-db.js     # 景点真实简介库（1658 条，按省分 8 片懒加载）
 │   ├── region-desc-db.js   # 省份真实简介库（32 条，进站后按需加载；城市卡用 js/data 手写文案）
 │   ├── coords-db.js        # 景点坐标库（773 条，WGS84）
 │   ├── panorama-db.js      # 真实全景图库（102 条）

@@ -1706,6 +1706,30 @@ function check(name, ok, detail = '') {
     hzxh2.txt.length > 40 && hzxh2.txt.includes('杭州'),
     hzxh2.txt.slice(0, 30) || '(被清空了)');
 
+  // 9g2) 历史沿革不许把简介再说一遍
+  //      词条只有段首一段时，抓取管线把同一段话同时写进了两个库：简介取前 400 字、
+  //      长介绍取「去掉首句的正文」。海昏侯的历史沿革 360 字一字不差是简介的后 360 字，
+  //      故宫的开头 46 字是简介末句 —— 同一屏上下各一遍，读起来像重播。
+  //      旧数据已按 tools/trim_dup_long.py 裁掉，这里守「不能再长回来」。
+  await openSpotByHash('北京', '北京', '故宫');
+  await sleep(700);
+  const gdRaw = await cdp.eval(`(() => {
+    const sq = t => (t || '').replace(/[\\s\\u200b]/g, '');
+    const d = sq((document.getElementById('intro-desc') || {}).textContent);
+    const box = document.getElementById('intro-history');
+    const h = (box && !box.hidden) ? sq((document.getElementById('hist-text') || {}).textContent) : '';
+    return JSON.stringify({ d: d, h: h });
+  })()`);
+  const gd = JSON.parse(gdRaw);
+  check('历史沿革不是简介的复读（故宫）',
+    gd.h.length > 40 && !gd.d.includes(gd.h) && !gd.h.startsWith(gd.d.slice(-30)),
+    `沿革 ${gd.h.length} 字 / 简介 ${gd.d.length} 字，沿革被简介包含=${gd.d.includes(gd.h)}`);
+  // 整条都在简介里的那些，应该连「历史沿革」这一节一起撤掉，而不是显示一段重播
+  const hhh = await longStateOf('江西', '南昌', '海昏侯');
+  check('整条重复的历史沿革已撤掉（海昏侯）',
+    !hhh.open || hhh.txt.length === 0,
+    hhh.open ? '仍显示 ' + hhh.txt.length + ' 字' : '已隐藏');
+
   // 9h) 分片没下下来，不能把整片景点永久判死
   //     长介绍库按**省**分片（一省一片），打开景点时才 import 本省那片。以前失败
   //     分支会把**空对象**缓存进 longChunkCache：弱网下只要有一次分片请求被中断，

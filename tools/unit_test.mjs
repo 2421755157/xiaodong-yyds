@@ -715,15 +715,47 @@ await test('长介绍库: 重名景点不得残留裸名键', () => {
   assert.deepEqual(leaked, [], '仍是裸名键的重名景点：' + leaked.slice(0, 5).join('、'));
 });
 
-await test('长介绍库: 同名异地各归各城，不互相继承正文', () => {
+await test('长介绍库: 同名异地各归各城，不互相继承正文', async () => {
   // 杭州西湖有正文，惠州西湖没有对应词条就该留空（详情页隐藏这一块），
   // 绝不能把杭州那条挂到惠州头上。
   assert.ok(LONG_DB['浙江|杭州|西湖'], '杭州西湖的长介绍丢了');
   assert.equal(LONG_DB['广东|惠州|西湖'], undefined, '惠州西湖不应有长介绍');
-  assert.ok(LONG_DB['河北|唐山|南湖公园'], '唐山南湖公园的长介绍丢了');
-  assert.equal(LONG_DB['吉林|长春|南湖公园'], undefined, '长春南湖公园不应有长介绍');
+  // 唐山南湖公园这一条原来在这里当样本，12-01 查出它与简介是同一段话（250 字
+  // 一字不差，详情页同一屏出现两次），已按 tools/trim_dup_long.py 去掉；
+  // 重名景点各归各城这条不能因此松掉，改从简介侧守。
+  const { SPOT_DESC_DB } = await import('../js/spot-desc-db.js');
+  assert.ok((SPOT_DESC_DB['河北|唐山|南湖公园'] || '').includes('唐山'),
+    '唐山南湖公园的简介丢了');
+  assert.ok(!(SPOT_DESC_DB['吉林|长春|南湖公园'] || '').includes('唐山'),
+    '长春南湖公园的简介写的是唐山的');
   assert.ok(LONG_DB['山东|济宁|太白楼'], '济宁太白楼的长介绍丢了');
   assert.equal(LONG_DB['安徽|马鞍山|太白楼'], undefined, '马鞍山太白楼不应有长介绍');
+});
+
+// 详情页是「简介」在上、「历史沿革」在下。词条只有段首一段时，抓取管线把同一段话
+// 同时写进了两个库：简介取前 400 字、长介绍取「去掉首句的正文」，于是海昏侯的
+// 历史沿革 360 字一个字不差地是简介的后 360 字，用户往下滑以为是新内容。
+// 处理见 tools/trim_dup_long.py，闸门见 place_guard.intro_repeat。
+await test('长介绍库: 不再整条重复简介', async () => {
+  const { SPOT_DESC_DB } = await import('../js/spot-desc-db.js');
+  const sq = t => (t || '').replace(/[\s\u200b]/g, '');
+  const keep = JSON.parse(readFileSync(new URL('../data/long_dup_keep.json', import.meta.url), 'utf8'));
+  const bad = [];
+  for (const [k, body] of Object.entries(LONG_DB)) {
+    if (keep[k] || !body) continue;
+    const d = sq(SPOT_DESC_DB[k] || '');
+    const s = sq(body);
+    if (d && s.length >= 60 && d.includes(s)) bad.push(k);
+  }
+  assert.deepEqual(bad, [], '整条长介绍都在简介里：' + bad.slice(0, 5).join('、'));
+});
+
+await test('长介绍库: 裁掉重复段后从整句开始读', () => {
+  assert.equal(LONG_DB['海昏侯'], undefined, '海昏侯的历史沿革整条都是简介，应已删除');
+  assert.ok(LONG_DB['京娘湖'].startsWith('因宋太祖'),
+    '京娘湖的历史沿革还带着简介原文：' + LONG_DB['京娘湖'].slice(0, 24));
+  assert.ok(LONG_DB['故宫'].startsWith('位于北京中轴线'),
+    '故宫的历史沿革还从简介的结尾讲起：' + LONG_DB['故宫'].slice(0, 24));
 });
 
 await test('长介绍库: 每条键都落在自己省份那一片（导出规则与前端一致）', () => {
@@ -789,7 +821,7 @@ await test('长介绍库: 保留下来的正文仍讲本市', () => {
   const cases = [
     ['拙政园', '园林'],
     ['浙江|杭州|西湖', '杭州'],
-    ['河北|唐山|南湖公园', '唐山'],
+    ['山东|曲阜|孔庙', '曲阜'],
   ];
   for (const [key, word] of cases) {
     assert.ok((LONG_DB[key] || '').includes(word),

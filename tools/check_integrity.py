@@ -1181,6 +1181,46 @@ try:
 except Exception as e:
     problems.append('泛称景点名校验失败（%s）' % e)
 
+# 30) 长介绍不许把简介再说一遍
+#     详情页是「简介」在上、「历史沿革」在下。词条只有段首一段时，抓取管线把同一段
+#     同时写进了两个库（简介取前 400 字、长介绍取去掉首句的正文），于是海昏侯的
+#     历史沿革 360 字一个字不差地是简介的后 360 字，勾践灭吴那类页面读起来像重播。
+#     判定只看**整句**重复（place_guard.intro_repeat），裁半句会把正文切瘸。
+#     处理：python tools/trim_dup_long.py
+try:
+    from place_guard import intro_repeat                        # noqa: E402
+    _lr = os.path.join(ROOT, 'data', 'long_db.json')
+    _dr = os.path.join(ROOT, 'data', 'desc_db.json')
+    _long_db = json.load(io.open(_lr, encoding='utf-8'))
+    _desc_db = json.load(io.open(_dr, encoding='utf-8'))
+
+    def _intro_of(v):
+        return (v[0] if isinstance(v, list) else v) or ''
+
+    # 自检：整段重复必须抓得住，只共用一句开头（简介是简称版）不能冤杀
+    _dup_selftest = (
+        intro_repeat('甲。' * 40, '乙。' + '甲。' * 40)[0] == 'drop'
+        and intro_repeat('丙丙丙丙。' + '丁。' * 40, '戊戊戊戊。') is None)
+    if not _dup_selftest:
+        problems.append('长介绍重复检查自检失败（正反例判定不对）—— 闸门已失效')
+
+    _dup = []
+    # 有 4 条裁不得：重复的那一段正是正文里唯一出现本市名的地方，裁完地域闸门会判红。
+    # 内容本身没错，只是证据并进了重复段 —— 由 trim_dup_long.py 记账后原样留着。
+    _keep_src = os.path.join(ROOT, 'data', 'long_dup_keep.json')
+    _keep = json.load(io.open(_keep_src, encoding='utf-8')) if os.path.exists(_keep_src) else {}
+    for _k, _v in _long_db.items():
+        if _k in _keep:
+            continue
+        _hit = intro_repeat(_v, _intro_of(_desc_db.get(_k)))
+        if _hit:
+            _dup.append('%s（%s %d 字）' % (_k, _hit[0], _hit[1]))
+    if _dup:
+        problems.append('长介绍把简介又说了一遍 %d 条（如 %s）→ python tools/trim_dup_long.py'
+                        % (len(_dup), '、'.join(_dup[:3])))
+except Exception as e:
+    problems.append('长介绍重复校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)
