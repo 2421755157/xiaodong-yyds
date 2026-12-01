@@ -864,14 +864,16 @@ function robustImg(img, onFail) {
 }
 
 // ═══ 实景街景：坐标库（懒加载）+ 详情页按钮 ═══
-async function renderStreetBtn(spot) {
+async function renderStreetBtn(spot, seq) {
   const btn = $('#intro-street');
   if (!btn) return;
   if (!hasStreetView()) { btn.hidden = true; return; }   // 没配密钥就不显示
   await COORD_DB.load();
+  if (seq !== introSeq) return;
   const c = coordOf(spot);
   // poiid 指向景点正门，比只传坐标准；没有 poiid 但有坐标也能取到附近街景
   await POIID_DB.load();
+  if (seq !== introSeq) return;
   const poi = POIID_DB.get(spot.n) || null;
   if (!c && !poi) { btn.hidden = true; return; }
   const sv = streetViewFor(c ? [c[0], c[1]] : null, poi ? { poiid: poi.uid } : {});
@@ -1006,10 +1008,11 @@ function renderStaticMap(spot, coord) {
 }
 
 // ═══ 实景全景库（按需加载）+ 详情页按钮 ═══
-async function renderPanoBtn(spot) {
+async function renderPanoBtn(spot, seq) {
   const btn = $('#intro-pano');
   if (!btn) return;
   await PANORAMA_DB.load();
+  if (seq !== introSeq) return;   // 全景库到货时已经翻到别的景点
   // 与简介/坐标同一套键：重名景点各看各的（西湖在杭州和惠州是两处）
   const p = pickBySpotKey(PANORAMA_DB.get, SPOT_KEY.get(spot), spot.n);
   if (!p || !p.url) { btn.hidden = true; return; }
@@ -1064,7 +1067,10 @@ function loadLongChunk(idx) {
 }
 // prov 是该景点所在省的**省名**（与 LONG_SHARD_OF 的键同一口径）。
 // 不给省份时只能当作没有历史沿革：分片是按省切的，猜一片只会取到别人的正文。
-async function renderHistory(spot, prov) {
+// seq：发起这次渲染时的详情页序号。分片到货时若序号已变（用户翻到别的景点
+// 或关掉了弹窗），这段正文属于上一处，一律丢弃 —— 否则「惠州西湖」的历史
+// 沿革会显示成「杭州灵隐寺」的正文。
+async function renderHistory(spot, prov, seq) {
   const box = $('#intro-history');
   const txt = $('#hist-text');
   const more = $('#hist-more');
@@ -1078,6 +1084,8 @@ async function renderHistory(spot, prov) {
   // 只按裸名取会把杭州西湖的正文挂到惠州西湖的历史沿革上。
   const longKey = SPOT_KEY.get(spot) || spot.n;
   const db = await loadLongChunk(longChunkIndex(prov));
+  // 这一片是上一处景点要的：正文不是给眼前这一处看的，连"没有正文"都不能据此判
+  if (seq !== introSeq) return;
   const body = db[longKey] || db[spot.n];
   if (!body) { box.hidden = true; return; }
   box.hidden = false;
@@ -1201,14 +1209,30 @@ function bindCoverPicker(prov, city, spot) {
 
 // ═════════ 景点详情弹窗 ═════════
 // pushEntry：从列表点开详情时传 true，让地址栏多一条历史（后退即退回列表）
+// ═══ 详情页渲染序号 ═══
+// 详情页换景点是同文档 hash 跳转：DOM 原地复用，只有数据是异步换的。
+// 每开一处景点就把这个号 +1，各个异步回调带着自己出发时的号回来比对，
+// 号变了就丢弃结果。没有这道闸时踩过两次：
+//   · 历史沿革：为「杭州灵隐寺」下浙江那片长文时，用户已经翻到「惠州西湖」，
+//     迟到的 905 字直接把灵隐寺的正文写进西湖的历史沿革（西湖本来没有这一块）；
+//   · 底图/全景按钮：坐标库、全景库首载较慢，晚到的结果会把上一处的地图
+//     和「360° 全景」按钮贴到当前景点下面。
+// 关掉弹窗也要 +1：已经在路上的 openSpot 不该把弹窗又弹回来。
+let introSeq = 0;
+
 async function openSpot(prov, city, spot, pushEntry = false) {
   // ownEntry：当前这条历史是不是我们自己压进来的详情（直达链接时为 false）
   // fromSpot：这处详情是从另一处详情翻过来的（点相关推荐）
   const prevState = history.state;
   const ownEntry = !!(prevState && prevState.spot);
+  // 号在第一次 await 之前就取：用户点下去的那一刻，上一处的回调就该作废，
+  // 而不是等这一处的简介分片回来才算数（那段时间里上一处正好迟到，最典型）。
+  const seq = ++introSeq;
   // 只等「该景点所在省」那一片简介（约 82KB），不再等整库 656KB ——
   // 这一句 await 直接压在用户点下去到弹窗出现之间，是详情页最贵的一段等待。
   await loadProvDesc(prov.n);
+  // 等分片期间又点了别的景点：这一处的正文整体让位，别把旧内容画上去
+  if (seq !== introSeq) return;
   // 图集库 292KB 已按省切分（单片 1~16KB），这里只拉该省那一片 ——
   // await 它会让弹窗再卡一下，所以仍放后台，图集先出主图、到货后补。
   ensureGallery(prov.n);
@@ -1233,11 +1257,12 @@ async function openSpot(prov, city, spot, pushEntry = false) {
   // getSpotCover 就会返回 canvas 占位图，而且此前不会回填 —— 用户看到的是
   // 一张渐变当封面。这里不阻塞弹窗，库就绪后若还停在这一处就换成真实照片。
   if (!cover && !spotImagesReady()) {
-    const want = spot.n;
     loadSpotImages().then(() => {
       const modal = $('#intro-modal');
       if (!modal || modal.hidden) return;
-      if ($('#intro-name').textContent !== want) return;   // 已经翻到别的景点了
+      // 原来比对的是标题文字，同名异地的两处（杭州/惠州西湖）会误判成"同一个人"；
+      // 序号是这一处独有的，翻走了就一定对不上。
+      if (seq !== introSeq) return;
       const el = $('#intro-cover');
       const cur = el.querySelector('img');
       if (cur && !cur.src.startsWith('data:')) return;     // 已经是真图
@@ -1259,10 +1284,11 @@ async function openSpot(prov, city, spot, pushEntry = false) {
   $('#intro-desc').textContent = desc;
   renderSource(spot);
   bindCoverPicker(prov, city, spot);
-  renderPanoBtn(spot);
-  renderStreetBtn(spot);
+  renderPanoBtn(spot, seq);
+  renderStreetBtn(spot, seq);
   // 位置小地图（静态图接口，与街景共用坐标）
   COORD_DB.load().then(() => {
+    if (seq !== introSeq) return;      // 坐标库首载较慢，晚到不许画到别的景点下面
     const cc = coordOf(spot);
     renderStaticMap(spot, cc ? [cc[0], cc[1]] : null);
   });
@@ -1274,7 +1300,7 @@ async function openSpot(prov, city, spot, pushEntry = false) {
   detailEl.hidden = false;
   detailEl.dataset.tpl = '1';
   // 历史沿革长介绍（异步补上，先显示短简介不阻塞）
-  renderHistory(spot, prov.n);
+  renderHistory(spot, prov.n, seq);
   // 网友热梗评价
   const memes = SPOT_MEMES[spot.t] || SPOT_MEMES.park;
   const picked = pickN(memes, Math.min(3, memes.length), seed);
@@ -2459,6 +2485,10 @@ document.addEventListener('dialog:close', e => {
     document.title = '夜游神 · 山河漫游';
     // 刚才那次关闭是路由换层顺手关的（地址已经指向新层级），别插手历史
     if (routeClosing) { routeClosing = false; return; }
+    // 用户自己关掉的详情：在途的渲染一律作废（见 openSpot 顶部的 introSeq），
+    // 否则分片晚到会把正文写进已经关掉的 DOM，甚至借 openSpot 的尾巴把弹窗弹回来。
+    // 换层顺手关的那一次不能作废 —— 紧接着就要开新的一处，作废了新的就打不开了。
+    introSeq++;
     // 这条详情历史是我们压进来的：关它就是「退回上一步」，历史也一起退，
     // 不然每看一处景点都留一条已经关掉的地址，之后要按两次后退才退得出一层。
     // fromSpot（从另一处详情翻过来的）不退：退了会弹回上一处，看着像关不掉。

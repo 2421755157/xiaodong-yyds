@@ -269,6 +269,11 @@ function check(name, ok, detail = '') {
   });
   let longBlockIdx = null;   // 要掐断的分片号（掐一次后自动清空）
   let longBlockHits = 0;
+  // longHoldIdx：要**扣住不放**的分片号（只用于"分片晚到"那条用例）。
+  // 和 longBlockIdx（直接判失败）不同，这里是把请求压在 Fetch 里，
+  // 等测试翻到另一处景点之后再放行，模拟"上一处的正文迟到返回"。
+  let longHoldIdx = null;
+  const longHeld = [];
   const longReqCount = Object.create(null);   // 分片号 → 实际发出的请求次数
   let mapBlockOnce = false;  // 掐断一次静态图请求，验证"接口被拦"时的降级
   let mapBlockHits = 0;
@@ -292,6 +297,10 @@ function check(name, ok, detail = '') {
       if (lm) {
         const idx = Number(lm[1]);
         longReqCount[idx] = (longReqCount[idx] || 0) + 1;
+        if (longHoldIdx !== null && idx === longHoldIdx) {
+          longHeld.push(params.requestId);   // 扣住不放，等测试显式放行
+          return;
+        }
         if (longBlockIdx !== null && idx === longBlockIdx) {
           longBlockIdx = null;   // 只掐这一次，后面要能恢复
           longBlockHits++;
@@ -1731,6 +1740,48 @@ function check(name, ok, detail = '') {
     (recovered ? recovered.t : '(仍然为空，分片被永久判死了)')
       + ' / 当前景点=' + (recovered ? recovered.n : retry.name || '(空)')
       + ' / 浙江片请求 ' + (longReqCount[zjChunk] || 0) + ' 次');
+
+  // 9i) 上一处的长文迟到返回，不能贴到当前景点头上
+  //     详情页换景点是同文档 hash 跳转：DOM 原地复用，只有数据是异步换的；
+  //     renderHistory 是 fire-and-forget。以前为「杭州灵隐寺」下浙江那片时，
+  //     用户已经翻到「惠州西湖」，迟到的 905 字照样写进 #hist-text ——
+  //     西湖本来没有这一块历史沿革，却整段显示成灵隐寺的来历（2026-12-01 实测）。
+  //     现在 openSpot 每次换景点记一个序号，回调回来时序号不对就丢弃。
+  await cdp.navigate(BASE);
+  await sleep(2500);
+  const zjIdx2 = await cdp.eval(
+    "import('./js/long-shard-map.js').then(m => m.LONG_SHARD_OF['浙江'])");
+  longHeld.length = 0;
+  longHoldIdx = zjIdx2;
+  await openSpotByHash('浙江', '杭州', '灵隐寺', 2);
+  await sleep(700);
+  const heldCount = longHeld.length;
+  // 翻到另一省的景点：广东那片照常放行，只有浙江那片被扣着
+  await cdp.navigate(BASE.replace(/\/$/, '') + '#/' + encodeURIComponent('广东') + '/'
+    + encodeURIComponent('惠州') + '/' + encodeURIComponent('西湖'));
+  await waitFor(() => cdp.eval(
+    "document.getElementById('intro-name').textContent === '西湖'"), 12000);
+  const readHist = () => cdp.eval(`(() => {
+    const box = document.getElementById('intro-history');
+    return JSON.stringify({
+      name: (document.getElementById('intro-name') || {}).textContent || '',
+      open: !!box && !box.hidden,
+      txt: ((document.getElementById('hist-text') || {}).textContent || ''),
+    });
+  })()`);
+  const beforeRelease = JSON.parse(await readHist());
+  // 放行晚到的浙江片，等它真的把正文写进 DOM（若没有闸门，这里就会串）
+  longHoldIdx = null;
+  for (const rid of longHeld) {
+    await cdp.send('Fetch.continueRequest', { requestId: rid }).catch(() => {});
+  }
+  await sleep(1800);
+  const afterRelease = JSON.parse(await readHist());
+  check('上一处的长文晚到，不会串到当前景点的历史沿革',
+    heldCount >= 1 && afterRelease.name === '西湖' && !afterRelease.txt.includes('灵隐'),
+    `扣住浙江片 ${heldCount} 次；放行后当前=${afterRelease.name}，`
+      + `正文 ${afterRelease.txt.length} 字（放行前 ${beforeRelease.txt.length} 字）`
+      + (afterRelease.txt ? '：' + afterRelease.txt.slice(0, 18) : '，历史沿革未显示'));
 
   // 10) 欢迎页（首次访客）不做主页才用得上的下载
   //     原先是无条件 renderNav()：新访客还停在「怎么称呼你」那一屏，

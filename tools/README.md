@@ -50,7 +50,7 @@ tools/
 ├── fetch_coords.py       抓景点坐标 → js/coords-db.js（维基 + Wikidata + Photon，无需密钥）
 ├── resolve_disambig.py   消歧义词条重定向（「盘山可以指：…」→ 正确条目）
 ├── check_integrity.py    静态集成检查（DOM id / import 路径 / 导出名 / 数据闸门）
-└── e2e_check.mjs         端到端测试（CDP 直连浏览器，161 项交互断言）
+└── e2e_check.mjs         端到端测试（CDP 直连浏览器，171 项交互断言）
 
 data/                     原始缓存（断点续跑用，可直接提交进仓库）
 ├── spots_uniq.json        1891 个去重景点索引
@@ -509,3 +509,24 @@ python tools/download_baike_img.py && python tools/merge_baike.py --names "西�
   `竹泉村（zhu quan cun）`、`方特（fantawild adventure）` 都是本地的正经词条；
 * `《印象·刘三姐》《封禅大典》`（实景演出）、`《西狭颂》`（摩崖石刻）都以书名号开头，
   却是本地这一处——作品词必须配地名印证才判死。
+
+### 详情页换景点：异步回调必须带序号（12-01）
+
+详情页换景点走的是**同文档 hash 跳转**：`#intro-modal` 的 DOM 原地复用，只有数据是
+异步换的。`renderHistory` 是 fire-and-forget，于是「上一处的分片迟到返回」会写进
+「当前这一处的面板」——2026-12-01 实测：为杭州灵隐寺下浙江那片长文时翻到惠州西湖，
+迟到的 905 字把西湖的历史沿革整段变成了灵隐寺的来历，而西湖本来没有这一块。
+
+同类问题不止历史沿革：坐标库（底图）、全景库（「360° 全景」按钮）、景点图库
+（封面回填）都是 `await` 之后才写 DOM 的。**修法是一个模块级的 `introSeq`**：
+
+* `openSpot` 第一件事（在任何 `await` 之前）`const seq = ++introSeq`；
+* 每个异步回调在 `await` 之后先比 `seq !== introSeq`，不等就直接 `return`（连
+  「没有正文 → 隐藏区块」都不能判，那会把当前景点的正常内容藏掉）；
+* `dialog:close` 里用户主动关闭也要 `introSeq++`，否则在途的 `openSpot` 会把
+  刚关掉的弹窗又撑开。**但路由换层顺手关的那一次不能加**（`routeClosing` 分支），
+  紧接着就要开新的一处，作废了新的就打不开。
+
+E2E 用 Fetch 域把浙江片**扣住不放**（`longHoldIdx`），翻到广东的景点后再放行，
+断言「当前景点=西湖 且 正文不含灵隐」。负向注入（去掉那句 `return`）实测红，
+放行后正文 905 字、标题仍是西湖。

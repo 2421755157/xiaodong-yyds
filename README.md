@@ -253,7 +253,7 @@
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
 node tools/unit_test.mjs          # 单元测试：纯函数 101 项（无需浏览器）
-node tools/e2e_check.mjs          # 端到端：真实浏览器跑 159 项交互断言
+node tools/e2e_check.mjs          # 端到端：真实浏览器跑 171 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
 
