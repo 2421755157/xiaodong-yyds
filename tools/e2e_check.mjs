@@ -1233,10 +1233,12 @@ function check(name, ok, detail = '') {
 
   // 9) 分享链接直达：地址里带景点名，重开页面就该打开这一处
   //    （放在最后，因为这一步会重新加载整个页面）
+  //    这里是「等状态」不是「等固定时间」：线上一次冷启动要先过欢迎页、再下本省
+  //    简介分片，2026-12-01 实测到弹窗打开要 5.9s，原来写死 sleep(2800) 读到的是
+  //    「欢迎页还没退、地址刚被改写成城市级」，于是判成打不开（本地 0ms RTT 只是侥幸）。
   await cdp.navigate(BASE.replace(/\/$/, '') + '#/' + encodeURIComponent('江苏') + '/'
     + encodeURIComponent('苏州') + '/' + encodeURIComponent('拙政园'));
-  await sleep(2800);
-  const deepRaw = await cdp.eval(`(() => {
+  const readDeep = () => cdp.eval(`(() => {
     const m = document.getElementById('intro-modal');
     const t = (document.getElementById('intro-name') || {}).textContent || '';
     return JSON.stringify({
@@ -1245,6 +1247,11 @@ function check(name, ok, detail = '') {
       hash: location.hash,
     });
   })()`);
+  const deepRaw = await waitFor(async () => {
+    const raw = await readDeep();
+    const o = JSON.parse(raw);
+    return (o.open && o.title.indexOf('拙政园') >= 0) ? raw : 0;
+  }, 15000) || await readDeep();
   const deep = JSON.parse(deepRaw);
   check('分享链接直达景点', deep.open && deep.title.indexOf('拙政园') >= 0,
     `open=${deep.open} 标题="${deep.title}" hash=${deep.hash}`);
