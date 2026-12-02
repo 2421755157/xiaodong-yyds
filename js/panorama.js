@@ -3,6 +3,7 @@
 // wide  ：宽幅拼接     → 平面贴图，横向拖拽环视 + 滚轮变焦
 // 纹理来自 Wikimedia（带 CORS 头），加载失败自动降级为平面图片。
 import * as THREE from 'three';
+import { syncLayerInert } from './dialog.js';
 
 let S = null;   // 当前全景会话状态
 // 打开全景前焦点所在的元素，关闭时还回去。
@@ -93,6 +94,10 @@ export function openPanorama(opts) {
   box.querySelector('.pano-title').textContent = opts.title || '实景全景';
   box.querySelector('.pano-tag').textContent = opts.type === 'sphere' ? '360° 全景' : '宽幅全景';
   box.hidden = false;
+  // 浮层是第一次打开时才 new 出来的，body 的子节点观察者要等微任务才登记它，
+  // 而「打开」这一步就在同一个任务里 —— 不手动同步，首开时背景不会 inert，
+  // Tab 会一路跑到被遮住的详情页按钮上（第二次打开才正常，最难复现的那种）。
+  syncLayerInert();
   document.body.style.overflow = 'hidden';
   returnFocus = trigger;
   // 等这一帧的画布/降级图落位再落焦点。落空会让 aria-modal 变成一句空话：
@@ -347,6 +352,8 @@ export function closePanorama() {
   if (S) { S.close(); S = null; }
   const box = document.getElementById('pano-overlay');
   if (box) { box.hidden = true; box.querySelector('.pano-stage').innerHTML = ''; }
+  // 解冻背景要赶在还焦点之前：触发按钮在详情弹窗里，冻着时 focus() 不生效。
+  syncLayerInert();
   document.body.style.overflow = '';
   keyHandler = null;
   const rt = returnFocus;

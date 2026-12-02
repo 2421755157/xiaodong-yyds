@@ -790,6 +790,19 @@ function check(name, ok, detail = '') {
       })()`));
     }
     check('Tab 在全景浮层内循环，不落到背后的按钮', trail.every(x => x.startsWith('内:')), trail.join(' → '));
+    // 全景浮层是首次打开时动态 new 的：观察者要等微任务才登记它，
+    // 打开那一步若不手动同步，首开时背景不会 inert（第二次打开才正常）。
+    const panoBg = JSON.parse(await cdp.eval(`(() => {
+      const o = document.getElementById('pano-overlay');
+      return JSON.stringify({
+        stageInert: document.getElementById('stage').inert === true,
+        panoInert: o.inert === true,
+        modalInert: document.getElementById('intro-modal').inert === true,
+      });
+    })()`));
+    check('全景打开时背景惰性化（首次打开即生效）',
+      panoBg.stageInert && !panoBg.panoInert && !panoBg.modalInert,
+      `背景=${panoBg.stageInert} 浮层=${panoBg.panoInert} 详情=${panoBg.modalInert}`);
 
     // 方向键只转视角，不该顺带把背后景点翻走
     // （原先 direction 事件从浮层冒泡到详情页的「← → 翻上一处」，按两下就换景点）
@@ -908,6 +921,30 @@ function check(name, ok, detail = '') {
                 b.contains(document.activeElement)].join('|') : 'none';
   })()`);
   check('灯箱是对话框且焦点已移入', lbDlg === 'dialog|true|true', String(lbDlg));
+
+  // 灯箱打开时，背后那一页必须真的按不动。role/aria-modal 只是"声明"，
+  // 浏览器不会替你挡键盘：2026-12-02 实测修复前连按 12 次 Tab，12 次全部
+  // 落在背景里（#intro-x → 展开全文 → 图集格 → 相关推荐），焦点环藏在
+  // 全屏遮罩后面，键盘用户看不见自己按到了哪。真正挡住的是 inert。
+  const lbBg = JSON.parse(await cdp.eval(`(() => {
+    const lb = document.getElementById('lightbox');
+    return JSON.stringify({
+      stageInert: document.getElementById('stage').inert === true,
+      lbInert: lb.inert === true,
+      modalInert: document.getElementById('intro-modal').inert === true,
+    });
+  })()`));
+  let lbEscaped = 0;
+  for (let i = 0; i < 6; i++) {
+    await cdp.key('Tab', 'Tab', 9);
+    const inside = await cdp.eval("document.getElementById('lightbox').contains(document.activeElement)");
+    if (!inside) lbEscaped++;
+  }
+  check('灯箱打开时背景惰性化，Tab 在灯箱内循环',
+    lbBg.stageInert && !lbBg.lbInert && lbEscaped === 0,
+    `背景 inert=${lbBg.stageInert} 灯箱 inert=${lbBg.lbInert} 6 次 Tab 出圈 ${lbEscaped} 次`);
+  // 同一弹层里叠着的详情页不能被一起冻住：关灯箱时焦点要还回它的图集格
+  check('灯箱之上不误冻同时打开的详情弹窗', lbBg.modalInert === false, `intro-modal inert=${lbBg.modalInert}`);
   // 手机上不能只有左右按钮：横向滑动也要能切图
   const beforeSwipe = await cdp.eval("document.querySelector('#lightbox .lb-count').textContent");
   await cdp.eval(`(() => {
@@ -942,6 +979,11 @@ function check(name, ok, detail = '') {
   check('Esc 关闭详情且焦点归还原卡片',
     esc.closed === true && esc.backTo === opener,
     `closed=${esc.closed} 焦点回到="${esc.backTo}" 期望="${opener}"`);
+  // 惰性化必须是可逆的：全关之后还留着 inert，整站就再也点不动、Tab 不进
+  // （这类 bug 只在"开关过一轮"之后才现形，静态检查看不出来）
+  const frozenLeft = await cdp.eval(
+    "[...document.body.children].filter(e => e.inert).map(e => e.id || e.tagName).join(',')");
+  check('关闭全部弹层后背景解冻', frozenLeft === '', '仍 inert：' + (frozenLeft || '无'));
 
   // 7) 搜索
   //
@@ -2068,6 +2110,29 @@ function check(name, ok, detail = '') {
     `→→ 后 ${kbScore.up} 分（aria=${kbScore.upChecked}，焦点=${kbScore.upFocused}），`
       + `Home=${kbScore.home} End=${kbScore.end}，点亮 ${kbScore.lit} 颗，Tab 位 ${kbScore.tab}`);
   await cdp.eval("document.getElementById('note-modal').hidden = true");
+
+  // 11b-2) 普通 .modal 走的是同一套 dialog.js，背景也得冻上：
+  //      这类弹窗不是全屏遮罩，Tab 一旦逃到背后，焦点环落在看不见的地方，
+  //      用户按 Tab 就像没反应（实测修复前 6 次 Tab 全在 #stage 里）。
+  await cdp.eval("document.getElementById('note-modal').hidden = false");
+  await sleep(400);
+  const noteFrozen = await cdp.eval(`JSON.stringify({
+    stage: document.getElementById('stage').inert === true,
+    modal: document.getElementById('note-modal').inert === true })`);
+  let noteEscaped = 0;
+  for (let i = 0; i < 6; i++) {
+    await cdp.key('Tab', 'Tab', 9);
+    const inside = await cdp.eval("document.getElementById('note-modal').contains(document.activeElement)");
+    if (!inside) noteEscaped++;
+  }
+  const nf = JSON.parse(noteFrozen);
+  check('普通弹窗打开时背景惰性化，Tab 不逃到背后',
+    nf.stage && !nf.modal && noteEscaped === 0,
+    `背景 inert=${nf.stage} 弹窗 inert=${nf.modal} 6 次 Tab 出圈 ${noteEscaped} 次`);
+  await cdp.eval("document.getElementById('note-modal').hidden = true");
+  await sleep(200);
+  const noteThaw = await cdp.eval("document.getElementById('stage').inert === true");
+  check('普通弹窗关闭后背景解冻', noteThaw === false, '#stage 仍 inert=' + noteThaw);
 
   // 11c) 档案弹窗：三个输入框的可见 label 必须真的关联（原来 <label> 没写 for，
   //      读屏只念 placeholder，一填字名字就没了）；心情组同样要有名字与状态。

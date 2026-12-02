@@ -25,7 +25,7 @@ import { PROV_COVER, CITY_COVER } from './cover-db.js';
 import { thumbUrl } from './thumb.js';
 import { LONG_SHARD_OF } from './long-shard-map.js';
 import { HOME_STATS } from './home-stats.js';
-import { enhanceDialogs } from './dialog.js';
+import { enhanceDialogs, syncLayerInert } from './dialog.js';
 
 const $ = s => document.querySelector(s);
 
@@ -709,6 +709,9 @@ function closeLightbox() {
   const b = $('#lightbox');
   if (b) b.hidden = true;
   document.removeEventListener('keydown', onLbKey);
+  // 先把背景解冻再还焦点：图集格子就在 #stage 里，还冻着时 focus() 是空操作，
+  // 焦点会掉到 <body>，键盘用户得从头 Tab（inert 观察者是微任务，赶不上这里）。
+  syncLayerInert();
   // 关闭后焦点回到打开它的那张图，否则会掉到 <body>，键盘用户得从头 Tab
   if (lbReturnFocus && document.contains(lbReturnFocus)) {
     lbReturnFocus.focus({ preventScroll: true });
@@ -777,6 +780,9 @@ function openLightbox(urls, idx) {
   paintLightbox();
   lbReturnFocus = document.activeElement;
   box.hidden = false;
+  // 灯箱是首帧就 new 出来的，注册观察者要等到下一个微任务；不等它，
+  // 先手动同步一次，背景才会在焦点落进来之前就 inert。
+  syncLayerInert();
   box.querySelector('.lb-close').focus({ preventScroll: true });   // 键盘/读屏从弹层开始
   document.addEventListener('keydown', onLbKey);
 }
