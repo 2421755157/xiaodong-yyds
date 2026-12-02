@@ -1221,6 +1221,52 @@ try:
 except Exception as e:
     problems.append('长介绍重复校验失败（%s）' % e)
 
+# 31) 详情页缩略图：每张本地主图都要有 240px 版本
+#     「同城别处」那 6 个格子只有 104×78（2x 屏 208×156），却去下 getSpotCover()
+#     返回的 800px 原图：单张 32~118KB，一屏 404KB，占详情弹窗图片字节的六成。
+#     2026-12-02 起改走 img/thumb/<子目录>/<名>@240.webp（tools/build_thumbs.py）。
+#     这道检查守三件事：
+#       · 新抓的景点没跑过 build_thumbs → 前端回退原图，404KB 的老毛病又回来了
+#       · 缩略图路径规则前后端不一致（js/thumb.js 与 build_thumbs.py 必须同一条）
+#       · 混进 720px 的原图当缩略图（体积露馅：240 宽正常 3~15KB，>40KB 必是放错）
+try:
+    _th_db = json.load(io.open(os.path.join(ROOT, 'data', 'img_db.json'), encoding='utf-8'))
+    _th_srcs = sorted({_v['u'] for _v in _th_db.values()
+                       if isinstance(_v, dict) and str(_v.get('u', '')).startswith('img/')})
+
+    def _thumb_of(rel, width=240):
+        """img/baike/abc.jpg → img/thumb/baike/abc@240.webp（与 js/thumb.js 同一条规则）。"""
+        _r = rel[4:] if rel.startswith('img/') else rel
+        _base = _r.rsplit('.', 1)[0]
+        return 'img/thumb/%s@%d.webp' % (_base, width)
+
+    # 自检：规则必须真的换目录、换后缀，否则下面的存在性判断会一直"通过"
+    _th_selftest = (_thumb_of('img/baike/abc.jpg') == 'img/thumb/baike/abc@240.webp'
+                    and not _thumb_of('img/x.png').endswith('.png'))
+    if not _th_selftest:
+        problems.append('缩略图路径检查自检失败（规则没生效）—— 闸门已失效')
+    _th_missing, _th_fat = [], []
+    for _rel in _th_srcs:
+        _dst = os.path.join(ROOT, _thumb_of(_rel).replace('/', os.sep))
+        if not os.path.exists(_dst):
+            _th_missing.append(_rel)
+            continue
+        _sz = os.path.getsize(_dst)
+        with open(_dst, 'rb') as _f:
+            _hd = _f.read(12)
+        if _hd[:4] != b'RIFF' or _hd[8:12] != b'WEBP':
+            _th_fat.append('%s（不是 WebP）' % _rel)
+        elif _sz > 40 * 1024:
+            _th_fat.append('%s（%dKB，看着像原图）' % (_rel, _sz // 1024))
+    if _th_missing:
+        problems.append('详情页缩略图缺 %d 张（如 %s）→ python tools/build_thumbs.py'
+                        % (len(_th_missing), '、'.join(_th_missing[:3])))
+    if _th_fat:
+        problems.append('缩略图不对劲 %d 张（%s）→ python tools/build_thumbs.py --force'
+                        % (len(_th_fat), '、'.join(_th_fat[:3])))
+except Exception as e:
+    problems.append('缩略图校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

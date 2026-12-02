@@ -32,6 +32,8 @@ tools/
 ├── export_db.py           导出图片库（去重 + 敏感过滤 + 死链剔除 + CDN 缩放）→ spot-images-db.js / spot-gallery-db.js
 │                          （导出后自动重跑 shard_gallery.py）
 ├── shard_gallery.py      图组库一省一片 → js/gallery-shard-*.js + gallery-shard-map.js（详情页只下一片）
+├── build_thumbs.py       详情页「同城别处」的 240px 缩略图 → img/thumb/**@240.webp（幂等；
+│                          104×78 的格子不该下 800px 原图，前端规则见 js/thumb.js）
 ├── fix_remote_images.py   修图库：死链主图补本地图、CDN 原图换 720px 缩放地址
 ├── fix_bad_subject.py    换掉「主图挂错对象」的照片（清单 img_subject_fix.json，幂等；
 │                          重名景点用 piped 写分城键，否则导出层会整条丢掉）

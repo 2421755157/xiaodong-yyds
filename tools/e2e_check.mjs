@@ -651,6 +651,31 @@ function check(name, ok, detail = '') {
   check('点上一处能回到原景点', backName === beforeName, backName || '(未回)');
   const related = await cdp.eval("document.querySelectorAll('#intro-related .rel-item').length");
   check('相关推荐渲染', related >= 1, related + ' 项');
+
+  // 5a-2)「同城别处」那 6 个格子只有 104×78（2x 屏 208×156），却一直去下
+  //       getSpotCover() 的 800px 原图：单张 32~118KB，一屏 404KB，占详情弹窗
+  //       图片字节的六成。2026-12-02 起走 img/thumb/...@240.webp（~8KB/张）。
+  //       这里量的是**真实传输字节**（transferSize），不是看地址像不像。
+  await waitFor(async () => {
+    const n = await cdp.eval("([...document.querySelectorAll('#intro-related img')].filter(i => i.naturalWidth > 0).length)");
+    return n >= 6 ? n : 0;
+  }, 8000);
+  const relThumbs = JSON.parse(await cdp.eval(`(() => {
+    const sz = {};
+    performance.getEntriesByType('resource').forEach(e => { sz[e.name] = e.transferSize || e.encodedBodySize || 0; });
+    const imgs = [...document.querySelectorAll('#intro-related img')];
+    const real = imgs.filter(i => i.currentSrc && !i.currentSrc.startsWith('data:'));
+    const bad = real.filter(i => !/\\/img\\/thumb\\/|\\/dr\\/240_240_\\//.test(i.currentSrc));
+    const kb = real.reduce((a, i) => a + (sz[i.currentSrc] || 0), 0) / 1024;
+    return JSON.stringify({ n: imgs.length, real: real.length, bad: bad.length,
+      kb: Math.round(kb), maxW: Math.max(0, ...real.map(i => i.naturalWidth)) });
+  })()`));
+  check('「同城别处」走 240px 缩略图（104×78 的格子不下 800px 原图）',
+    relThumbs.real >= 1 && relThumbs.bad === 0 && relThumbs.maxW <= 240,
+    `${relThumbs.real}/${relThumbs.n} 张有图，非缩略图 ${relThumbs.bad} 张，最大宽 ${relThumbs.maxW}px`);
+  check('六张缩略图合计不到 80KB（原为 404KB）',
+    relThumbs.kb > 0 && relThumbs.kb <= 80,
+    relThumbs.kb + 'KB');
   const srcLink = await cdp.eval("(document.querySelector('#intro-source a')||{}).href || ''");
   check('来源标注链接', srcLink.includes('baike.baidu.com'), srcLink ? '有' : '无（该景点无真实简介时隐藏）');
 
@@ -715,6 +740,9 @@ function check(name, ok, detail = '') {
   if (panoBtn) {
     const spotBefore = await cdp.eval("document.getElementById('intro-name').textContent");
     // 用键盘打开：先聚焦按钮再回车，等同于键盘用户的操作路径
+    // （bringToFront：product 在 rAF 里落焦点，页面被挤到后台时 rAF 会被节流到
+    //   几乎不触发，焦点就永远留在背后的按钮上 —— 2026-12-02 实测 3 次里挂 2 次）
+    await cdp.send('Page.bringToFront');
     await cdp.eval("(()=>{const b=document.getElementById('intro-pano');b.focus();b.click();})()");
     // 全景浮层是打开的瞬间才由 panorama.js 动态创建，且要现拉 three.js；
     // 线上（非 localhost）首次加载明显更慢，等 2.2s 会假失败
@@ -728,6 +756,14 @@ function check(name, ok, detail = '') {
     // 对话框语义 + 焦点落位。
     // 以前浮层是个裸 div：读屏不播报"打开了什么"，焦点还留在背后被遮住的按钮上，
     // Tab 一路在景点弹窗里走，屏幕上却只看到一张全景图。
+    // 焦点是在 rAF 里落的（等画布落位），这里等状态再断言，不拿固定 sleep 赌运气。
+    await waitFor(async () => {
+      const ok = await cdp.eval(`(() => {
+        const o = document.getElementById('pano-overlay');
+        return !!o && !o.hidden && o.contains(document.activeElement);
+      })()`);
+      return ok ? 1 : 0;
+    }, 3000);
     const pa = JSON.parse(await cdp.eval(`(() => {
       const o = document.getElementById('pano-overlay');
       const t = document.getElementById('pano-title');
@@ -1272,6 +1308,34 @@ function check(name, ok, detail = '') {
   }, 10000);
   check('直达链接封面是真实照片', !!deepCover && !String(deepCover).startsWith('data:'),
     deepCover ? String(deepCover).slice(-52) : '仍是占位图');
+
+  // 9b-2) 直达链接的「同城别处」也要回填
+  //       图片库没就绪时 getSpotCover() 只能给 SVG 占位（naturalWidth 600，src 是 data:），
+  //       而以前只有封面有人回填，这一排 6 格会一直停在「实景图加载中」——分享出去
+  //       的链接，对方看到的就是六块渐变。现在库到货后按序重画（app.js renderRelated）。
+  //       ⚠ 别拿"已经解码出来"当判据：这些图带 loading="lazy"，在 800×600 的窗口里
+  //         本来就可能一直不请求。这里改判两件事——src 已经不是 data: 占位，
+  //         且这条地址真能取到图（用 new Image 强发一次请求）。
+  const deepRel = await waitFor(async () => {
+    const r = await cdp.eval(`(() => {
+      const imgs = [...document.querySelectorAll('#intro-related img')];
+      const real = imgs.filter(i => i.src && !i.src.startsWith('data:'));
+      return real.length >= Math.min(imgs.length, 6) ? real.length : 0;
+    })()`);
+    return r || 0;
+  }, 12000);
+  const deepRelProbe = await cdp.eval(`new Promise(res => {
+    const im = document.querySelector('#intro-related img');
+    if (!im || !im.src || im.src.startsWith('data:')) return res('placeholder');
+    const p = new Image();
+    p.onload = () => res('ok:' + p.naturalWidth);
+    p.onerror = () => res('error');
+    p.src = im.src;
+    setTimeout(() => res('timeout'), 6000);
+  })`);
+  check('直达链接的「同城别处」会补上真图（不再停在占位）',
+    deepRel >= 1 && /^ok:\d+$/.test(String(deepRelProbe)),
+    deepRel ? deepRel + ' 张已回填，首图 ' + deepRelProbe : '仍是 SVG 占位');
 
   // 9c) 没来过的访客点开分享链接
   //     最常见的分享场景：对方是全新访客（没有昵称）。原来会先撞上
@@ -2723,15 +2787,29 @@ function check(name, ok, detail = '') {
   //     判据只看网络层记账（cdp.net）：performance 条目会随缓冲区/缓存状态丢条目。
   //     ⚠ 必须先回 about:blank 再进站：同文档 hash 跳转不重建模块图，
   //     之前进过 3D 的话 three 已在内存里，怎么改都不会再发请求（假绿）。
+  //     ⚠ 先把 Network Information API 钉成「4g、非省流量」：这台机器上 Chrome 的
+  //       网络质量估计会抖成 3g（NQE 按实测 RTT 估的，headless 冷启动很容易落到 3g），
+  //       而 three-loader.shouldWarmUp 对 2G/3G 是**主动放弃预热**（产品设计，
+  //       不是回归）。不钉住的话这条断言测的是网络抖动，不是预热时机。
+  await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `try {
+      Object.defineProperty(navigator, 'connection', {
+        configurable: true,
+        get: () => ({ saveData: false, effectiveType: '4g', downlink: 10, rtt: 50 }),
+      });
+    } catch (e) {}`,
+  });
   const netFrom = cdp.net.length;
   await cdp.navigate('about:blank');
   await cdp.navigate(BASE);
   await sleep(3500);
+  const connSeen = await cdp.eval("(navigator.connection || {}).effectiveType || 'none'");
   const homeTail = cdp.net.slice(netFrom);
   const threeAtHome = homeTail.filter(u => /\/js\/(?:vendor\/three\/|scenes\.js|roam\.js|textures\.js)/.test(u));
   check('主页空闲不预下 3D 运行时（入口只在景点详情里）',
-    threeAtHome.length === 0,
-    threeAtHome.length ? '多下载 ' + threeAtHome.length + ' 个：' + threeAtHome[0].replace(BASE, '') : '未请求');
+    threeAtHome.length === 0 && connSeen === '4g',
+    (threeAtHome.length ? '多下载 ' + threeAtHome.length + ' 个：' + threeAtHome[0].replace(BASE, '') : '未请求')
+    + '（网络判定=' + connSeen + '）');
 
   // 反过来也要守住：真进了详情就必须开始下，否则点「进入 3D」才现下，体验倒退。
   const spotFrom = cdp.net.length;

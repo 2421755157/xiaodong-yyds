@@ -1264,7 +1264,49 @@ await test('改名景点: 每处都有简介与主图（改名后必须补资料
   assert.deepEqual(missing, [], '这些改名景点仍缺简介或主图：' + missing.join('、'));
 });
 
-// ─────────────────────────── 汇总 ───────────────────────────// 注意：不要写 '\n通过 %d，失败 %d' % (...) ——
+// ─────────────── 详情页缩略图（同城别处的 104×78 格子）───────────────
+// 那 6 张图原本直接下 800px 主图（单张 32~118KB）。改成 240px 后必须守两件事：
+// 路径规则前后端一致，而且**真的存在**——否则前端回退原图，等于白改。
+const { thumbUrl } = await import('../js/thumb.js');
+
+await test('缩略图: 本地主图换成 img/thumb 下的 240px WebP', async () => {
+  assert.equal(thumbUrl('img/baike/abc123.jpg'), 'img/thumb/baike/abc123@240.webp');
+  assert.equal(thumbUrl('img/baike/abc123.PNG'), 'img/thumb/baike/abc123@240.webp',
+    '大写后缀也要认，不然这张图永远退回原图');
+  assert.equal(thumbUrl('img/thumb/baike/abc123@240.webp'), 'img/thumb/baike/abc123@240.webp',
+    '已经是缩略图就别套第二层目录');
+});
+
+await test('缩略图: 360 图床走服务端缩放，data: 与空值原样返回', async () => {
+  assert.equal(thumbUrl('https://p2.ssl.qhimgs1.com/dr/720_720_/t0162.jpg'),
+    'https://p2.ssl.qhimgs1.com/dr/240_240_/t0162.jpg');
+  assert.equal(thumbUrl('https://p2.ssl.qhimgs1.com/dr/720_720_/t0162.jpg?x=1'),
+    'https://p2.ssl.qhimgs1.com/dr/240_240_/t0162.jpg?x=1');
+  const ph = 'data:image/svg+xml;charset=utf8,%3Csvg%3E';
+  assert.equal(thumbUrl(ph), ph, '占位 SVG 不能被改地址');
+  assert.equal(thumbUrl(''), '');
+});
+
+await test('缩略图: 每张本地主图都有 240px 版本，且体积是缩略图该有的样子', async () => {
+  const db = JSON.parse(readFileSync(new URL('../data/img_db.json', import.meta.url), 'utf8'));
+  const srcs = [...new Set(Object.values(db)
+    .filter(v => v && typeof v === 'object' && String(v.u || '').startsWith('img/'))
+    .map(v => v.u))];
+  assert.ok(srcs.length > 1800, '主图数量异常：' + srcs.length);
+  const missing = [], fat = [];
+  for (const u of srcs) {
+    const p = new URL('../' + thumbUrl(u), import.meta.url);
+    let st = null;
+    try { st = statSync(p); } catch (e) { missing.push(u); continue; }
+    // 240 宽的 WebP 正常 3~15KB；超过 40KB 说明塞进来的还是原图
+    if (st.size > 40 * 1024) fat.push(u + '（' + Math.round(st.size / 1024) + 'KB）');
+  }
+  assert.deepEqual(missing.slice(0, 5), [], '这些主图没有缩略图（共 ' + missing.length + ' 张）→ python tools/build_thumbs.py');
+  assert.deepEqual(fat.slice(0, 5), [], '这些缩略图瘦不下来（共 ' + fat.length + ' 张）');
+});
+
+// ─────────────────────────── 汇总 ───────────────────────────
+// 注意：不要写 '\n通过 %d，失败 %d' % (...) ——
 // 全角逗号会让 util.format 把 %d 当字面量，整行输出成 NaN。
 console.log('\n通过 ' + passed + '，失败 ' + failed + '，跳过 ' + skipped);
 process.exitCode = failed ? 1 : 0;

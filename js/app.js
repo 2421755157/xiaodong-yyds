@@ -22,6 +22,7 @@ import { lazyDB } from './lazy-db.js';
 import { loadProvDesc, loadAllDesc, descGet, descHas, descTried,
          descAllLoaded } from './desc-shard.js';
 import { PROV_COVER, CITY_COVER } from './cover-db.js';
+import { thumbUrl } from './thumb.js';
 import { LONG_SHARD_OF } from './long-shard-map.js';
 import { HOME_STATS } from './home-stats.js';
 import { enhanceDialogs } from './dialog.js';
@@ -821,16 +822,47 @@ function renderRelated(prov, city, spot) {
   box.hidden = false;
   box.innerHTML = '<div class="rel-title">同城别处 · <span>' + city.n + '</span></div><div class="rel-row"></div>';
   const row = box.querySelector('.rel-row');
+  // 这格只有 104×78（2x 屏 208×156），别再下 800px 的原图：走 240px 缩略图，
+  // 单张 30~118KB → ~8KB（见 js/thumb.js）。没生成过缩略图（新抓的景点还没跑
+  // build_thumbs.py）就往回退一级到原图，不要留空框。
+  const items = [];
   for (const s of picks) {
     const it = document.createElement('button');
     it.className = 'rel-item';
     it.innerHTML = '<img alt="" loading="lazy" referrerpolicy="no-referrer"><span>' + s.n + '</span>';
     const im = it.querySelector('img');
     markLoading(im);
-    im.src = getSpotCover(s.n, prov.n, s.t, SPOT_KEY.get(s));
-    im.addEventListener('error', () => { im.style.visibility = 'hidden'; });
+    im.addEventListener('error', () => {
+      const full = im.dataset.full;
+      if (!full || im.dataset.fallback) { im.style.visibility = 'hidden'; return; }
+      im.dataset.fallback = '1';
+      im.src = full;
+    });
     it.addEventListener('click', () => { closeLightbox(); openSpot(prov, city, s, true); });
     row.appendChild(it);
+    items.push({ im, s });
+  }
+  // 直达景点链接时图片库（120KB，懒加载）往往还没到货，getSpotCover() 只能给
+  // SVG 占位——以前这里没人回填，从分享链接进来的人会看到一整排「实景图加载中」。
+  // 库到货后按序重画一次（换了景点就作废，所以比 introSeq）。
+  const seq = introSeq;
+  const paint = () => {
+    for (const { im, s } of items) {
+      const full = getSpotCover(s.n, prov.n, s.t, SPOT_KEY.get(s));
+      if (!full || full.startsWith('data:')) continue;      // 库还没到，保持占位
+      if (im.dataset.full === full) continue;               // 已经是这张，别重设 src
+      im.dataset.full = full;
+      im.dataset.fallback = '';
+      im.src = thumbUrl(full);
+    }
+  };
+  paint();
+  if (!spotImagesReady()) {
+    loadSpotImages().then(() => {
+      if (seq !== introSeq) return;                         // 已经翻到别的景点
+      const modal = $('#intro-modal');
+      if (modal && !modal.hidden) paint();
+    }).catch(() => {});
   }
 }
 
