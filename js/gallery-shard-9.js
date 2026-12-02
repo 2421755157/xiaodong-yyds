@@ -101,7 +101,6 @@ export const GALLERY_SHARD_9 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t016ecf920b5d3823dd.jpg"
  ],
  "安徽|芜湖|方特": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t012089ea5ea0431e58.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01c803a1ebcb8cb275.jpg"
  ],
  "安徽|芜湖|镜湖": [

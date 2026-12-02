@@ -35,6 +35,8 @@ tools/
 ├── fix_remote_images.py   修图库：死链主图补本地图、CDN 原图换 720px 缩放地址
 ├── fix_bad_subject.py    换掉「主图挂错对象」的照片（清单 img_subject_fix.json，幂等；
 │                          重名景点用 piped 写分城键，否则导出层会整条丢掉）
+├── audit_main_images.py  体检主图「是不是实景照片」：Logo / 商标 / 地图 / 书封 / 商品图 /
+│                          拼版（前十色占比 + 独立颜色数），只出候选，人工看图裁定
 ├── rename_spots.py       景点改名（泛称裸名 → 真名）：清单 spot_renames.json，
 │                          按「城市块 + spots 数组」定位改名，旧键资料逐条 keep/drop
 ├── fix_dup_images.py      重名景点分城抓图（西湖/东湖这类按「省|市|名」各存一张）
@@ -51,7 +53,7 @@ tools/
 ├── fetch_coords.py       抓景点坐标 → js/coords-db.js（维基 + Wikidata + Photon，无需密钥）
 ├── resolve_disambig.py   消歧义词条重定向（「盘山可以指：…」→ 正确条目）
 ├── check_integrity.py    静态集成检查（DOM id / import 路径 / 导出名 / 数据闸门）
-└── e2e_check.mjs         端到端测试（CDP 直连浏览器，171 项交互断言）
+└── e2e_check.mjs         端到端测试（CDP 直连浏览器，173 项交互断言）
 
 data/                     原始缓存（断点续跑用，可直接提交进仓库）
 ├── spots_uniq.json        1891 个去重景点索引
@@ -531,3 +533,27 @@ python tools/download_baike_img.py && python tools/merge_baike.py --names "西�
 E2E 用 Fetch 域把浙江片**扣住不放**（`longHoldIdx`），翻到广东的景点后再放行，
 断言「当前景点=西湖 且 正文不含灵隐」。负向注入（去掉那句 `return`）实测红，
 放行后正文 905 字、标题仍是西湖。
+
+### 主图不一定是照片：Logo / 商标 / 地图 / 书封 / 商品图（12-02）
+
+抓主图的两条通道都只验「标题里有没有景点名」，没人看过**图片本身是什么**。于是
+26 处景点的封面是：「天津博物馆」配馆标、「水晶宫」（河池溶洞）配英超水晶宫队徽、
+「賓巴賓」配一盒水飞蓟宾葡甲胺片、「大亚湾」配大鹏半岛规划地图、「故宫南院」配
+7788 收藏网的口袋商品图、「八路军总部」配同名图书封面、「米易」配三张照片的竖版拼图。
+这些图不 404、不报错，卡片上还挺"干净"，只有打开看才发现不是那个地方。
+
+判据不能用「白底占比」——晴天天空、雪景照样 0.5 以上。真正分得开的是**前十色覆盖率**：
+Logo / 地图 / 书封是「大块纯色 + 文字」，十种颜色能铺满半张图（实测这批错图中位 0.46）；
+实景照片层次多，随机 300 张正常主图中位只有 0.02。`tools/audit_main_images.py` 用
+「前十色 ≥ 0.25 或 独立颜色数 ≤ 2500」出候选，再人工看图：
+
+```bash
+python tools/audit_main_images.py --sheet "$TEMP/audit.jpg"   # 只出候选 + 拼版
+```
+
+* 确认是错图 → 加进 `data/img_subject_fix.json`（key/url/title/why），跑
+  `python tools/fix_bad_subject.py && python tools/export_db.py`；
+* 确认「色彩少但确实是本地实景」（黑白老照片、浓雾、夜间、亮天空）→ 记
+  `data/img_flat_ok.json`（键 + 一句理由），以后不再报；
+* 数字一变就要顺手 `node tools/build_home_stats.mjs`：换过的图 `conf` 从 3 降到 2，
+  首页「专属实景」数字会跟着变。

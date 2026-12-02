@@ -1,5 +1,5 @@
 {
- "note": "主图挂错对象的一次性修正清单：key 是「省|市|名」，url 是新图来源，why 记录原图错在哪。tools/fix_bad_subject.py 读它落库（幂等）。",
+ "note": "主图挂错对象的一次性修正清单：key 是「省|市|名」，url 是新图来源，why 记录原图错在哪。tools/fix_bad_subject.py 读它落库（幂等）。2026-12-02 追加 26 条「非实景图」（Logo/商标/地图/封面/商品图/拼版/同名异物），见 tools/audit_main_images.py。",
  "items": [
   {
    "key": "山西|太原|青龙古镇",
@@ -202,6 +202,174 @@
    "why": "原图是杭州凤凰山",
    "piped": true,
    "drop_bare": "凤凰山"
+  },
+  {
+   "key": "四川|资阳|半月山",
+   "url": "https://p0.ssl.qhimgs1.com/t045d141d285f0ba48a.png",
+   "title": "资阳半月山大佛维护中,期待新面貌!_周边_柑桔_丰裕镇",
+   "why": "原图是「Crescent Hills 半月山」楼盘字标，不是半月山大佛"
+  },
+  {
+   "key": "黑龙江|绥化|海伦",
+   "url": "https://p0.ssl.qhimgs1.com/t045e3482bae58a319a.jpg",
+   "title": "黑龙江省绥化市,航拍海伦市",
+   "why": "原图是海伦·凯勒的黑白肖像（同名词条），与黑龙江海伦市无关"
+  },
+  {
+   "key": "天津|天津|天津博物馆",
+   "url": "https://p5.ssl.qhimgs1.com/t01b5347a24d06efa35.jpg",
+   "title": "拍照遛娃涨姿势，天津最好玩的博物馆清单在此，赶快去打卡",
+   "why": "原图是天津博物馆馆标（字标），不是馆舍"
+  },
+  {
+   "key": "吉林|长春|一汽红旗",
+   "url": "https://p0.ssl.qhimgs1.com/t0480193fc9ce9df3ce.jpg",
+   "title": "红旗HS3 PHEV限时优惠 现12.98万元起售",
+   "why": "原图是红旗品牌标识，没有可看的实景"
+  },
+  {
+   "key": "江苏|宿迁|洋河酒厂",
+   "url": "https://p0.ssl.qhimgs1.com/t042749e47cf115ab84.jpg",
+   "title": "体育集团与洋河股份签署战略合作协议_南京_场馆_消费",
+   "why": "原图是洋河股份商标"
+  },
+  {
+   "key": "云南|腾冲|热海",
+   "url": "https://p0.ssl.qhimgs1.com/t01b11bc2cb22115e3a.jpg",
+   "title": "腾冲热海风景区好玩吗,腾冲热海风景区景点怎么样_点评_评价【携程攻略】",
+   "why": "原图是日本热海温泉的标识（同名异地）"
+  },
+  {
+   "key": "湖北|武汉|湖北省博物馆",
+   "url": "https://p3.ssl.qhimgs1.com/t01efa257362516a763.jpg",
+   "title": "走进湖北博物馆(武汉行1)",
+   "why": "原图是湖北省博物馆馆标，不是馆舍"
+  },
+  {
+   "key": "四川|德阳|剑南春",
+   "url": "https://p2.ssl.qhimgs1.com/t04e908e7a630a93e98.jpg",
+   "title": "跟着央视秋晚游德阳|邂逅千年酒香与诗意川味",
+   "why": "原图是剑南春商标"
+  },
+  {
+   "key": "广东|揭阳|阳美",
+   "url": "https://p2.ssl.qhimgs1.com/t041ef3e36afcdc9032.jpg",
+   "title": "欢迎领略广东揭阳阳美玉都,翡翠小精品,养养眼#石来运转 #以",
+   "why": "原图是「阳美社区」宣传插画"
+  },
+  {
+   "key": "云南|腾冲|银杏村",
+   "url": "https://p0.ssl.qhimgs1.com/t0178d509284d04e4b6.jpg",
+   "title": "腾冲银杏村印象",
+   "why": "原图是银杏村旅游 Logo（黄房子），不是村子"
+  },
+  {
+   "key": "广西|桂林|两江四湖",
+   "url": "https://p0.ssl.qhimgs1.com/t01b8af7fe86676060e.jpg",
+   "title": "【桂林两江四湖摄影图片】生活摄影_千里眼梦幻影像_太平洋电脑网摄影部落",
+   "why": "原图是红色印章式 Logo"
+  },
+  {
+   "key": "安徽|芜湖|方特",
+   "url": "https://p2.ssl.qhimgs1.com/t012089ea5ea0431e58.jpg",
+   "title": "芜湖方特梦幻王国",
+   "why": "原图是华强方特 FANTAWILD 商标"
+  },
+  {
+   "key": "甘肃|兰州|兴隆山",
+   "url": "https://p3.ssl.qhimgs1.com/t01ccc663f6e0aa0ca9.jpg",
+   "title": "榆中兴隆山国家森林公园",
+   "why": "原图是雪山插画，不是兴隆山实景"
+  },
+  {
+   "key": "广西|河池|水晶宫",
+   "url": "https://p0.ssl.qhimgs1.com/t042198b5096e4d5b74.jpg",
+   "title": "广西自驾游第5天:探秘巴马水晶宫",
+   "why": "原图是英超水晶宫俱乐部队徽（同名异物）"
+  },
+  {
+   "key": "山西|长治|八路军总部",
+   "url": "https://p1.ssl.qhimgs1.com/t017921ec38790f0d87.jpg",
+   "title": "您好!武乡向全国人民发出邀请!",
+   "why": "原图是《八路军总部》图书封面"
+  },
+  {
+   "key": "台湾|嘉义|故宫南院",
+   "url": "https://p3.ssl.qhimgs1.com/t016566540fb6e954b3.jpg",
+   "title": "故宫博物院南院12月26日免费开放时间3个月(大陆游客要买门票)",
+   "why": "原图是 7788 收藏网的口袋商品图"
+  },
+  {
+   "key": "广西|钦州|坭兴陶",
+   "url": "https://p2.ssl.qhimgs1.com/t019fae10fd7273ea7c.jpg",
+   "title": "高清组图:国家非遗坭兴陶",
+   "why": "原图是白底陶壶商品图，像广告不像景点"
+  },
+  {
+   "key": "河南|商丘|黄河故道",
+   "url": "https://p2.ssl.qhimgs1.com/t04b1466a40f1c81f1c.jpg",
+   "title": "商丘打造黄河故道文旅融合产业带之思考",
+   "why": "原图是黄河故道流域示意地图"
+  },
+  {
+   "key": "黑龙江|大庆|杜尔伯特",
+   "url": "https://p3.ssl.qhimgs1.com/t01fed1b2bbb4f7689d.jpg",
+   "title": "杜尔伯特，神奇的",
+   "why": "原图是「杜尔伯特部」文字封面图"
+  },
+  {
+   "key": "云南|文山|八宝",
+   "url": "https://p5.ssl.qhimgs1.com/t0424976c2df8080f25.jpg",
+   "title": "广南八宝风景区",
+   "why": "原图是佛教八宝法器图集，与八宝镇无关"
+  },
+  {
+   "key": "安徽|宿州|五柳",
+   "url": "https://p3.ssl.qhimgs1.com/t010d975acf1b39f5e9.jpg",
+   "title": "宿州旅游 - 灵璧游记攻略【携程攻略】",
+   "why": "原图是书法作品"
+  },
+  {
+   "key": "四川|达州|賓巴賓",
+   "url": "https://p0.ssl.qhimgs1.com/t01447276c45aafded4.jpg",
+   "title": "征集 | “梦里巴国·巴山大峡谷”全国摄影作品展",
+   "why": "原图是「水飞蓟宾葡甲胺片」药品包装"
+  },
+  {
+   "key": "广东|惠州|大亚湾",
+   "url": "https://p3.ssl.qhimgs1.com/t019bcd8bb182ed29b3.jpg",
+   "title": "大亚湾黄金海岸",
+   "why": "原图是大鹏半岛规划地图"
+  },
+  {
+   "key": "广西|贵港|北回归线",
+   "url": "https://p3.ssl.qhimgs1.com/t017dea27f44c931f1d.jpg",
+   "title": "桂平北回归线标志,山景区,旅游景点,摄影,汇图网www.huitu.com",
+   "why": "原图是五带划分示意图，不是标志塔"
+  },
+  {
+   "key": "四川|攀枝花|米易",
+   "url": "https://p0.ssl.qhimgs1.com/t017c34d869aec641d6.jpg",
+   "title": "360图搜：米易县城夜景",
+   "why": "原图是三张照片拼版；第二次换的图标题写\"就在杭州边上\"，实为浙江的河城"
+  },
+  {
+   "key": "广东|汕尾|鲘门",
+   "url": "https://p1.ssl.qhimgs1.com/t01bb4be6cc1dba5de1.jpg",
+   "title": "鲘门渔港",
+   "why": "原图是手捧碎石特写，与鲘门无关"
+  },
+  {
+   "key": "广东|深圳|深圳湾",
+   "url": "https://p0.ssl.qhimgs1.com/t01d93e244d25051164.jpg",
+   "title": "2017 深圳 深圳湾公园",
+   "why": "原图是「华润深圳湾悦府精神营销」PPT 幻灯片（大段文字＋标题），不是海湾实景"
+  },
+  {
+   "key": "新疆|塔城|乌苏",
+   "url": "https://p2.ssl.qhimgs1.com/t04a74753a3efd65402.jpg",
+   "title": "乌苏佛山国家森林公园待甫僧景区\"迎中秋,庆国庆\"门票放价",
+   "why": "原图是三张照片竖向拼版＋「乌苏市」红字，且只有 300px 宽"
   }
  ],
  "migrate": [

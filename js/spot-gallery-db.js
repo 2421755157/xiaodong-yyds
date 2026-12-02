@@ -302,8 +302,7 @@ export const SPOT_GALLERY_DB = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01881c04ebbf4327eb.jpg"
  ],
  "两江四湖": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04371496e774b9bcc3.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01b8af7fe86676060e.jpg"
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04371496e774b9bcc3.jpg"
  ],
  "个园": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t016f390ff5e053cd67.jpg",
@@ -2418,7 +2417,6 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t016ecf920b5d3823dd.jpg"
  ],
  "安徽|芜湖|方特": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t012089ea5ea0431e58.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01c803a1ebcb8cb275.jpg"
  ],
  "安徽|芜湖|镜湖": [

@@ -18,8 +18,7 @@ export const GALLERY_SHARD_13 = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t0401e3f754c667ae2f.jpg"
  ],
  "两江四湖": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04371496e774b9bcc3.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01b8af7fe86676060e.jpg"
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04371496e774b9bcc3.jpg"
  ],
  "中山公园": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0174e7e1f64f0df777.jpg",
