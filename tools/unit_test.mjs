@@ -23,6 +23,7 @@ import { spotDescKey, pickSpotDesc, pickCoord, pickBySpotKey,
 import { PROVINCES, SPOT_TYPE } from '../js/china-data.js';
 import { LONG_SHARD_OF } from '../js/long-shard-map.js';
 import { analyzeToday, moodCardAlt } from '../js/mood.js';
+import { edgeState } from '../js/scroll-edge.js';
 
 let passed = 0, failed = 0;
 const skipped = 0;   // 预留：将来有条件跳过的用例
@@ -1337,6 +1338,26 @@ await test('详细解说: 类型中文名取自 SPOT_TYPE（博物馆不会再�
     .startsWith('山西博物院是博物馆类景点。'), '仍在用旧标签');
   assert.ok(expandDesc('某处', 'no-such-type', 'x。').startsWith('某处是风景类景点。'),
     '未知类型应退成「风景」而不是印出 key');
+});
+
+// ─────────────────────── 横向列表边缘渐隐 ───────────────────────
+await test('横向列表: 装得下就不渐隐，别凭空暗示"还有"', async () => {
+  assert.equal(edgeState(0, 674, 674), '');
+  assert.equal(edgeState(0, 673, 674), '', '1px 取整差不能算溢出');
+  assert.equal(edgeState(0, 700, 674), '');
+});
+
+await test('横向列表: 未滚动只渐隐右端，滚到底只渐隐左端', async () => {
+  assert.equal(edgeState(0, 287, 674), 'r');
+  assert.equal(edgeState(387, 287, 674), 'l');          // 387 = 674-287，正好到底
+  assert.equal(edgeState(386, 287, 674), 'l', '差 1px 到底也算到底');
+  assert.equal(edgeState(150, 287, 674), 'lr');
+});
+
+await test('横向列表: 越界或零宽不崩，也不误报', async () => {
+  assert.equal(edgeState(0, 0, 0), '');
+  assert.equal(edgeState(0, 0, 674), 'r', '弹窗还没打开时宽度为 0，不能报错');
+  assert.equal(edgeState(999, 287, 674), 'l', '滚过头也只说左边还有');
 });
 
 // ─────────────────────────── 汇总 ───────────────────────────

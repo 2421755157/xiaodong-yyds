@@ -26,6 +26,7 @@ import { thumbUrl } from './thumb.js';
 import { LONG_SHARD_OF } from './long-shard-map.js';
 import { HOME_STATS } from './home-stats.js';
 import { enhanceDialogs, syncLayerInert } from './dialog.js';
+import { edgeState } from './scroll-edge.js';
 
 const $ = s => document.querySelector(s);
 
@@ -815,6 +816,58 @@ function setupDescExpand() {
   };
 }
 
+// ═══ 横向列表：两端渐隐 + 滚轮横滚 + 焦点整格入框 ═══
+// 「同城别处」6 格 104px = 674px，375 的手机只剩 287px：后 4 格完全看不见。
+// 移动端能滑，但桌面用鼠标的人只能去够那条 15px 的滚动条（本轮已收掉）。
+// 补三件事：
+//   1. data-edge → CSS 两端渐隐，让人知道"右边还有"；
+//   2. 竖滚轮在行内变横滚，滚到头把滚动还给外层（不把人卡在一条小横条上）；
+//   3. Tab 焦点进来时把整格滚进框（浏览器只保证"部分可见"，实测差 45px）。
+// 键盘不再另加 ←/→：详情页里 ←/→ 是"翻上一处/下一处"的全局快捷键，
+// 在某一排里改成移焦点会让同一个弹窗里同一个键有两种含义；而 Tab 本来就能
+// 依次走完 6 格（浏览器会把焦点格自动滚进来），没缺可访问性。
+function wireHScroll(row, label) {
+  const sync = () => {
+    const e = edgeState(row.scrollLeft, row.clientWidth, row.scrollWidth);
+    if (row.dataset.edge === e) return;
+    if (e) row.dataset.edge = e; else delete row.dataset.edge;
+  };
+  row.addEventListener('scroll', sync, { passive: true });
+  // 弹窗打开前宽度是 0，打开后才变成真实值。ResizeObserver 等真实尺寸，
+  // 不用 setTimeout 猜（直达链接、窗口缩放、竖屏转横屏都走同一条路）。
+  if (typeof ResizeObserver === 'function') new ResizeObserver(sync).observe(row);
+  sync();
+
+  row.addEventListener('wheel', e => {
+    if (row.scrollWidth <= row.clientWidth + 1) return;
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;   // 触控板横向，浏览器自己会滚
+    const max = row.scrollWidth - row.clientWidth;
+    // 到头就把纵向滚动还回去，否则鼠标停在图上时整页滚不动
+    if ((e.deltaY > 0 && row.scrollLeft >= max - 1) || (e.deltaY < 0 && row.scrollLeft <= 1)) return;
+    e.preventDefault();
+    row.scrollLeft = Math.max(0, Math.min(max, row.scrollLeft + e.deltaY));
+  }, { passive: false });
+
+  // Tab 过来时把整格滚进框。浏览器只在元素**完全**看不见时才替容器滚
+  // （375 实测：第 3 格 268..372、容器到 327，45px 已经在框外，scrollLeft 仍为 0）——
+  // 键盘用户贴着 Tab 走，看到的是三张"半张卡片"，还以为是图片被裁了。
+  row.addEventListener('focusin', e => {
+    const it = e.target.closest('.rel-item');
+    if (!it) return;
+    const r = it.getBoundingClientRect(), rr = row.getBoundingClientRect();
+    if (r.right > rr.right - 8) row.scrollLeft += r.right - (rr.right - 8);
+    else if (r.left < rr.left + 8) row.scrollLeft -= (rr.left + 8) - r.left;
+  });
+
+  if (label) {
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', label);
+  }
+  // 行宽由父容器定死，往里塞格子不会改变它的 border-box → ResizeObserver 不响。
+  // 装完格子必须手动 sync 一次，否则要等用户先滚一下才出现渐隐。
+  return sync;
+}
+
 // ═══ 同城相关推荐 ═══
 function renderRelated(prov, city, spot) {
   const box = $('#intro-related');
@@ -828,6 +881,7 @@ function renderRelated(prov, city, spot) {
   box.hidden = false;
   box.innerHTML = '<div class="rel-title">同城别处 · <span>' + city.n + '</span></div><div class="rel-row"></div>';
   const row = box.querySelector('.rel-row');
+  const syncEdges = wireHScroll(row, '同城别处 · ' + city.n);
   // 这格只有 104×78（2x 屏 208×156），别再下 800px 的原图：走 240px 缩略图，
   // 单张 30~118KB → ~8KB（见 js/thumb.js）。没生成过缩略图（新抓的景点还没跑
   // build_thumbs.py）就往回退一级到原图，不要留空框。
@@ -848,6 +902,7 @@ function renderRelated(prov, city, spot) {
     row.appendChild(it);
     items.push({ im, s });
   }
+  syncEdges();
   // 直达景点链接时图片库（120KB，懒加载）往往还没到货，getSpotCover() 只能给
   // SVG 占位——以前这里没人回填，从分享链接进来的人会看到一整排「实景图加载中」。
   // 库到货后按序重画一次（换了景点就作废，所以比 introSeq）。

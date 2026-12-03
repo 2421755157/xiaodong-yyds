@@ -2751,6 +2751,92 @@ function check(name, ok, detail = '') {
   }, 6000);
   check('窄屏箭头点击仍能翻到下一处', !!mAfter, mBefore + ' → ' + (mAfter || '(未变)'));
 
+  // 16b)「同城别处」6 个 104px 格子 = 674px，375 上容器只有 287px：后 4 格看不见。
+  //      以前这里既没有滚动条（移动端是覆盖式，不占位也不显眼）也没有任何暗示，
+  //      用户只当"同城就推荐了 2 处"；而桌面上只为 20px 的溢出就支起一条
+  //      15px 高的系统灰条（全局 ::-webkit-scrollbar 只写了 width，横向要 height）。
+  //      现在：收掉滚动条、按真实滚动位置两端渐隐、竖滚轮在行内变横滚，
+  //      并补上"Tab 到的格子整格入框"——浏览器只保证**部分**可见，
+  //      实测第 3 格有 45px 在框外、scrollLeft 仍为 0，键盘用户看到的是半张卡片。
+  await cdp.send('Emulation.setDeviceMetricsOverride',
+    { width: 375, height: 667, deviceScaleFactor: 2, mobile: true });
+  await cdp.navigate(BASE + '?rel=' + Date.now() + '#/' + enc('江苏') + '/' + enc('苏州') + '/' + enc('拙政园'));
+  await waitFor(() => cdp.eval("document.querySelectorAll('#intro-related .rel-item').length >= 3"), 12000);
+  await sleep(400);
+  const relGeo = async () => JSON.parse(await cdp.eval(`(() => {
+    const row = document.querySelector('.rel-row');
+    const rr = row.getBoundingClientRect();
+    const it = [...row.children];
+    const box = b => b.getBoundingClientRect();
+    return JSON.stringify({
+      n: it.length,
+      sl: Math.round(row.scrollLeft), max: row.scrollWidth - row.clientWidth,
+      barH: row.offsetHeight - row.clientHeight,
+      edge: row.dataset.edge || '',
+      masked: getComputedStyle(row).maskImage !== 'none',
+      clipped: it.filter(b => box(b).right > rr.right + 0.5 || box(b).left < rr.left - 0.5).length,
+      hidden: it.filter(b => box(b).left >= rr.right).length,
+      cardScroll: document.querySelector('.intro-card').scrollTop,
+    });
+  })()`));
+  const rel0 = await relGeo();
+  check('「同城别处」装不下时右端渐隐，不让人以为只推荐了 2 处',
+    rel0.n >= 4 && rel0.clipped >= 1 && rel0.edge === 'r' && rel0.masked === true,
+    `${rel0.n} 格，框外 ${rel0.clipped} 格（完全看不见 ${rel0.hidden}），edge=${rel0.edge} mask=${rel0.masked}`);
+  check('横向滚动条不再为 20px 的溢出白占一行高度',
+    rel0.barH === 0,
+    `滚动条高度 ${rel0.barH}px（原 15px）`);
+
+  // 鼠标：竖滚轮停在这一排上应该横着走，而且不能顺手把弹窗滚走
+  const relBox = JSON.parse(await cdp.eval(`(() => {
+    const r = document.querySelector('.rel-row');
+    r.scrollIntoView({ block: 'center' });
+    const b = r.getBoundingClientRect();
+    return JSON.stringify({ x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) });
+  })()`));
+  await sleep(300);
+  const relBefore = await relGeo();
+  await cdp.send('Input.dispatchMouseEvent',
+    { type: 'mouseWheel', x: relBox.x, y: relBox.y, deltaX: 0, deltaY: 150 });
+  const relWheel = await waitFor(async () => {
+    const g = await relGeo();
+    return g.sl > 0 ? g : 0;
+  }, 3000) || await relGeo();
+  check('鼠标滚轮停在这一排上时改成横滚（原来一点反应都没有）',
+    relWheel.sl > relBefore.sl && relWheel.cardScroll === relBefore.cardScroll,
+    `scrollLeft ${relBefore.sl} → ${relWheel.sl}，弹窗 scrollTop ${relBefore.cardScroll}→${relWheel.cardScroll}`);
+
+  // 键盘：Tab 到第 3 格必须是整格，不是"露出来的那 2/3"
+  await cdp.eval("document.querySelectorAll('.rel-item')[0].focus()");
+  for (let i = 0; i < 2; i++) {
+    await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+    await sleep(200);
+  }
+  const relFocus = JSON.parse(await cdp.eval(`(() => {
+    const a = document.activeElement, row = document.querySelector('.rel-row');
+    const b = a.getBoundingClientRect(), rr = row.getBoundingClientRect();
+    return JSON.stringify({
+      inRow: !!a.closest('.rel-row'), idx: [...row.children].indexOf(a),
+      gapR: Math.round(rr.right - b.right), sl: Math.round(row.scrollLeft),
+    });
+  })()`));
+  check('Tab 到第 3 格时整格滚进框（原来有 45px 在框外）',
+    relFocus.inRow === true && relFocus.idx === 2 && relFocus.gapR >= 0 && relFocus.gapR <= 20,
+    `第 ${relFocus.idx + 1} 格，右侧余量 ${relFocus.gapR}px，scrollLeft=${relFocus.sl}`);
+
+  // 滚到底：右端提示消失、左端出现；滚回开头再翻回来
+  await cdp.eval("(() => { const r = document.querySelector('.rel-row'); r.scrollLeft = r.scrollWidth; })()");
+  await sleep(300);
+  const relEnd = await relGeo();
+  await cdp.eval("document.querySelector('.rel-row').scrollLeft = 0");
+  await sleep(300);
+  const relHome = await relGeo();
+  check('滚到底端不再假装右边还有，回开头也不再假装左边还有',
+    relEnd.edge === 'l' && relHome.edge === 'r',
+    `到底 edge=${relEnd.edge}（sl=${relEnd.sl}/${relEnd.max}），回开头 edge=${relHome.edge}`);
+
+
   // 16) 提示条（toast）：全站反馈只有这一个出口，之前两处毛病都是"越要紧越看不清"
   //     ① 居中靠 left:50% + translateX(-50%)，可入场动画 rise 的末帧是 transform:none、
   //        fill-mode 又是 both —— 动画一停位移就被覆盖，提示从屏幕中线开始往右排，

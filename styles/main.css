@@ -582,7 +582,29 @@ input,textarea{font-family:inherit;color:var(--ink)}
 .intro-related{margin:20px 0 4px;border-top:1px solid var(--line);padding-top:16px}
 .rel-title{font-size:12px;letter-spacing:3px;color:var(--ink-dim);margin-bottom:12px}
 .rel-title span{color:var(--gold)}
-.rel-row{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
+/* 6 格 × 104px + 间隙 = 674px：375 的手机只剩 287px，只有前 2 格完整可见。
+   以前这里既没有滚动条（移动端是覆盖式）也没有任何"还有"的暗示，外加全局
+   ::-webkit-scrollbar 只写了 width、没写 height → 桌面上为 20px 的溢出支起
+   一条 15px 高的原生灰条。现在：滚动条收掉，两端按真实滚动位置渐隐。 */
+.rel-row{
+  display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;
+  scrollbar-width:none;-ms-overflow-style:none;
+}
+.rel-row::-webkit-scrollbar{display:none}
+/* data-edge 由 app.js 的 wireHScroll() 按 scrollLeft 置位 ——
+   纯 CSS 判断不了"还能不能滚"，写死右边渐隐会在滚到底后还骗人。 */
+.rel-row[data-edge="r"]{
+  mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent);
+  -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent);
+}
+.rel-row[data-edge="l"]{
+  mask-image:linear-gradient(to left,#000 calc(100% - 34px),transparent);
+  -webkit-mask-image:linear-gradient(to left,#000 calc(100% - 34px),transparent);
+}
+.rel-row[data-edge="lr"]{
+  mask-image:linear-gradient(to right,transparent,#000 34px,#000 calc(100% - 34px),transparent);
+  -webkit-mask-image:linear-gradient(to right,transparent,#000 34px,#000 calc(100% - 34px),transparent);
+}
 .rel-item{flex:0 0 auto;width:104px;background:none;border:0;padding:0;text-align:center}
 .rel-item img{
   width:104px;height:78px;object-fit:cover;display:block;
