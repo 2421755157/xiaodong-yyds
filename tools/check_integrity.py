@@ -1267,6 +1267,56 @@ try:
 except Exception as e:
     problems.append('缩略图校验失败（%s）' % e)
 
+# 32) 景点类型要说得准（标签 + 3D 模板都取自它）
+#     类型 t 直接印在卡片上（「公园」「山岳」），也决定进 3D 时的默认场景。
+#     目录是手写的，早期没有「博物馆」这一类，于是博物馆/纪念馆随手写成 park ——
+#     山西博物院、陕西历史博物馆、九一八博物馆等 35 处卡片上写着「公园」；
+#     另有 5 处长城写成 mountain，卡片写「山岳」。这类错标不影响功能，
+#     但一眼就能看出没人校过，而且新加景点会继续抄错。
+#     这里只守**高置信**两类（名字里带场馆词就该是 museum，带长城就该是 ruin），
+#     其余地形地貌的多解情况（洪崖洞算古镇还是山岳）不硬判，交给人。
+try:
+    _ty_src = io.open(os.path.join(JS, 'china-data.js'), encoding='utf-8').read()
+    _ty_at = _ty_src.index('SPOT_TYPE')
+    _ty_block = _ty_src[_ty_at:_ty_src.index('};', _ty_at)]
+    _ty_types = dict(re.findall(r'(\w+):\s*\{\s*label:\s*\'([^\']+)\'', _ty_block))
+    _ty_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'),
+                                  encoding='utf-8'))
+
+    def _want_type(name):
+        """按名字给出高置信类型；拿不准就返回 None（不判）。"""
+        if re.search(r'(博物馆|博物院|纪念馆|陈列馆|美术馆|展览馆|科技馆)$', name):
+            return 'museum'
+        if '长城' in name:
+            return 'ruin'
+        return None
+
+    # 自检：规则必须真能判定，否则改了正则就成了摆设
+    _ty_selftest = (_want_type('山西博物院') == 'museum'
+                    and _want_type('慕田峪长城') == 'ruin'
+                    and _want_type('洪崖洞') is None
+                    and 'museum' in _ty_types)
+    if not _ty_selftest:
+        problems.append('景点类型检查自检失败（规则或类型表没生效）—— 闸门已失效')
+
+    _ty_bad, _ty_unknown = [], []
+    for _s in _ty_spots:
+        _nm, _t = _s.get('name', ''), _s.get('t', '')
+        _exp = _want_type(_nm)
+        if _t not in _ty_types:
+            _ty_unknown.append('%s(%s)' % (_nm, _t))
+        elif _exp and _t != _exp:
+            _ty_bad.append('%s|%s|%s→%s' % (_s.get('prov', ''), _s.get('city', ''), _nm, _t))
+    if _ty_unknown:
+        problems.append('景点类型不在 SPOT_TYPE 表里 %d 处（%s）—— 卡片会退成「公园」，'
+                        '3D 也会走错模板' % (len(_ty_unknown), '、'.join(_ty_unknown[:3])))
+    if _ty_bad:
+        problems.append('景点类型标错 %d 处（%s）—— 卡片标签/3D 模板都跟着错，'
+                        '在 js/data/*.js 里改成对应类型'
+                        % (len(_ty_bad), '、'.join(_ty_bad[:4])))
+except Exception as e:
+    problems.append('景点类型校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

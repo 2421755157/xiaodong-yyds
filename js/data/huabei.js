@@ -65,7 +65,7 @@ export const HUABEI = [
           { n: '外八庙', t: 'temple', d: '汉藏蒙式寺庙群。' },
           { n: '磬锤峰', t: 'mountain', d: '棒槌山丹霞奇观。' },
           { n: '雾灵山', t: 'mountain', d: '华北物种基因库。' },
-          { n: '金山岭长城', t: 'mountain', d: '明长城精华，摄影天堂。' },
+          { n: '金山岭长城', t: 'ruin', d: '明长城精华，摄影天堂。' },
         ] },
       { n: '沧州', desc: '武术之乡，铁狮子。', cover: 'linear-gradient(135deg,#5a4a3a,#8a7a5a)',
         spots: [
@@ -86,7 +86,7 @@ export const HUABEI = [
       { n: '衡水', desc: '衡水老白干，衡水湖。', cover: 'linear-gradient(135deg,#4a5a3a,#7a8a5a)',
         spots: [
           { n: '衡水湖', t: 'water', d: '华北湿地鸟类保护区。' },
-          { n: '武强年画博物馆', t: 'park', d: '木版年画之乡。' },
+          { n: '武强年画博物馆', t: 'museum', d: '木版年画之乡。' },
           { n: '宝云寺', t: 'temple', d: '唐代古刹，大钟。' },
           { n: '冀州古城', t: 'ruin', d: '九州之首遗址。' },
           { n: '周窝音乐小镇', t: 'town', d: '乐器产业文创村。' },
@@ -100,7 +100,7 @@ export const HUABEI = [
           { n: '晋祠', t: 'ruin', d: '周代唐叔虞祠，难老泉侍女像。' },
           { n: '双塔寺', t: 'temple', d: '永祚寺双塔，太原标志。' },
           { n: '天龙山石窟', t: 'ruin', d: '东魏至唐石窟。' },
-          { n: '山西博物院', t: 'park', d: '晋文化全景。' },
+          { n: '山西博物院', t: 'museum', d: '晋文化全景。' },
           { n: '青龙古镇', t: 'town', d: '太原近郊明清古镇。' },
         ] },
       { n: '大同', desc: '煤都，云冈石窟。', cover: 'linear-gradient(135deg,#4a3a2a,#7a6a4a)',
@@ -172,7 +172,7 @@ export const HUABEI = [
           { n: '应县木塔', t: 'ruin', d: '世界最古最高木构塔。' },
           { n: '崇福寺', t: 'temple', d: '辽代弥陀殿。' },
           { n: '杀虎口', t: 'ruin', d: '走西口通道。' },
-          { n: '广武长城', t: 'mountain', d: '明长城原貌。' },
+          { n: '广武长城', t: 'ruin', d: '明长城原貌。' },
           { n: '右玉苍头河', t: 'water', d: '塞上绿洲。' },
         ] },
       { n: '吕梁', desc: '九曲黄河，碛口古镇。', cover: 'linear-gradient(135deg,#5a4a3a,#8a7a5a)',
@@ -191,7 +191,7 @@ export const HUABEI = [
         spots: [
           { n: '大召寺', t: 'temple', d: '呼和浩特最早黄教寺庙。' },
           { n: '昭君墓', t: 'ruin', d: '青冢，王昭君墓。' },
-          { n: '内蒙古博物院', t: 'park', d: '草原文明全景。' },
+          { n: '内蒙古博物院', t: 'museum', d: '草原文明全景。' },
           { n: '哈素海', t: 'water', d: '塞外西湖。' },
         ] },
       { n: '包头', desc: '鹿城，草原钢城。', cover: 'linear-gradient(135deg,#4a5a3a,#7a8a5a)',
@@ -262,7 +262,7 @@ export const HUABEI = [
         spots: [
           { n: '阴山岩画', t: 'ruin', d: '远古游牧岩画。' },
           { n: '乌梁素海', t: 'water', d: '黄河流域最大湖泊。' },
-          { n: '河套酒文化博物馆', t: 'park', d: '河套酒业。' },
+          { n: '河套酒文化博物馆', t: 'museum', d: '河套酒业。' },
           { n: '纳林湖', t: 'water', d: '沙漠湿地。' },
           { n: '镜湖', t: 'water', d: '沙海绿洲。' },
         ] },

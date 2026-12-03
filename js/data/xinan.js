@@ -68,11 +68,11 @@ export const XINAN = [
         ] },
       { n: '自贡', desc: '盐都，灯会，恐龙。', cover: 'linear-gradient(135deg,#4a3a3a,#7a5a5a)',
         spots: [
-          { n: '恐龙博物馆', t: 'park', d: '世界三大恐龙遗址。' },
+          { n: '恐龙博物馆', t: 'museum', d: '世界三大恐龙遗址。' },
           { n: '燊海井', t: 'ruin', d: '世界第一口超千米盐井。' },
           { n: '彩灯公园', t: 'park', d: '自贡灯会。' },
           { n: '仙市古镇', t: 'town', d: '盐运。' },
-          { n: '盐业历史博物馆', t: 'ruin', d: '西秦会馆。' },
+          { n: '盐业历史博物馆', t: 'museum', d: '西秦会馆。' },
         ] },
       { n: '攀枝花', desc: '钢城，阳光。', cover: 'linear-gradient(135deg,#5a3a3a,#8a5a5a)',
         spots: [
@@ -111,12 +111,12 @@ export const XINAN = [
           { n: '灵泉寺', t: 'temple', d: '观音。' },
           { n: '广德寺', t: 'temple', d: '皇家禅林。' },
           { n: '死海', t: 'park', d: '大英。' },
-          { n: '中国宋瓷博物馆', t: 'park', d: '青瓷。' },
+          { n: '中国宋瓷博物馆', t: 'museum', d: '青瓷。' },
           { n: '龙凤古镇', t: 'town', d: '生态。' },
         ] },
       { n: '内江', desc: '甜城，张大千。', cover: 'linear-gradient(135deg,#4a4a3a,#7a7a5a)',
         spots: [
-          { n: '张大千纪念馆', t: 'park', d: '画圣。' },
+          { n: '张大千纪念馆', t: 'museum', d: '画圣。' },
           { n: '隆昌石牌坊', t: 'ruin', d: '牌坊之乡。' },
           { n: '古宇湖', t: 'water', d: '候鸟。' },
           { n: '云顶寨', t: 'ruin', d: '郭氏。' },

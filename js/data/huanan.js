@@ -142,7 +142,7 @@ export const HUANAN = [
           { n: '巴伐利亚庄园', t: 'park', d: '温泉。' },
           { n: '苏家围', t: 'town', d: '苏轼后裔。' },
           { n: '桂山', t: 'forest', d: '森林公园。' },
-          { n: '恐龙博物馆', t: 'park', d: '蛋化石。' },
+          { n: '恐龙博物馆', t: 'museum', d: '蛋化石。' },
         ] },
       { n: '梅州', desc: '世界客都。', cover: 'linear-gradient(135deg,#4a4a3a,#7a7a5a)',
         spots: [
@@ -195,7 +195,7 @@ export const HUANAN = [
           { n: '青秀山', t: 'mountain', d: '城市绿肺。' },
           { n: '南湖', t: 'water', d: '公园。' },
           { n: '中山路', t: 'town', d: '夜市。' },
-          { n: '广西博物馆', t: 'park', d: '铜鼓。' },
+          { n: '广西博物馆', t: 'museum', d: '铜鼓。' },
           { n: '扬美', t: 'town', d: '古镇。' },
         ] },
       { n: '北海', desc: '银滩，涠洲岛。', cover: 'linear-gradient(135deg,#2a5a6a,#5a8a9a)',
@@ -232,7 +232,7 @@ export const HUANAN = [
         ] },
       { n: '百色', desc: '红色，芒果。', cover: 'linear-gradient(135deg,#5a3a3a,#8a5a5a)',
         spots: [
-          { n: '百色起义纪念馆', t: 'park', d: '红色。' },
+          { n: '百色起义纪念馆', t: 'museum', d: '红色。' },
           { n: '乐业大石围', t: 'mountain', d: '天坑。' },
           { n: '通灵大峡谷', t: 'mountain', d: '瀑布。' },
           { n: '古龙山', t: 'mountain', d: '漂流。' },

@@ -2888,6 +2888,63 @@ function check(name, ok, detail = '') {
     threeAfter === true && spotModalOpen === true,
     'three 已请求=' + !!threeAfter + '，详情已开=' + spotModalOpen);
 
+  // 18) 景点类型标签：场馆类不再标成「公园」，长城不再标成「山岳」
+  //     类型 t 同时决定卡片上那行小字和进 3D 的默认场景。目录早期没有 museum
+  //     这一类，35 处博物馆/纪念馆沿用了 park、5 处长城用了 mountain —— 页面上
+  //     明晃晃写着「山西博物院 · 公园」。这里真点进去，按名字读标签与解说首句。
+  await cdp.navigate('about:blank');
+  await cdp.navigate(BASE + '#/山西/太原');
+  await waitFor(async () => (await cdp.eval(
+    "document.querySelectorAll('#spot-grid .spot-card').length")) >= 5, 15000);
+  const tags = JSON.parse(await cdp.eval(`JSON.stringify(
+    [...document.querySelectorAll('#spot-grid .spot-card')].map(c => {
+      const h = c.querySelector('.spot-body h4'), g = c.querySelector('.tag');
+      return ((h && h.textContent) || '').trim() + '=' + ((g && g.textContent) || '').trim();
+    }))`));
+  const museumCard = tags.find(t => t.startsWith('山西博物院=')) || '';
+  const parkLeft = tags.filter(t => /(博物馆|博物院|纪念馆)=公园$/.test(t));
+  check('博物馆卡片标「博物馆」而不是「公园」',
+    museumCard === '山西博物院=博物馆' && parkLeft.length === 0,
+    museumCard + (parkLeft.length ? '，仍有 ' + parkLeft.length + ' 处标公园' : ''));
+  await cdp.eval(`(() => {
+    const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+      .find(x => (((x.querySelector('h4') || {}).textContent) || '').trim() === '山西博物院');
+    if (c) c.click();
+    return !!c;
+  })()`);
+  const detMuseum = await waitFor(async () => {
+    const o = JSON.parse(await cdp.eval(`(() => {
+      const m = document.getElementById('intro-modal');
+      if (!m || m.hidden) return JSON.stringify({ open: false });
+      return JSON.stringify({
+        open: true,
+        tag: ((document.getElementById('intro-tag') || {}).textContent || '').trim(),
+        // 整块正文一起看：类型名会同时出现在标签、解说首句和热梗里，
+        // 只要还有一处写着「公园」就说明标签没换干净
+        text: (m.textContent || '').replace(/\\s+/g, ''),
+      });
+    })()`));
+    return o.open && o.tag ? o : null;
+  }, 15000);
+  check('详情页的类型标签与正文都用「博物馆」',
+    !!detMuseum && /博物馆$/.test(detMuseum.tag) && !detMuseum.text.includes('公园类景点'),
+    detMuseum ? `标签="${detMuseum.tag}"，正文含「公园」=${/公园类景点/.test(detMuseum.text)}`
+              : '详情没打开');
+
+  // 长城在 3D 里该走遗址模板：标签跟着类型走，名字里带长城的不许再是「山岳」。
+  await cdp.navigate('about:blank');
+  await cdp.navigate(BASE + '#/北京/北京');
+  await waitFor(async () => (await cdp.eval(
+    "document.querySelectorAll('#spot-grid .spot-card').length")) >= 5, 15000);
+  const bjTags = JSON.parse(await cdp.eval(`JSON.stringify(
+    [...document.querySelectorAll('#spot-grid .spot-card')].map(c => {
+      const h = c.querySelector('.spot-body h4'), g = c.querySelector('.tag');
+      return ((h && h.textContent) || '').trim() + '=' + ((g && g.textContent) || '').trim();
+    }))`));
+  const wallTag = bjTags.find(t => t.includes('长城')) || '';
+  check('长城卡片标「遗址古迹」而不是「山岳」',
+    wallTag.endsWith('=遗址古迹'), wallTag || '没找到长城卡片');
+
   console.log('\n通过 ' + results.filter(r => r.ok).length + '/' + results.length);
   const failed = results.filter(r => !r.ok);
   if (failed.length) {

@@ -8,7 +8,7 @@ export const DONGBEI = [
           { n: '沈阳故宫', t: 'ruin', d: '清入关前皇宫，努尔哈赤皇太极。' },
           { n: '张氏帅府', t: 'ruin', d: '张作霖张学良故居。' },
           { n: '北陵公园', t: 'park', d: '昭陵，清皇太极陵。' },
-          { n: '九一八博物馆', t: 'park', d: '勿忘国耻。' },
+          { n: '九一八博物馆', t: 'museum', d: '勿忘国耻。' },
           { n: '中街', t: 'town', d: '中国第一条商业步行街。' },
         ] },
       { n: '大连', desc: '浪漫港城，滨海路。', cover: 'linear-gradient(135deg,#2a4a6a,#5a8aaa)',
@@ -40,7 +40,7 @@ export const DONGBEI = [
       { n: '锦州', desc: '辽西走廊，笔架山。', cover: 'linear-gradient(135deg,#4a4a3a,#7a7a5a)',
         spots: [
           { n: '笔架山', t: 'coast', d: '天桥奇观，海中神山。' },
-          { n: '辽沈战役纪念馆', t: 'park', d: '解放战争转折。' },
+          { n: '辽沈战役纪念馆', t: 'museum', d: '解放战争转折。' },
           { n: '北普陀山', t: 'mountain', d: '北方佛教圣地。' },
           { n: '义县奉国寺', t: 'temple', d: '辽代千年大雄殿。' },
           { n: '医巫闾山', t: 'mountain', d: '东北三大名山之一。' },
@@ -48,7 +48,7 @@ export const DONGBEI = [
       { n: '抚顺', desc: '清王朝发祥地。', cover: 'linear-gradient(135deg,#5a3a3a,#8a5a5a)',
         spots: [
           { n: '赫图阿拉城', t: 'ruin', d: '后金第一都城。' },
-          { n: '雷锋纪念馆', t: 'park', d: '雷锋第二故乡。' },
+          { n: '雷锋纪念馆', t: 'museum', d: '雷锋第二故乡。' },
           { n: '清永陵', t: 'ruin', d: '清祖陵，世界遗产。' },
           { n: '三块石', t: 'mountain', d: '国家森林公园。' },
           { n: '皇家海洋乐园', t: 'park', d: '海洋主题。' },
@@ -115,7 +115,7 @@ export const DONGBEI = [
           { n: '凤凰山', t: 'mountain', d: '东北佛教第一山。' },
           { n: '鸟化石公园', t: 'park', d: '世界第一只鸟飞起处。' },
           { n: '槐树洞', t: 'mountain', d: '自然景观。' },
-          { n: '北塔博物馆', t: 'ruin', d: '北魏至辽古塔。' },
+          { n: '北塔博物馆', t: 'museum', d: '北魏至辽古塔。' },
         ] },
     ] },
   { n: '吉林', c: '吉', cap: '长春', cover: 'linear-gradient(135deg,#3a5a4a,#6a8a6a,#a8caa8)',
@@ -188,7 +188,7 @@ export const DONGBEI = [
       { n: '四平', desc: '英雄城。', cover: 'linear-gradient(135deg,#4a4a4a,#7a7a7a)',
         spots: [
           { n: '叶赫那拉城', t: 'ruin', d: '慈禧祖籍。' },
-          { n: '四平战役纪念馆', t: 'park', d: '解放战争。' },
+          { n: '四平战役纪念馆', t: 'museum', d: '解放战争。' },
           { n: '二郎山', t: 'mountain', d: '庄园。' },
           { n: '山门水库', t: 'water', d: '休闲。' },
           { n: '北方巴厘岛', t: 'park', d: '温泉。' },
@@ -234,11 +234,11 @@ export const DONGBEI = [
         ] },
       { n: '大庆', desc: '油城，铁人。', cover: 'linear-gradient(135deg,#4a4a3a,#7a7a5a)',
         spots: [
-          { n: '铁人纪念馆', t: 'park', d: '王进喜。' },
+          { n: '铁人纪念馆', t: 'museum', d: '王进喜。' },
           { n: '连环湖', t: 'water', d: '温泉。' },
           { n: '龙凤湿地', t: 'water', d: '城市湿地。' },
           { n: '杜尔伯特', t: 'mountain', d: '草原。' },
-          { n: '大庆博物馆', t: 'park', d: '猛犸象。' },
+          { n: '大庆博物馆', t: 'museum', d: '猛犸象。' },
         ] },
       { n: '黑河', desc: '中俄边境。', cover: 'linear-gradient(135deg,#3a4a5a,#6a7a8a)',
         spots: [

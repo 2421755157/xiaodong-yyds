@@ -24,6 +24,7 @@ const TYPE_GRAD = {
   temple: ['#4a3018', '#b29f84'], park: ['#2f5d39', '#a8e063'],
   ruin: ['#3a3a3a', '#101010'], island: ['#1a6b4a', '#7ff0b0'],
   forest: ['#134e3a', '#71b280'], modern: ['#0f0c29', '#3a2f6b'],
+  museum: ['#2b2a33', '#7a6a55'],
 };
 function gradFor(type) {
   return TYPE_GRAD[type] || TYPE_GRAD.park;

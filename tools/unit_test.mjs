@@ -18,8 +18,9 @@ import * as sv from '../js/streetview.js';
 import * as si from '../js/spot-images.js';
 import * as meta from '../js/scenes-meta.js';
 import * as tl from '../js/three-loader.js';
-import { spotDescKey, pickSpotDesc, pickCoord, pickBySpotKey } from '../js/lexicon.js';
-import { PROVINCES } from '../js/china-data.js';
+import { spotDescKey, pickSpotDesc, pickCoord, pickBySpotKey,
+         SPOT_MEMES, expandDesc } from '../js/lexicon.js';
+import { PROVINCES, SPOT_TYPE } from '../js/china-data.js';
 import { LONG_SHARD_OF } from '../js/long-shard-map.js';
 import { analyzeToday, moodCardAlt } from '../js/mood.js';
 
@@ -1303,6 +1304,39 @@ await test('缩略图: 每张本地主图都有 240px 版本，且体积是缩�
   }
   assert.deepEqual(missing.slice(0, 5), [], '这些主图没有缩略图（共 ' + missing.length + ' 张）→ python tools/build_thumbs.py');
   assert.deepEqual(fat.slice(0, 5), [], '这些缩略图瘦不下来（共 ' + fat.length + ' 张）');
+});
+
+await test('类型表: 每个类型都有标签、3D 模板和卡片文案', async () => {
+  // 卡片上的「山岳 / 公园」和进 3D 的默认场景都来自这张表；
+  // 缺项会静默退成 park，页面上就成了"什么都是公园"。
+  const SCENES = ['mountain', 'water', 'town', 'garden', 'coast', 'city',
+                  'temple', 'park', 'ruin', 'snow', 'desert'];
+  const bad = [];
+  for (const [k, v] of Object.entries(SPOT_TYPE)) {
+    if (!v.label) bad.push(k + ' 缺标签');
+    if (!SCENES.includes(v.scene)) bad.push(k + ' 的场景 ' + v.scene + ' 不存在');
+    if (!Array.isArray(SPOT_MEMES[k]) || SPOT_MEMES[k].length < 2) bad.push(k + ' 缺文案');
+  }
+  assert.deepEqual(bad, [], '类型表有缺项：' + bad.join('；'));
+  assert.ok(SPOT_TYPE.museum && SPOT_TYPE.museum.label === '博物馆', '博物馆类型不见了');
+});
+
+await test('类型标注: 场馆类景点标 museum，长城标 ruin', async () => {
+  // 类型是手写在 js/data/*.js 里的，这一条守住"新加的场馆又抄成 park"。
+  const venue = /(博物馆|博物院|纪念馆|陈列馆|美术馆|展览馆|科技馆)$/;
+  const wrong = [];
+  for (const p of PROVINCES) for (const c of p.cities) for (const s of c.spots) {
+    if (venue.test(s.n) && s.t !== 'museum') wrong.push(p.n + '/' + c.n + '/' + s.n + '=' + s.t);
+    else if (s.n.includes('长城') && s.t !== 'ruin') wrong.push(p.n + '/' + c.n + '/' + s.n + '=' + s.t);
+  }
+  assert.deepEqual(wrong.slice(0, 5), [], '这些景点的类型标错了（共 ' + wrong.length + ' 处）');
+});
+
+await test('详细解说: 类型中文名取自 SPOT_TYPE（博物馆不会再写成公园）', async () => {
+  assert.ok(expandDesc('山西博物院', 'museum', '晋文化全景。')
+    .startsWith('山西博物院是博物馆类景点。'), '仍在用旧标签');
+  assert.ok(expandDesc('某处', 'no-such-type', 'x。').startsWith('某处是风景类景点。'),
+    '未知类型应退成「风景」而不是印出 key');
 });
 
 // ─────────────────────────── 汇总 ───────────────────────────
