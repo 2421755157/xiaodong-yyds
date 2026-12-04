@@ -3099,6 +3099,106 @@ function check(name, ok, detail = '') {
   check('长城卡片标「遗址古迹」而不是「山岳」',
     wallTag.endsWith('=遗址古迹'), wallTag || '没找到长城卡片');
 
+  // ── 换层的焦点管理 ──────────────────────────────────────────────
+  // 列表是整块重画的，被聚焦的那张卡连同 DOM 一起没了。修复前实测：
+  // 在省卡上按 Enter 进市列表，焦点掉回 <body>，要连按 5 次 Tab 才碰得到第一张卡；
+  // 面包屑返回同理，而且回不到原来那张。现在下钻落第一张、上行落回原卡，
+  // 同层重绘（简介分片到货）也按 navKey 把焦点还回去。
+  const activeInfo = () => cdp.eval(`(() => {
+    const a = document.activeElement, g = document.getElementById('spot-grid');
+    if (!a || a === document.body || !a.classList) return JSON.stringify({ body: true });
+    const first = g.querySelector('.spot-card');
+    const r = a.getBoundingClientRect();
+    return JSON.stringify({
+      label: a.getAttribute('aria-label') || '',
+      card: a.classList.contains('spot-card'),
+      isFirst: a === first,
+      inView: r.top >= -1 && r.bottom <= innerHeight + 1,
+      status: (document.getElementById('nav-status').textContent || '').trim(),
+    });
+  })()`);
+
+  await cdp.navigate('about:blank');
+  await cdp.navigate(BASE);
+  await sleep(400);
+  // 还没登录就先过一道欢迎页；已登录则直接落在省份网格
+  await cdp.eval(`(() => {
+    const g = document.getElementById('gate');
+    if (g && !g.hidden) { document.getElementById('gate-name').value = '测试员';
+      document.getElementById('gate-enter').click(); }
+    return 1;
+  })()`);
+  await waitFor(async () => (await cdp.eval(
+    "document.querySelectorAll('#spot-grid .spot-card').length")) >= 10, 15000);
+  const provFocus = await cdp.eval(`(() => {
+    const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+      .find(x => (x.getAttribute('aria-label') || '').startsWith('江苏，'));
+    if (!c) return '';
+    c.focus(); return c.getAttribute('aria-label');
+  })()`);
+  await cdp.key('Enter', 'Enter', 13);
+  const dived = await waitFor(async () => {
+    const s = JSON.parse(await activeInfo());
+    return s.card && s.isFirst ? s : null;
+  }, 8000);
+  check('键盘下钻后焦点跟到新列表第一张卡（不再掉回 body）',
+    !!provFocus && !!dived && dived.inView,
+    dived ? `焦点="${dived.label}"，第一张=${dived.isFirst}，在视口内=${dived.inView}`
+          : '焦点没有落在新列表的卡上');
+
+  // 读屏播报：视觉上有横幅，读屏原本一片沉默
+  const live = await cdp.eval(`(() => { const el = document.getElementById('nav-status');
+    return JSON.stringify({ text: (el.textContent || '').trim(), role: el.getAttribute('role'),
+      live: el.getAttribute('aria-live') }); })()`);
+  const lv = JSON.parse(live);
+  check('换层时读屏有播报（不只靠视觉横幅）',
+    lv.role === 'status' && lv.live === 'polite' && /共 \d+ 个城市/.test(lv.text),
+    `role=${lv.role} aria-live=${lv.live} 文本="${lv.text}"`);
+
+  // 面包屑「全国」：落回刚才那个省卡，而不是新列表第一张
+  await cdp.eval(`[...document.querySelectorAll('#breadcrumb a')].find(x => x.dataset.go === 'prov').click()`);
+  const backUp = await waitFor(async () => {
+    const s = JSON.parse(await activeInfo());
+    return s.card && s.label.startsWith('江苏，') ? s : null;
+  }, 8000);
+  check('面包屑返回全国后焦点落回刚才那个省卡',
+    !!backUp && !backUp.isFirst,
+    backUp ? `焦点="${backUp.label}"，第一张=${backUp.isFirst}` : '焦点没回到江苏省卡');
+
+  // 同层重绘：扣住简介分片，进景点层后聚焦第 3 张，放行分片（到货会整块重画）
+  descHold = true;
+  descHeld.length = 0;
+  await cdp.navigate('about:blank');
+  await cdp.navigate(BASE + '#/浙江/杭州');
+  await waitFor(async () => (await cdp.eval(
+    "document.querySelectorAll('#spot-grid .spot-card').length")) >= 6, 15000);
+  await waitFor(async () => descHeld.length > 0, 8000);
+  const heldBefore = descHeld.length;
+  const cardBefore = JSON.parse(await cdp.eval(`(() => {
+    const g = document.getElementById('spot-grid');
+    const c = g.querySelectorAll('.spot-card')[2];
+    c.focus();
+    return JSON.stringify({ key: c.dataset.navKey, label: c.getAttribute('aria-label') || '',
+      len: (c.querySelector('p').textContent || '').length });
+  })()`));
+  descHold = false;
+  for (const rid of descHeld) await cdp.send('Fetch.continueRequest', { requestId: rid }).catch(() => {});
+  const redrawn = await waitFor(async () => {
+    const s = JSON.parse(await cdp.eval(`(() => {
+      const c = document.querySelectorAll('#spot-grid .spot-card')[2];
+      return JSON.stringify({ label: c.getAttribute('aria-label') || '',
+        len: (c.querySelector('p').textContent || '').length,
+        act: document.activeElement.getAttribute && (document.activeElement.getAttribute('aria-label') || ''),
+        actCard: !!(document.activeElement && document.activeElement.classList
+          && document.activeElement.classList.contains('spot-card')) });
+    })()`));
+    return s.len > cardBefore.len ? s : null;
+  }, 12000);
+  check('同层重绘（简介分片到货）不把焦点扔回 body',
+    !!redrawn && redrawn.actCard && redrawn.act === cardBefore.label,
+    redrawn ? `重画前焦点="${cardBefore.label}"（简介 ${cardBefore.len} 字）→ 重画后焦点="${redrawn.act}"（简介 ${redrawn.len} 字），扣住分片 ${heldBefore} 个`
+            : `简介没到货（扣住 ${heldBefore} 个分片），无法判定`);
+
   console.log('\n通过 ' + results.filter(r => r.ok).length + '/' + results.length);
   const failed = results.filter(r => !r.ok);
   if (failed.length) {

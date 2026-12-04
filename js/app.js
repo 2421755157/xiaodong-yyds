@@ -27,6 +27,7 @@ import { LONG_SHARD_OF } from './long-shard-map.js';
 import { HOME_STATS } from './home-stats.js';
 import { enhanceDialogs, syncLayerInert } from './dialog.js';
 import { edgeState } from './scroll-edge.js';
+import { focusKeyFor } from './nav-focus.js';
 
 const $ = s => document.querySelector(s);
 
@@ -157,6 +158,13 @@ const MOOD_COLOR = ['', 0x7a9ac9, 0x8fb8c9, 0xb8b8a8, 0xd3b98a, 0xf0c86a];
 
 // 导航状态：{ level: 'prov'|'city'|'spot', prov?, city? }
 let nav = { level: 'prov' };
+// 下一次 renderNav 的焦点落点（消费一次即清空）。null = 不因渲染动焦点。
+//   { key: null }  → 落在新列表第一张卡（下钻：用户就是来挑的）
+//   { key: 'c:苏州' } → 精确落回那张卡（上行：从哪来回哪去）
+// 不设它时，renderNav 只做「同层重绘的焦点还原」，不主动改焦点。
+let navFocus = null;
+// 上一次播报的层级文案：同层重绘（简介分片到货）不该再念一遍
+let lastNavAnnounce = '';
 // 分享链接里带了景点（#/省/市/景点）时先记下来，等对应层级渲染完再弹详情
 let pendingSpot = null;
 // 下一次写地址栏要不要新增一条历史。用户主动跳转置 true，程序化回写保持 false。
@@ -257,13 +265,16 @@ function show(id) {
 //
 // 为什么必须补键盘：卡片是 <div>，浏览器默认不给它 tabindex，
 // Tab 键会直接跳过整个网格 —— 不用鼠标就完全进不去任何一层。
-function addCard(grid, { html, label, onOpen, cover = false, priority = false }) {
+function addCard(grid, { html, label, key, onOpen, cover = false, priority = false }) {
   const card = document.createElement('div');
   card.className = 'spot-card';
   card.innerHTML = html;
   card.setAttribute('role', 'button');
   card.setAttribute('tabindex', '0');
   if (label) card.setAttribute('aria-label', label);
+  // 卡片身份（p:省 / c:市 / s:景点）。列表整块重绘后要按它把焦点还回去：
+  // 简介分片到货、换完封面都会重画一次，键盘用户正在挑卡时被重画就等于丢焦点。
+  if (key) card.dataset.navKey = key;
   if (cover) wireCover(card);
   if (priority) {
     // 首屏前几张是 LCP 元素，标记为高优先级，别让 lazy 拖慢首屏
@@ -282,6 +293,40 @@ function addCard(grid, { html, label, onOpen, cover = false, priority = false })
   });
   grid.appendChild(card);
   return card;
+}
+
+// 把焦点放到列表里：key 为空 → 第一张；给了 key → 必须精确命中，找不到就什么都不做
+//（同层重绘后那张卡可能已经不在了，这时宁可留在原地，也别把人挪到别的卡上）。
+// scroll=true 只用于「用户主动换了层」：把落点滚到视口中间，让人一眼看到列表；
+// 还原焦点时不滚，用户看哪儿就还在哪儿。
+function focusGridCard(grid, key, scroll) {
+  const cards = grid.querySelectorAll('.spot-card');
+  if (!cards.length) return;
+  let el = null;
+  if (key) {
+    for (const c of cards) if (c.dataset.navKey === key) { el = c; break; }
+    if (!el) return;
+  } else {
+    el = cards[0];
+  }
+  el.focus({ preventScroll: true });
+  if (scroll) el.scrollIntoView({ block: 'center', inline: 'nearest' });
+}
+
+// 层级变化时给读屏播一句「现在在哪一层、有多少条」。
+// 网格是整块换掉的，视觉上有横幅，读屏这边原本是一片沉默。
+// 只在文案真的变了才写（同层重绘重复写同一个词也可能被念第二遍）。
+function announceNav() {
+  const el = $('#nav-status');
+  if (!el) return;
+  const text = (nav.level === 'city' && nav.prov)
+    ? nav.prov.n + ' · 共 ' + nav.prov.cities.length + ' 个城市'
+    : (nav.level === 'spot' && nav.prov && nav.city)
+      ? nav.prov.n + ' ' + nav.city.n + ' · 共 ' + nav.city.spots.length + ' 处景点'
+      : '全国 · 共 ' + PROVINCES.length + ' 个省级行政区';
+  if (text === lastNavAnnounce) return;
+  lastNavAnnounce = text;
+  el.textContent = text;
 }
 
 // ═════════ 主页：三级导航 ═════════
@@ -321,6 +366,16 @@ let navSeq = 0;          // 渲染令牌：async 渲染期间若用户又切了�
 async function renderNav() {
   const seq = ++navSeq;
   const grid = $('#spot-grid');
+  // 这一次渲染为什么要动焦点，以及原来焦点在哪张卡上。
+  //   focusTo：调用方（下钻/上行/搜索结果/前进后退）指定的落点，消费一次即清空
+  //   restoreKey：没有指定落点时，若焦点正落在某张卡上（简介分片到货、封面重画
+  //     会整块重绘），重绘后按 navKey 把焦点还回同一张卡 —— 以前这里一重画，
+  //     键盘用户就被扔回 <body>，正在挑的景点也没了着落。
+  const focusTo = navFocus;
+  navFocus = null;
+  const prevCard = document.activeElement && document.activeElement.closest
+    ? document.activeElement.closest('.spot-card') : null;
+  const restoreKey = prevCard && grid.contains(prevCard) ? prevCard.dataset.navKey : null;
   if (nav.level === 'spot' && !spotImagesReady()) {
     // 冷缓存下要等 120KB 图库。给一个延迟 300ms 才出现的弱提示：
     // 快的情况根本察觉不到，慢的时候用户至少知道在加载而不是卡死。
@@ -342,6 +397,13 @@ async function renderNav() {
   bc.querySelectorAll('a').forEach(a => {
     const go = () => {
       const g = a.dataset.go;
+      // 从哪一层退回来，就落回那一层代表当前视图的那张卡：
+      // 在苏州的景点列表点「苏州」→ 回城市列表并落在「苏州」那张；点「全国」→ 落在「江苏」那张
+      const target = g === 'city'
+        ? { level: 'city', city: nav.city && nav.city.n }
+        : { level: 'prov' };
+      navFocus = { key: focusKeyFor(
+        { level: nav.level, prov: nav.prov && nav.prov.n, city: nav.city && nav.city.n }, target) };
       if (g === 'prov') nav = { level: 'prov' };
       else if (g === 'city') nav = { level: 'city', prov: nav.prov };
       renderNav();
@@ -368,10 +430,16 @@ async function renderNav() {
           '<p>' + tagline(provDesc(p), 40) + '</p><div class="spot-meta"><span>下辖 <b>' + p.cities.length + '</b> 市</span>' +
           '<span class="spot-enter">进入 →</span></div></div>',
         label: p.n + '，省会 ' + p.cap + '，进入城市列表',
+        key: 'p:' + p.n,
         cover: true,
         priority: i < 4,
         // 下钻新增一条历史；面包屑上行/关详情走替换，历史里只留「进来过哪几层」
-        onOpen: () => { hashPush = true; nav = { level: 'city', prov: p }; renderNav(); },
+        onOpen: () => {
+          hashPush = true;
+          navFocus = { key: null };        // 键盘/屏幕阅读器：焦点跟进新列表
+          nav = { level: 'city', prov: p };
+          renderNav();
+        },
       });
     });
   } else if (nav.level === 'city') {
@@ -383,9 +451,15 @@ async function renderNav() {
           '<p>' + tagline(cityDesc(c), 40) + '</p><div class="spot-meta"><span><b>' + c.spots.length + '</b> 处风景</span>' +
           '<span class="spot-enter">查看 →</span></div></div>',
         label: c.n + '，' + c.spots.length + ' 处风景，查看景点',
+        key: 'c:' + c.n,
         cover: true,
         priority: i < 4,
-        onOpen: () => { hashPush = true; nav = { level: 'spot', prov: nav.prov, city: c }; renderNav(); },
+        onOpen: () => {
+          hashPush = true;
+          navFocus = { key: null };
+          nav = { level: 'spot', prov: nav.prov, city: c };
+          renderNav();
+        },
       });
     });
   } else {
@@ -399,6 +473,7 @@ async function renderNav() {
           '<p>' + shortDesc(s) + '</p><div class="spot-meta"><span>' + nav.city.n + '</span>' +
           '<span class="spot-enter">详情 →</span></div></div>',
         label: s.n + '，查看详情',
+        key: 's:' + s.n,
         priority: i < 4,
         onOpen: () => openSpot(nav.prov, nav.city, s, true),
       });
@@ -414,6 +489,11 @@ async function renderNav() {
     });
   }
   syncHash();
+  // 焦点：换了层就落到新列表（下钻第一张 / 上行回原来的那张）；没换层只是重绘，
+  // 就把焦点还给原来那张卡。两条都不命中时保持现状，不主动抢用户的焦点。
+  if (focusTo) focusGridCard(grid, focusTo.key, true);
+  else if (restoreKey) focusGridCard(grid, restoreKey, false);
+  announceNav();
   // 简介分片异步就绪后，用真实简介重绘一次卡片。
   //
   // 只在景点层拉，而且只拉「当前这一省」那一片（约 82KB）：
@@ -528,9 +608,13 @@ function openSearchHit(r) {
   $('#search-input').value = '';
   setSearchStatus('');
   // 搜索结果同样是用户主动进入，各层都要留一条历史
-  if (r.type === 'prov') { hashPush = true; nav = { level: 'city', prov: r.prov }; renderNav(); }
-  else if (r.type === 'city') { hashPush = true; nav = { level: 'spot', prov: r.prov, city: r.city }; renderNav(); }
-  else { openSpot(r.prov, r.city, r.spot, true); }
+  if (r.type === 'prov') {
+    hashPush = true; navFocus = { key: null };
+    nav = { level: 'city', prov: r.prov }; renderNav();
+  } else if (r.type === 'city') {
+    hashPush = true; navFocus = { key: null };
+    nav = { level: 'spot', prov: r.prov, city: r.city }; renderNav();
+  } else { openSpot(r.prov, r.city, r.spot, true); }
 }
 
 // ═══ 搜索的取数策略：先出「手上就有的命中」，再补「要下载的命中」 ═══
@@ -2562,6 +2646,9 @@ function viewKey() {
 // 这次关闭是「换层」的副产物，不要再回写地址、也不要再退一条历史，否则会跟路由打架。
 function applyRoute() {
   const parts = hashParts();
+  // 后退/前进前先记下当时在哪一层：回来时要落回「刚才那个视图」的那张卡，
+  // 而不是把人扔到新列表第一张（那是下钻的落点）。
+  const prevNav = { level: nav.level, prov: nav.prov && nav.prov.n, city: nav.city && nav.city.n };
   const modal = $('#intro-modal');
   const modalOpen = !!(modal && !modal.hidden);
   if (modalOpen) {
@@ -2577,12 +2664,20 @@ function applyRoute() {
   // 空 hash 就是首页。这里不能再走 applyLocation 的「记忆上次位置」，
   // 否则从市层退到 #/ 会原地不动，地址和画面对不上。
   if (!parts.length) {
-    if (nav.level !== 'prov') { nav = { level: 'prov' }; renderNav(); }
+    if (nav.level !== 'prov') {
+      navFocus = { key: focusKeyFor(prevNav, { level: 'prov' }) };
+      nav = { level: 'prov' };
+      renderNav();
+    }
     return;
   }
   const before = viewKey();
   if (!applyLocation()) return;
-  if (viewKey() !== before) renderNav();   // 同一层级只换了景点时不必重绘
+  if (viewKey() !== before) {
+    navFocus = { key: focusKeyFor(prevNav,
+      { level: nav.level, prov: nav.prov && nav.prov.n, city: nav.city && nav.city.n }) };
+    renderNav();                           // 同一层级只换了景点时不必重绘
+  }
   openPendingSpot();
 }
 window.addEventListener('hashchange', onLocationChange);

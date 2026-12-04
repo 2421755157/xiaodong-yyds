@@ -24,6 +24,7 @@ import { PROVINCES, SPOT_TYPE } from '../js/china-data.js';
 import { LONG_SHARD_OF } from '../js/long-shard-map.js';
 import { analyzeToday, moodCardAlt } from '../js/mood.js';
 import { edgeState } from '../js/scroll-edge.js';
+import { focusKeyFor } from '../js/nav-focus.js';
 
 let passed = 0, failed = 0;
 const skipped = 0;   // 预留：将来有条件跳过的用例
@@ -1368,6 +1369,32 @@ await test('横向列表: 越界或零宽不崩，也不误报', async () => {
   assert.equal(edgeState(0, 0, 0), '');
   assert.equal(edgeState(0, 0, 674), 'r', '弹窗还没打开时宽度为 0，不能报错');
   assert.equal(edgeState(999, 287, 674), 'l', '滚过头也只说左边还有');
+});
+
+// ─────────────────── 换层后的焦点落点 ───────────────────
+await test('焦点落点: 下钻不指定落点，交给调用方落第一张', async () => {
+  assert.equal(focusKeyFor({ level: 'prov' }, { level: 'city' }), null);
+  assert.equal(focusKeyFor({ level: 'city', prov: '江苏' }, { level: 'spot', prov: '江苏', city: '苏州' }), null);
+});
+
+await test('焦点落点: 退回省层落回刚才那座市', async () => {
+  assert.equal(focusKeyFor({ level: 'spot', prov: '江苏', city: '苏州' }, { level: 'city', city: '苏州' }),
+    'c:苏州');
+  // 目标层没带市名时不猜：猜错会把人送到别的城市卡上
+  assert.equal(focusKeyFor({ level: 'spot', prov: '江苏', city: '苏州' }, { level: 'city' }), null);
+});
+
+await test('焦点落点: 退回全国落回刚才那个省', async () => {
+  assert.equal(focusKeyFor({ level: 'city', prov: '江苏', city: '苏州' }, { level: 'prov' }), 'p:江苏');
+  assert.equal(focusKeyFor({ level: 'spot', prov: '江苏', city: '苏州' }, { level: 'prov' }), 'p:江苏');
+  // 本来就在全国层再渲染一次，不该动焦点
+  assert.equal(focusKeyFor({ level: 'prov' }, { level: 'prov' }), null);
+});
+
+await test('焦点落点: 缺数据不抛错', async () => {
+  assert.equal(focusKeyFor(null, { level: 'prov' }), null);
+  assert.equal(focusKeyFor({ level: 'spot' }, null), null);
+  assert.equal(focusKeyFor({}, {}), null);
 });
 
 // ─────────────────────────── 汇总 ───────────────────────────
