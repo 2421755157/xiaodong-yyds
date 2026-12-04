@@ -370,6 +370,30 @@
    "url": "https://p2.ssl.qhimgs1.com/t04a74753a3efd65402.jpg",
    "title": "乌苏佛山国家森林公园待甫僧景区\"迎中秋,庆国庆\"门票放价",
    "why": "原图是三张照片竖向拼版＋「乌苏市」红字，且只有 300px 宽"
+  },
+  {
+   "key": "文庙",
+   "url": "https://bkimg.cdn.bcebos.com/pic/08f790529822720e0cf37eb7069f1d46f21fbe097d7b?x-bce-process=image/format,f_auto",
+   "title": "武威文庙",
+   "src": "baike-fix",
+   "why": "2026-11-24 按词条升级主图时换成了「南京夫子庙」的词条图，牌坊上的「南京夫子庙」五个字都看得见",
+   "conf": 3
+  },
+  {
+   "key": "广东|河源|恐龙博物馆",
+   "url": "https://bkimg.cdn.bcebos.com/pic/a5c27d1ed21b0ef41bd5cf2f849d46da81cb39db9033?x-bce-process=image/format,f_auto",
+   "title": "河源恐龙博物馆",
+   "src": "baike-fix",
+   "why": "同一次升级换成了「自贡恐龙博物馆」的词条图，门口石碑上刻的就是自贡馆名",
+   "conf": 3
+  },
+  {
+   "key": "雷锋纪念馆",
+   "url": "https://bkimg.cdn.bcebos.com/pic/4034970a304e251f95ca93cefbdfde177f3e6709f5f6?x-bce-process=image/format,f_auto",
+   "title": "抚顺市雷锋纪念馆",
+   "src": "baike-fix",
+   "why": "同一次升级换成了「湖南雷锋纪念馆」的词条图，抚顺这处挂的是长沙望城那座",
+   "conf": 3
   }
  ],
  "migrate": [

@@ -12,6 +12,9 @@
 清单在 `data/img_subject_fix.json`：每条记 key（省|市|名）、新图来源 url、
 新标题、以及原图错在哪。本脚本按清单把新图落到原来的本地路径（覆盖），
 顺手把「被扶正的那张图组图」从 extra 里摘掉，免得详情页 3 格出现同一张照片。
+可选 `src`/`conf` 标来源与置信度（百科原图是 `baike-fix`，与 `baike` 同置信度，
+分开只为让「这条换过没有」有个明确标记）；换过的景点会从
+`data/img_upgrade.json`（偏小主图重制账本）里撤掉——那条记的是被换掉的旧图。
 
 用法：
     python tools/fix_bad_subject.py --dry-run
@@ -33,19 +36,29 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import DATA, load_json, save_json
 
 IMG_DB = os.path.join(DATA, 'img_db.json')
+LEDGER = os.path.join(DATA, 'img_upgrade.json')
 FIX = os.path.join(DATA, 'img_subject_fix.json')
 MAX_W = 800
 MAX_BYTES = 220 * 1024
 UA = {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://image.so.com/'}
 HOSTS = ('p0', 'p1', 'p2', 'p3')
+QSQ = re.compile(r'//p\d\.ssl\.qhimgs\d?\.com/')
 
 
 def fetch(url, tries=3):
-    """360 图床有 p0~p3 四个镜像，单台偶尔连不上，换一台重试。"""
+    """360 图床有 p0~p3 四个镜像，单台偶尔连不上，换一台重试。
+
+    百科 bkimg 这类单地址的源按原样取：镜像重写只对 360 有效，硬套只会
+    把同一个地址连撞 12 次。 Referer 也只给 360 带，别家不认反而可能 403。
+    """
+    if not QSQ.search(url):
+        return urllib.request.urlopen(
+            urllib.request.Request(url, headers={'User-Agent': UA['User-Agent']}),
+            timeout=30).read()
     last = None
     for _ in range(tries):
         for h in HOSTS:
-            u = re.sub(r'//p\d\.ssl\.qhimgs\d?\.com/', '//%s.ssl.qhimgs1.com/' % h, url)
+            u = QSQ.sub('//%s.ssl.qhimgs1.com/' % h, url)
             try:
                 return urllib.request.urlopen(
                     urllib.request.Request(u, headers=UA), timeout=25).read()
@@ -80,6 +93,7 @@ def main():
     args = ap.parse_args()
 
     db = load_json(IMG_DB, {})
+    led = load_json(LEDGER, {})
     spec = load_json(FIX, {})
     items = spec.get('items') or []
     if not db or not items:
@@ -87,6 +101,7 @@ def main():
         return
 
     done = skip = 0
+    unled = []
     if not args.dry_run:
         # 重名景点的裸名键导出时会被整条丢掉（见 export_db.py），于是「这一处」
         # 其实从来没有主图。把确认属于某一城的裸名条目改成「省|市|名」，
@@ -119,7 +134,11 @@ def main():
         if drop and drop in db and drop != real and not args.dry_run:
             del db[drop]
             print('清掉裸名键 %s（挂的是别处照片）' % drop)
-        if e.get('src') == 'qsou' and e.get('t') == it['title']:
+        # 幂等看「这条清单已经落到库里没有」：来源标记 + 标题都对上就算。
+        # conf 只在清单显式写了才参与比较 —— 否则会把别的工具（merge_baike）
+        # 定过的置信度当成本工具的结果，白白重下一遍图再降级。
+        if (e.get('src') == (it.get('src') or 'qsou') and e.get('t') == it['title']
+                and ('conf' not in it or e.get('conf') == it['conf'])):
             done += 1
             continue
         if args.dry_run:
@@ -138,17 +157,27 @@ def main():
                  if u.rstrip('/').split('/')[-1].split('?')[0] != base]
         e['u'] = path
         e['t'] = it['title']
-        e['src'] = 'qsou'          # 360 图搜（按城市+景点名检索，人工核过图）
-        e['conf'] = 2
+        e['src'] = it.get('src') or 'qsou'   # 默认 360 图搜；百科原图在清单里显式标 baike-fix
+        e['conf'] = it.get('conf', 2)
         e['extra'] = extra
+        # 这一条在「偏小主图重制」账本里的记录说的是**已被换掉的那张图**，
+        # 留着会让 upgrade_small_images --sync-titles 把 t 又改回错图名。
+        if real in led:
+            del led[real]
+            unled.append(real)
         done += 1
         print('替换 %-24s %dx%d %dKB  ← %s' % (key, size[0], size[1],
                                               len(buf) // 1024, it['why']))
 
     if args.dry_run:
-        print('试跑：%d 条待处理' % len(items))
+        print('试跑：清单 %d 条，待替换 %d 条，已是最新 %d 条'
+              % (len(items), len(items) - done - skip, done))
         return
     save_json(IMG_DB, db)
+    if unled:
+        save_json(LEDGER, led)
+        print('已从重制账本撤下 %d 条（记录的是换掉的旧图）：%s'
+              % (len(unled), '、'.join(unled)))
     print('完成：替换/已是最新 %d 条，缺条目 %d 条' % (done, skip))
     print('下一步：python tools/export_db.py')
 

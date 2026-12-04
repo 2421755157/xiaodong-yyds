@@ -23,7 +23,8 @@ tools/
 ├── fetch_images.py        抓照片（主图 / 补充图组）→ data/img_db.json
 ├── fetch_baike_api.py     ★ 主通道：百科 openapi 摘要 + 360 图搜照片（无需浏览器）
 ├── download_baike_img.py  下载图片到 img/baike/ 并压到 800px（同源托管）
-├── upgrade_small_images.py 把早期 400px 主图按百科原图重制成 800px（幂等，账本 img_upgrade.json）
+├── upgrade_small_images.py 把早期 400px 主图按百科原图重制成 800px（幂等，账本 img_upgrade.json；
+│                         闸门读词条标题里的地名，换图后同步 img_db.t；--sync-titles 补历史账本）
 ├── merge_baike.py         把百科图文并入 img_db / desc_db / long_db（--names 只并指定景点）
 ├── baidu_retry.mjs        百科 HTML 通道低频重试（自动拉起/关闭无头浏览器）
 ├── fetch_baike.mjs        百科 HTML 通道（需无头浏览器，被风控时不可用）
@@ -553,8 +554,10 @@ Logo / 地图 / 书封是「大块纯色 + 文字」，十种颜色能铺满半�
 python tools/audit_main_images.py --sheet "$TEMP/audit.jpg"   # 只出候选 + 拼版
 ```
 
-* 确认是错图 → 加进 `data/img_subject_fix.json`（key/url/title/why），跑
+* 确认是错图 → 加进 `data/img_subject_fix.json`（key/url/title/why，可选 `src`/`conf`
+  标明来源与置信度），跑
   `python tools/fix_bad_subject.py && python tools/export_db.py`；
+  脚本会把这条从 `img_upgrade.json` 的偏小主图账本里撤掉——那条记的是被换掉的旧图。
 * 确认「色彩少但确实是本地实景」（黑白老照片、浓雾、夜间、亮天空）→ 记
   `data/img_flat_ok.json`（键 + 一句理由），以后不再报；
 * 数字一变就要顺手 `node tools/build_home_stats.mjs`：换过的图 `conf` 从 3 降到 2，

@@ -187,7 +187,57 @@ def rival_admin(text, city, prov):
         m = re.search(re.escape(name) + r'(?:市|县|区)', first)
         if m:
             return '首句把地点定在%s，全文未提%s' % (m.group(0), city or prov)
-    return None
+
+
+# ═══ 图片标题里的「别处」 ═══
+# 主图只有一个来源线索：词条标题（「自贡恐龙博物馆」「Wuwei_Wenmiao_2013…」）。
+# 标题里出现别省/别市的地名，基本就是抓了同名异地那一处 —— 照片不 404、卡片上
+# 看着也像样，只有把地名读进去才发现是别处。父类场景见 check_integrity 第 27 项。
+# 判据一律朝「宁可漏判，不可误判」写（误判的代价是白丢一张好图，漏判的代价是
+# 卡片上挂着别的城市的地标，后者更糟，但误判会让批量升级整批空转）：
+#   · 地名是景点名的一部分 → 跳过（「马鞍山·濮塘」里的「鞍山」）；
+#   · 地名是本市名的一部分 → 跳过（马鞍山的「鞍山」）；
+#   · 同省的城市 → 跳过（同省错配的照片看着仍像本地，只能靠人工清单管）。
+# 标题虽提别处、照片确实是本地的，进 data/img_subject_ok.json 销账。
+_REGIONS = None
+
+
+def _region_tables():
+    """(省级名按长度降序, 城市名→省) 惰性加载并缓存"""
+    global _REGIONS
+    if _REGIONS is None:
+        provs, c2p = set(), {}
+        try:
+            for r in load_json(os.path.join(DATA, 'regions_uniq.json'), []):
+                if not r.get('name'):
+                    continue
+                if r.get('level') == 'prov':
+                    provs.add(r['name'])
+                elif r.get('level') == 'city':
+                    c2p[r['name']] = r.get('prov')
+        except Exception:
+            provs, c2p = set(), {}
+        _REGIONS = (sorted(provs, key=len, reverse=True), c2p)
+    return _REGIONS
+
+
+def title_conflict(title, name, city, prov):
+    """这张图的标题讲的是不是别处？返回命中的地名列表，空列表表示没有冲突。"""
+    if not title:
+        return []
+    provs, c2p = _region_tables()
+    hit = []
+    for p in provs:
+        if p == prov or p in name or p[:-1] in name:
+            continue
+        if p in title:
+            hit.append(p)
+    for c, cp in c2p.items():
+        if c == city or c in name or (city and c in city) or cp == prov:
+            continue
+        if c in title:
+            hit.append(c)
+    return hit
 
 
 # ═══ 长介绍（详情页正文）═══

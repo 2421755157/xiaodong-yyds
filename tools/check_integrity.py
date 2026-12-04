@@ -1002,7 +1002,8 @@ for _m in _CANVAS.finditer(html):
 #     反例都是真踩过的：佛子岭水库的水电站被当成「佛子岭站」，
 #     盘山正文里的「北京市」只是 5A 评定公告的标题。
 try:
-    from place_guard import desc_reject, long_reject, rail_subject, rival_admin   # noqa: E402
+    from place_guard import desc_reject, long_reject, rail_subject, rival_admin, \
+        title_conflict                                        # noqa: E402
 
     _gate_cases = [
         # 正向：走过闸门（desc_reject），不是只测辅助函数 —— 辅助函数留着、
@@ -1029,6 +1030,17 @@ try:
             '天津', '天津') is None),
         ('境外机构要拦住', bool(desc_reject(
             '1983 年从该校取得学位，后于 1990 年在加拿大军队服预备役。', '邢台', '河北'))),
+        # 图片标题的地域判定（第 27 项与 tools/upgrade_small_images.py 共用一份）
+        ('图片标题是别市要拦住',
+         bool(title_conflict('自贡恐龙博物馆', '恐龙博物馆', '河源', '广东'))),
+        ('图片标题只管省份也要拦住',
+         bool(title_conflict('湖南雷锋纪念馆', '雷锋纪念馆', '抚顺', '辽宁'))),
+        ('图片标题是本地的要放行',
+         title_conflict('河源恐龙博物馆', '恐龙博物馆', '河源', '广东') == []),
+        ('「马鞍山」里不含「鞍山」（本市名的一部分）',
+         title_conflict('马鞍山濮塘自然风景区', '濮塘', '马鞍山', '安徽') == []),
+        ('Commons 英文文件名不算地名',
+         title_conflict('Wuwei_Wenmiao_2013.12.30_11-37-40.jpg', '文庙', '武威', '甘肃') == []),
     ]
     for _label, _ok in _gate_cases:
         if not _ok:
@@ -1045,14 +1057,12 @@ except Exception as e:
 #     · 地名是景点名的一部分时跳过（马鞍山·濮塘 里的「鞍山」、上海东方明珠里的「海东」）；
 #     · 同省的地名跳过（泉州少林寺 之于 福建莆田南少林 是同省，靠人工清单管）。
 #     人工核过、确认「标题虽提别处、照片确实是本地」的进 data/img_subject_ok.json。
+#     规则本身在 tools/place_guard.py 的 title_conflict —— 升级主图时用的是同一个函数，
+#     两处各写一套的结果就是闸门与巡检对不上（2026-12-04 之前正是如此）。
 try:
-    _rg = json.load(io.open(os.path.join(ROOT, 'data', 'regions_uniq.json'),
-                            encoding='utf-8'))
-    _city2prov = {r['city']: r['prov'] for r in _rg if r.get('level') == 'city'}
-    _provs = sorted({r['name'] for r in _rg if r.get('level') == 'prov'},
-                    key=len, reverse=True)
-    _cities = sorted(_city2prov, key=len, reverse=True)
-    _src = json.load(io.open(os.path.join(ROOT, 'data', 'img_db.json'), encoding='utf-8'))
+    from place_guard import title_conflict                     # noqa: E402
+    _src = json.load(io.open(os.path.join(ROOT, 'data', 'img_db.json'),
+                             encoding='utf-8'))
     _uniq = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'),
                               encoding='utf-8'))
     _cnt = {}
@@ -1075,15 +1085,7 @@ try:
         _title = (_v.get('t') or '') + ' ' + os.path.basename(_v.get('u') or '')
         if not _title.strip():
             continue
-        _hit = []
-        for _p in _provs:
-            if _p != _pv and _p in _title and _p not in _nm and _p[:-1] not in _nm:
-                _hit.append(_p)
-        for _c in _cities:
-            if _c == _ct or _c in _nm:
-                continue
-            if _c in _title and _city2prov[_c] != _pv:
-                _hit.append(_c)
+        _hit = title_conflict(_title, _nm, _ct, _pv)
         if _hit and _k not in _ok and _nm not in _ok:
             _wrong_subject.append('%s（标题里是%s）' % (_k, '/'.join(sorted(set(_hit)))))
     if _wrong_subject:

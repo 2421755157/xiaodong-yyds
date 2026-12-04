@@ -162,6 +162,16 @@
 写进 `data/img_subject_fix.json`，跑 `python tools/fix_bad_subject.py`（幂等，覆盖原路径、
 压到 ≤800px / ≤220KB），再 `python tools/export_db.py`。
 
+这套判据只有**一份**实现（`tools/place_guard.py` 的 `title_conflict`），巡检与
+`upgrade_small_images.py` 的取图闸门共用。2026-12 之前两边各写一套，闸门比的是
+`baike_api_db.json` 里记的 `city`/`prov` —— 那两个字段是按**查询目标**写的
+（`fetch_baike_api.py` 落库时逐条抄的景点归属），对本地这一处永远相等，闸门形同虚设：
+「文庙」（甘肃武威）就这样换成了南京夫子庙、「雷锋纪念馆」（辽宁抚顺）换成了湖南那座、
+「恐龙博物馆」（广东河源）换成了自贡那座，门口石碑上的馆名都拍得清清楚楚。
+现在闸门读词条**标题里的地名**，换图后同步写回 `img_db` 的 `t`（源标题），
+巡检读到的才是图上那一张；历史账本用 `python tools/upgrade_small_images.py --sync-titles` 补齐。
+
+
 重名景点（凤凰山 ×4、枣园 ×2）还要注意：裸名条目在导出层会被整条丢掉，只换图不换键，
 前端依旧是一张占位图 —— 清单里用 `piped` 写成「省|市|名」，`drop_bare` 顺手清掉那颗雷。
 
