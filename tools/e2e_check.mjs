@@ -2578,12 +2578,21 @@ function check(name, ok, detail = '') {
   // 14h) 没进过站的访客带两级链接：过欢迎页后仍落在该市（走 tryEnter 那条路）
   await cdp.eval("localStorage.removeItem('other-side-wuxi-v1')");
   await cdp.navigate(BASE + '?jump=3#/' + enc('广东') + '/' + enc('清远'));
-  await sleep(2500);
-  const gateShown = await cdp.eval("!document.getElementById('gate').hidden");
+  // 等欢迎页真的出现再点，别用固定 sleep：线上冷启动 1~15s 抖动，
+  // 睡早了会在页面还没解析完时点空（2026-12-05 线上这一条偶发红过）。
+  const gateShown = !!(await waitFor(async () => (await cdp.eval(
+    "!document.getElementById('gate').hidden")) === true, 15000));
   await cdp.eval(`document.getElementById('gate-name').value = '新客';
     document.getElementById('gate-enter').click();`);
-  await sleep(2800);
-  const afterGate = JSON.parse(await cdp.eval(`JSON.stringify({
+  // 同理等「地址 + 5 张卡 + 首项」这个状态成立，而不是睡 2.8 秒再读一次
+  const afterGate = await waitFor(async () => {
+    const o = JSON.parse(await cdp.eval(`JSON.stringify({
+      hash: decodeURIComponent(location.hash),
+      cards: document.querySelectorAll('#spot-grid .spot-card').length,
+      first: (document.querySelector('#spot-grid .spot-body h4') || {}).textContent || '',
+    })`));
+    return o.cards === 5 && o.first === '英西峰林' ? o : null;
+  }, 15000) || JSON.parse(await cdp.eval(`JSON.stringify({
     hash: decodeURIComponent(location.hash),
     cards: document.querySelectorAll('#spot-grid .spot-card').length,
     first: (document.querySelector('#spot-grid .spot-body h4') || {}).textContent || '',
