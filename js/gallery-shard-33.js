@@ -5,10 +5,6 @@ export const GALLERY_SHARD_33 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t016832d3862ab2ce1d.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0451209b9a65545afa.jpg"
  ],
- "三江口": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t0109300f15b357667f.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t0465539e014ddb37e3.jpg"
- ],
  "中俄边境": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t017a6287674e787e80.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01f18556c92962cce1.jpg"

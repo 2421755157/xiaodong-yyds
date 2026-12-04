@@ -45,10 +45,6 @@ export const GALLERY_SHARD_21 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t04c53d1cbf2b46ce43.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t047f60069df405f0c7.jpg"
  ],
- "唐城": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01d096ae6a2c790883.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t018b22fe63253b233d.jpg"
- ],
  "四祖寺": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01ba51f3724d99fd4f.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0178e854d9ec7ce738.jpg"

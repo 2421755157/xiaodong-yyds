@@ -20,12 +20,6 @@
    "why": "原图是河北塞罕坝七星湖"
   },
   {
-   "key": "内蒙古|乌兰察布|火山地质公园",
-   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t04b38709ffec301970.jpg",
-   "title": "360图搜：乌兰察布火山地质公园",
-   "why": "原图是长白山火山地质公园"
-  },
-  {
    "key": "辽宁|抚顺|三块石",
    "url": "http://club2.autoimg.cn/album/g8/M10/B2/C6/userphotos/2015/10/19/09/500_wKgH3lYkRMGAJ6P0AA1GNk6yDkg913.jpg",
    "title": "360图搜：抚顺三块石国家森林公园",
@@ -394,6 +388,76 @@
    "src": "baike-fix",
    "why": "同一次升级换成了「湖南雷锋纪念馆」的词条图，抚顺这处挂的是长沙望城那座",
    "conf": 3
+  },
+  {
+   "key": "唐城",
+   "url": "https://p2.ssl.qhimgs1.com/dr/720_720_/t04b783461b4684ee3c.jpg",
+   "title": "360图搜：襄阳唐城影视基地",
+   "why": "原图是无锡影视基地（画面左侧「中央電視臺 無錫影視基地」招牌），词条抓的也是「无锡唐城」",
+   "drop_extra": true
+  },
+  {
+   "key": "湖广会馆",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t049516490e3b55b870.jpg",
+   "title": "360图搜：重庆湖广会馆",
+   "why": "原图是北京湖广会馆（墙上金字「北京湖廣會館」），词条抓的也是北京那一处",
+   "drop_extra": true
+  },
+  {
+   "key": "三江口",
+   "url": "https://p1.ssl.qhimgs1.com/dr/720_720_/t018ab8b6f40d19dc37.jpg",
+   "title": "360图搜：同江三江口",
+   "why": "原图是宁波三江口的城市天际线，词条抓的也是「宁波三江口」；佳木斯三江口在松花江与黑龙江汇流处",
+   "drop_extra": true
+  },
+  {
+   "key": "大峡谷",
+   "url": "https://p3.ssl.qhimgs1.com/dr/720_720_/t032374c59e1b5d7c19.jpg",
+   "title": "360图搜：五指山大峡谷",
+   "why": "原图是雅鲁藏布大峡谷（干旱深谷+浑黄江面），五指山大峡谷是热带雨林溪谷；词条抓的是恩施大峡谷",
+   "drop_extra": true
+  },
+  {
+   "key": "百里峡",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t010e85060fb72bf9f4.jpg",
+   "title": "360图搜：达州宣汉百里峡",
+   "why": "原图取自保定野三坡百里峡（词条抓的也是「保定市百里峡景区」），与达州宣汉这一处不是同一道峡谷",
+   "drop_extra": true
+  },
+  {
+   "key": "大王山",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t041780161e7b3b7816.jpg",
+   "title": "360图搜：云浮郁南大王山国家森林公园",
+   "why": "原图是长沙大王山的湘江欢乐城（巨型悬浮建筑+水上乐园），云浮这一处是郁南大王山森林公园",
+   "drop_extra": true
+  },
+  {
+   "key": "山东|曲阜|孔庙",
+   "url": "https://p3.ssl.qhimgs1.com/dr/720_720_/t011909c9271a1a518d.jpg",
+   "title": "360图搜：曲阜孔庙大成殿",
+   "why": "原图是台湾台南孔庙（门额「全臺首學」），词条抓的也是「南京夫子庙」",
+   "drop_extra": true
+  },
+  {
+   "key": "宋庆龄故居",
+   "url": "https://p1.ssl.qhimgs1.com/dr/720_720_/t0143f85bd3f2ce78db.jpg",
+   "title": "360图搜：文昌宋氏祖居",
+   "why": "原图是北京后海宋庆龄故居（门额「宋庆龄同志故居」），文昌这一处是宋氏祖居",
+   "drop_extra": true
+  },
+  {
+   "key": "火山地质公园",
+   "url": "https://p0.ssl.qhimgs1.com/dr/720_720_/t047c899c2e1b8aaa1e.jpg",
+   "title": "360图搜：乌兰哈达火山群",
+   "why": "原图是漳州滨海火山的海边柱状玄武岩（有海面），词条抓的也是「漳州滨海火山国家地质公园」；旧的分城键条目已失效（该名已不重名），合并成裸名键，免得它按裸名回落把图换回长白山",
+   "drop_extra": true
+  },
+  {
+   "key": "天池",
+   "url": "https://p1.ssl.qhimgs1.com/dr/720_720_/t01f02e90da4b76ea0b.jpg",
+   "title": "360图搜：阜康天山天池",
+   "why": "原图是北欧/落基山式的针叶林湖泊（无博格达峰），与阜康天山天池不是一处",
+   "drop_extra": true
   }
  ],
  "migrate": [

@@ -80,17 +80,9 @@ export const GALLERY_SHARD_20 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01b673db05e50eb85d.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t018f026cfb7c892c4a.jpg"
  ],
- "大峡谷": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01e4d56dd937376f87.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0114cca30c29bcb358.jpg"
- ],
  "天涯海角": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t044899cf1c955aa747.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01fc61baf268c613fb.jpg"
- ],
- "宋庆龄故居": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t010e7461493f1ba8be.jpg",
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01a158ade11bbb57a7.jpg"
  ],
  "布隆赛": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t018220e301151535ae.jpg"

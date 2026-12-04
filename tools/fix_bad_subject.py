@@ -100,7 +100,31 @@ def main():
         print('数据为空：先确认 data/img_db.json 与 data/img_subject_fix.json')
         return
 
+    # 同一个景点只能有一条换图记录说了算。
+    # 历史清单里有一批「省|市|名」分城键，可那些景点后来不重名了，库里只剩裸名键，
+    # 于是条目按下面的 real 规则回落到裸名 —— 两条针对同一处的记录就开始互相覆盖，
+    # 谁后跑谁赢。火山地质公园就这样被一条旧条目按裸名回落，把刚换好的乌兰哈达
+    # 又换回长白山那张；天池同理（旧条目换的是北欧那个湖）。
+    # 清单是追加写的，越靠后越新，所以这里让**最后一条**说了算，前面同键的跳过，
+    # 而不是靠「库里当前是什么」这种随运行次数变化的状态去判。
+    owner = {}
+    for _i, _it in enumerate(items):
+        _k = _it['key']
+        _r = _k if (_it.get('piped') or _k in db) else _k.split('|')[-1]
+        owner.setdefault(_r, []).append(_i)
+    superseded = {}
+    for _r, _idxs in owner.items():
+        if len(_idxs) < 2:
+            continue
+        _last = _idxs[-1]
+        _titles = {items[i].get('title') for i in _idxs}
+        if len(_titles) < 2:
+            continue          # 指向同一张图，重复写也无害
+        for _i in _idxs[:-1]:
+            superseded[_i] = _last
+
     done = skip = 0
+    sup = 0
     unled = []
     if not args.dry_run:
         # 重名景点的裸名键导出时会被整条丢掉（见 export_db.py），于是「这一处」
@@ -112,11 +136,16 @@ def main():
                 del db[m['from']]
                 print('改键 %-22s → %s' % (m['from'], m['to']))
 
-    for it in items:
+    for _idx, it in enumerate(items):
         key = it['key']
         name = key.split('|')[-1]
         # 库里多数是裸名键，重名景点才用分城键
         real = key if (it.get('piped') or key in db) else name
+        if _idx in superseded:
+            print('跳过 %-24s 被清单第 %d 条（同一处景点）取代'
+                  % (key, superseded[_idx] + 1))
+            sup += 1
+            continue
         e = db.get(real)
         if not e and it.get('piped') and not args.dry_run:
             # 重名景点这一处还没有自己的条目：新建一条，只放这张已核过的图
@@ -138,7 +167,8 @@ def main():
         # conf 只在清单显式写了才参与比较 —— 否则会把别的工具（merge_baike）
         # 定过的置信度当成本工具的结果，白白重下一遍图再降级。
         if (e.get('src') == (it.get('src') or 'qsou') and e.get('t') == it['title']
-                and ('conf' not in it or e.get('conf') == it['conf'])):
+                and ('conf' not in it or e.get('conf') == it['conf'])
+                and not (it.get('drop_extra') and e.get('extra'))):
             done += 1
             continue
         if args.dry_run:
@@ -155,6 +185,11 @@ def main():
         base = it['url'].rstrip('/').split('/')[-1].split('?')[0]
         extra = [u for u in (e.get('extra') or [])
                  if u.rstrip('/').split('/')[-1].split('?')[0] != base]
+        # drop_extra：主图挂错对象时，图组多半是同一批查询抓回来的 —— 重庆湖广会馆
+        # 的三格里有两格门上写着「北京」，三江口配的是宁波夜景。这些图没法逐张判断
+        # 归属，与其留着冒充「更多实景」，不如清空让详情页如实显示「暂无更多实景」。
+        if it.get('drop_extra'):
+            extra = []
         e['u'] = path
         e['t'] = it['title']
         e['src'] = it.get('src') or 'qsou'   # 默认 360 图搜；百科原图在清单里显式标 baike-fix
@@ -171,14 +206,15 @@ def main():
 
     if args.dry_run:
         print('试跑：清单 %d 条，待替换 %d 条，已是最新 %d 条'
-              % (len(items), len(items) - done - skip, done))
+              % (len(items), len(items) - done - skip - sup, done))
         return
     save_json(IMG_DB, db)
     if unled:
         save_json(LEDGER, led)
         print('已从重制账本撤下 %d 条（记录的是换掉的旧图）：%s'
               % (len(unled), '、'.join(unled)))
-    print('完成：替换/已是最新 %d 条，缺条目 %d 条' % (done, skip))
+    print('完成：替换/已是最新 %d 条，缺条目 %d 条，被同名条目取代 %d 条'
+          % (done, skip, sup))
     print('下一步：python tools/export_db.py')
 
 

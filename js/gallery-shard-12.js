@@ -122,9 +122,6 @@ export const GALLERY_SHARD_12 = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01bcba0efc6ae6ecd5.bmp",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t041e942e71de262748.jpg"
  ],
- "大王山": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t014eadbaf527ec2f10.jpg"
- ],
  "天露山": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t0121e8514160e137a3.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t041264ed5d519db09f.jpg"

@@ -555,9 +555,11 @@ python tools/audit_main_images.py --sheet "$TEMP/audit.jpg"   # 只出候选 + �
 ```
 
 * 确认是错图 → 加进 `data/img_subject_fix.json`（key/url/title/why，可选 `src`/`conf`
-  标明来源与置信度），跑
+  标明来源与置信度，可选 `drop_extra` 清空图组、`piped`/`drop_bare` 处理重名键），跑
   `python tools/fix_bad_subject.py && python tools/export_db.py`；
   脚本会把这条从 `img_upgrade.json` 的偏小主图账本里撤掉——那条记的是被换掉的旧图。
+  同一处景点如果有多条记录（历史分城键在新数据里回落到了裸名键），只让**清单里最后一条**
+  说了算，前面的跳过——否则两条会互相覆盖，谁后跑谁赢。
 * 确认「色彩少但确实是本地实景」（黑白老照片、浓雾、夜间、亮天空）→ 记
   `data/img_flat_ok.json`（键 + 一句理由），以后不再报；
 * 数字一变就要顺手 `node tools/build_home_stats.mjs`：换过的图 `conf` 从 3 降到 2，

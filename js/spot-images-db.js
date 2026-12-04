@@ -145,7 +145,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "三江口": [
   "img/baike/c7fb6c71407a08c7.jpg",
-  3
+  2
  ],
  "三江源": [
   "img/baike/a8afbd04bd4fe4f6.jpg",
@@ -1749,7 +1749,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "唐城": [
   "img/baike/16ee97c85f937de6.jpg",
-  3
+  2
  ],
  "唐家河": [
   "img/baike/b912ea0cc9cec0a0.jpg",
@@ -2045,7 +2045,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "大峡谷": [
   "img/baike/a212e59386b1a05a.jpg",
-  3
+  2
  ],
  "大峡谷玻璃桥": [
   "img/baike/e90042d27fd32fad.jpg",
@@ -2117,7 +2117,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "大王山": [
   "img/baike/907b7241b7380e65.jpg",
-  3
+  2
  ],
  "大王洞": [
   "img/baike/5e3766adae374b14.jpg",
@@ -2509,7 +2509,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "宋庆龄故居": [
   "img/baike/fbf91b06a2c10ff6.jpg",
-  3
+  2
  ],
  "宏村": [
   "img/baike/7ec7066f42b33d25.jpg",
@@ -2693,7 +2693,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "山东|曲阜|孔庙": [
   "img/baike/504bf5f85f2ab4e8.jpg",
-  3
+  2
  ],
  "山东|泰安|方特": [
   "img/baike/7cb67aad46419cf0.jpg",
@@ -4549,7 +4549,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "湖广会馆": [
   "img/baike/d974be76ee8ced51.jpg",
-  3
+  2
  ],
  "湖滨公园": [
   "img/baike/25458ec54206e5e4.jpg",
@@ -5085,7 +5085,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "百里峡": [
   "img/baike/34ee0cc81502aea5.jpg",
-  3
+  2
  ],
  "百里杜鹃": [
   "img/baike/b4d9aa6c72bcb987.jpg",

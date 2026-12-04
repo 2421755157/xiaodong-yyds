@@ -36,10 +36,6 @@ export const GALLERY_SHARD_29 = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t017ab1197cfef4673c.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01483ad7370366ba72.jpg"
  ],
- "湖广会馆": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01939043f814ba3187.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t041d03a64a03d45faa.jpg"
- ],
  "白帝城": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0408a935cb2e447830.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01d70f4b88556e4c35.jpg"

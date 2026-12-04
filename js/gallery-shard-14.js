@@ -97,9 +97,6 @@ export const GALLERY_SHARD_14 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t013c4e070b97b9d8d4.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01df407c3d4785eae4.jpg"
  ],
- "天池": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01b5044072883aadc6.jpg"
- ],
  "安集海大峡谷": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t016822fe6998f0052f.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0143c898a5761bb507.jpg"

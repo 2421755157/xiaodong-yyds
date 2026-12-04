@@ -142,10 +142,6 @@ export const GALLERY_SHARD_10 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0475ba6d84bd867b0a.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t018c83b056b9c922c3.jpg"
  ],
- "山东|曲阜|孔庙": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t018e283fbde518cb43.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04c165acd0a04bcd73.jpg"
- ],
  "山东|泰安|方特": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0100d2870482783180.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01c83067a670f135f5.jpg"

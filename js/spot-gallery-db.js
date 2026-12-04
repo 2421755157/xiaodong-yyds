@@ -135,10 +135,6 @@ export const SPOT_GALLERY_DB = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04976a0f5a51a97d0b.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t011951bfaa542f313b.jpg"
  ],
- "三江口": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t0109300f15b357667f.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t0465539e014ddb37e3.jpg"
- ],
  "三江源": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01e8b0bfebb69442b4.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01c492cd87f07276c1.jpg"
@@ -1695,10 +1691,6 @@ export const SPOT_GALLERY_DB = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04849f6f4f433f2171.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t019993b2e9eb66c72e.jpg"
  ],
- "唐城": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01d096ae6a2c790883.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t018b22fe63253b233d.jpg"
- ],
  "唐家河": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t043e1a7a62516626e1.jpg"
  ],
@@ -1983,10 +1975,6 @@ export const SPOT_GALLERY_DB = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0421188419e7004751.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t04098558b65aa2bf6f.jpg"
  ],
- "大峡谷": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01e4d56dd937376f87.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0114cca30c29bcb358.jpg"
- ],
  "大峡谷玻璃桥": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04a1bf15f819cae6a0.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0109b4522d6f3d78b1.jpg"
@@ -2054,9 +2042,6 @@ export const SPOT_GALLERY_DB = {
  "大熊猫繁育基地": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t018f44ee420acff267.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t013b51506c03b4c2b0.jpg"
- ],
- "大王山": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t014eadbaf527ec2f10.jpg"
  ],
  "大王洞": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01b35787d6c6a21495.jpg",
@@ -2162,9 +2147,6 @@ export const SPOT_GALLERY_DB = {
  "天柱峰": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04d4c87d0d3d6a81e1.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01990dd17597b0a5d5.jpg"
- ],
- "天池": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01b5044072883aadc6.jpg"
  ],
  "天河山": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t014ce58d09ffbe32ef.jpg",
@@ -2435,10 +2417,6 @@ export const SPOT_GALLERY_DB = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01fbbd57431c94fd81.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t0132bcb07e69892c4f.jpg"
  ],
- "宋庆龄故居": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t010e7461493f1ba8be.jpg",
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01a158ade11bbb57a7.jpg"
- ],
  "宏村": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04a672787c2fa24a21.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0159755a42443ec87b.jpg"
@@ -2616,10 +2594,6 @@ export const SPOT_GALLERY_DB = {
  "山东|日照|海洋公园": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0475ba6d84bd867b0a.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t018c83b056b9c922c3.jpg"
- ],
- "山东|曲阜|孔庙": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t018e283fbde518cb43.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04c165acd0a04bcd73.jpg"
  ],
  "山东|泰安|方特": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0100d2870482783180.jpg",
@@ -4418,10 +4392,6 @@ export const SPOT_GALLERY_DB = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01f02262b1142bb03f.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01c8febdc9f519d864.jpg"
  ],
- "湖广会馆": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01939043f814ba3187.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t041d03a64a03d45faa.jpg"
- ],
  "湖滨公园": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0370d90b6345ae73db.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t014522f6a0b6c059e7.jpg"
@@ -4509,9 +4479,6 @@ export const SPOT_GALLERY_DB = {
  "火山口": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04315e81f67779652e.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0144975c57165d910b.jpg"
- ],
- "火山地质公园": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t014a13f0352247e143.jpg"
  ],
  "火山群": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t046d83975121a33c0b.jpg"
@@ -4948,10 +4915,6 @@ export const SPOT_GALLERY_DB = {
  "百色起义纪念馆": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t010a51f5f95d6510a3.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0133f99a11bfba0567.jpg"
- ],
- "百里峡": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01ae7c0a2beb2d5a5d.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01e74da66f7cc05ed6.jpg"
  ],
  "百里杜鹃": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0122832538ab5b0a34.jpg",

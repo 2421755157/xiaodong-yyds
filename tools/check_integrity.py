@@ -1319,6 +1319,64 @@ try:
 except Exception as e:
     problems.append('景点类型校验失败（%s）' % e)
 
+# 33) 主图挂在别处那一处的词条上
+#     第 27 项读的是 img_db.t，可这条证据既漏又误：藏山的 t 至今留着一株植物
+#     （Huodendron tibeticum）的文件名，图其实是景区那块「藏山 AAAA」石头；
+#     唐城的 t 是个法文市政厅（L'Étang-la-Ville_Mairie），图却是无锡影视基地 ——
+#     换图之后 t 不同步、旧文件名留着，两种方向都会骗人。
+#     真正能定位「这张图是谁的」的，是抓它时用的那条百科词条（baike_api_db[名].title）。
+#     2026-12-04 实测：25 条词条标题与本处城市冲突，其中已上线主图的 7 条**全部**
+#     是别处（襄阳唐城←无锡、重庆湖广会馆←北京、佳木斯三江口←宁波、
+#     五指山大峡谷←恩施、达州百里峡←保定、云浮大王山←潜山、乌兰察布火山←漳州）。
+#     口径：只看**已导出**的主图。没导出的景点用户看不见，不占人工核验的预算；
+#     真核过确认图没错的（「苏州太湖」词条配的是湖州月亮酒店）进 img_subject_ok.json。
+try:
+    from place_guard import title_conflict                     # noqa: E402
+    _bk_all = json.load(io.open(os.path.join(ROOT, 'data', 'baike_api_db.json'),
+                                encoding='utf-8'))
+    _bk_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'),
+                                  encoding='utf-8'))
+    _bk_places = {}
+    for _s in _bk_spots:
+        _bk_places.setdefault(_s['name'], []).append((_s.get('prov', ''), _s.get('city', '')))
+    _bk_src = io.open(os.path.join(JS, 'spot-images-db.js'), encoding='utf-8').read()
+    _bk_at = _bk_src.index('SPOT_IMAGES_DB')
+    _bk_live = json.loads(_bk_src[_bk_src.index('{', _bk_at):_bk_src.rindex('}') + 1])
+    _bk_ok_src = os.path.join(ROOT, 'data', 'img_subject_ok.json')
+    _bk_ok = json.load(io.open(_bk_ok_src, encoding='utf-8')) if os.path.exists(_bk_ok_src) else {}
+    # 自检：这条判据必须真能点到名字，否则改坏了也看不出来
+    if (not title_conflict('无锡唐城', '唐城', '襄阳', '湖北')
+            or title_conflict('襄阳唐城影视基地', '唐城', '襄阳', '湖北')):
+        problems.append('词条标题校验自检失败（正反例判定不对）—— 闸门已失效')
+    _bk_bad = []
+    for _nm, _rec in _bk_all.items():
+        if not isinstance(_rec, dict) or not _rec.get('ok'):
+            continue
+        _live = [k for k in _bk_live if k == _nm or k.endswith('|' + _nm)]
+        if not _live:
+            continue
+        _title = (_rec.get('title') or '').strip()
+        _places = _bk_places.get(_nm) or []
+        if not _title or not _places:
+            continue
+        _hit = None
+        for _pv, _ct in _places:          # 重名景点有一处对得上就放行
+            _h = title_conflict(_title, _nm, _ct, _pv)
+            if not _h:
+                _hit = None
+                break
+            _hit = _h
+        if _hit and _nm not in _bk_ok:
+            _bk_bad.append('%s（词条抓到「%s」）' % (_nm, _title))
+    if _bk_bad:
+        problems.append('主图来自别处的词条 %d 处（%s）—— 抓图时用的是那条词条，'
+                        '照片大概率也是别处那一张；换图见 data/img_subject_fix.json + '
+                        'python tools/fix_bad_subject.py，确认没换错的写进 '
+                        'data/img_subject_ok.json 并注明理由'
+                        % (len(_bk_bad), '；'.join(_bk_bad[:3])))
+except Exception as e:
+    problems.append('词条标题校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

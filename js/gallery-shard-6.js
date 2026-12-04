@@ -286,10 +286,6 @@ export const GALLERY_SHARD_6 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t013c9dab0042fe9214.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t015fd13d5cc0b3e987.jpg"
  ],
- "百里峡": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01ae7c0a2beb2d5a5d.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01e74da66f7cc05ed6.jpg"
- ],
  "皇泽寺": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t045a70b48ce7c6c35a.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t042495912d1d066251.jpg"
