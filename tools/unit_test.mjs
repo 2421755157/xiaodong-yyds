@@ -1212,23 +1212,33 @@ await test('存储配额: 老存档没有 coverOrder 也能按封面键序淘汰
   assert.ok(!st.getCover('old1'), '没有键序时应按对象键序淘汰最旧的那张');
 });
 
-// ─────────────────────── 省份简介库 ───────────────────────
-// 省卡文案来自 js/region-desc-db.js（键 "p:省名"）。城市卡用的是 js/data 里
-// 手写的那一句，所以城市键不该再出现在这份库里 —— 出现了也查不到，只会在
-// 每次进站时白下 94KB（cityDesc 当年查的是 "p:省|市"，前缀就对不上）。
-await test('省份简介: 每个键都能被前端省名查到（无城市键/幽灵键）', async () => {
-  const { REGION_DESC_DB } = await import('../js/region-desc-db.js');
-  const keys = Object.keys(REGION_DESC_DB);
-  assert.ok(keys.length >= 30, '省份条目应 ≥30 条，实际 ' + keys.length);
-  const names = new Set(PROVINCES.map(p => p.n));
-  const bad = keys.filter(k => !k.startsWith('p:') || k.includes('|') || !names.has(k.slice(2)));
-  assert.deepEqual(bad, [], '这些键前端永远查不到：' + bad.slice(0, 5).join('、'));
+// ─────────────────────── 省份文案 ───────────────────────
+// 省卡正文与省份层横幅都用 js/data/*.js 里手写的那一句（"燕赵大地，承德避暑与
+// 北戴河听涛。"），和城市卡同一来源。这里守的就是"这 34 句还在、还能直接上屏"：
+//   · 缺一句 → 那张卡正文空白（以前靠维基词条兜底，那份库 2026-12 已不再导出）
+//   · 混进维基首段 → 卡片被截到 40 字、断在半句上（"北京市，简称「京」…"）
+//   · 太长 / 带省略号 → 两行放不下，卡片上出现"…"
+await test('省份文案: 每张省卡都有一句能直接上屏的手写文案', async () => {
+  const blank = PROVINCES.filter(p => !(p.desc || '').trim());
+  assert.deepEqual(blank.map(p => p.n), [], '这些省的卡片会没有文案');
+  const bad = PROVINCES.filter(p => {
+    const t = p.desc.trim();
+    return !t.endsWith('。') || t.length > 30 || t.includes('…');
+  }).map(p => p.n + '(' + p.desc.trim().length + '字)');
+  assert.deepEqual(bad, [], '这些省的文案放不进两行或被截断：' + bad.join('、'));
 });
 
-await test('省份简介: 每张省卡都有文案可显示（词条或手写兜底）', async () => {
-  const { REGION_DESC_DB } = await import('../js/region-desc-db.js');
-  const blank = PROVINCES.filter(p => !(REGION_DESC_DB['p:' + p.n] || p.desc));
-  assert.deepEqual(blank.map(p => p.n), [], '这些省的卡片会没有文案');
+await test('省份文案: 34 句互不相同，也不是维基首段的行政套话', async () => {
+  const smells = ['简称', '中华人民共和国', '地处', '下辖', '总面积', '行政中心'];
+  const boring = PROVINCES.filter(p => smells.some(w => p.desc.includes(w)))
+    .map(p => p.n);
+  assert.deepEqual(boring, [], '这些省的文案是维基首段，不是手写句：' + boring.join('、'));
+  // 以省名/市名开头同样是词条写法的特征（"北京市，简称…"）
+  const head = PROVINCES.filter(p => p.desc.startsWith(p.n) || p.desc.startsWith(p.n + '省'))
+    .map(p => p.n);
+  assert.deepEqual(head, [], '这些省的文案以地名开头，像词条不像标语：' + head.join('、'));
+  const dup = PROVINCES.map(p => p.desc).filter((d, i, a) => a.indexOf(d) !== i);
+  assert.deepEqual(dup, [], '有省份共用同一句文案：' + dup.join(' / '));
 });
 
 // ─────────────────── 改名景点（泛称裸名） ───────────────────

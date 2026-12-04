@@ -44,10 +44,6 @@ const COORD_DB = lazyDB(() => import('./coords-db.js'), m => m.COORD_DB);
 const PANORAMA_DB = lazyDB(() => import('./panorama-db.js'), m => m.PANORAMA_DB);
 // 拼音索引（66KB，只在输入英文时加载），支持 gugong / bdlg 这类输入
 const PINYIN_DB = lazyDB(() => import('./pinyin-db.js'), m => m.PINYIN_DB);
-// 省份简介（9KB，只给省卡与城市层的横幅供文案）。
-// 以前是静态 import：欢迎页那一屏一个像素都用不上，却要陪着下 104KB
-// （其中 94KB 是城市词条，见下）。现在进站渲染省市层时再拉。
-const REGION_DESC = lazyDB(() => import('./region-desc-db.js'), m => m.REGION_DESC_DB);
 
 // ═══ 景点真实简介（维基词条首段静态库）优先，手写 d 字段作为回退 ═══
 // 同名景点（西湖/象鼻山/世界之窗）在库里是「省|市|名」分开存的，
@@ -114,11 +110,15 @@ function wireCover(card) {
   });
 }
 
-// ═══ 省市真实简介（维基词条静态库）═══
-function provDesc(p) { return REGION_DESC.get('p:' + p.n) || p.desc || ''; }
-// 城市卡片一直用手写的那一句（"燕晋咽喉，赵州桥。"），不挂词条：
-// 库里城市键是「c:省|市」，而这里历史上查的是「p:省|市」，从没命中过 ——
-// 那 348 条词条等于每次进站白下 94KB。已不再导出到前端（源在 data/region_db.json）。
+// ═══ 省市文案 ═══
+// 省市两级都用 js/data/*.js 里手写的那一句（"燕晋咽喉，赵州桥。"），同一来源。
+// 省份以前优先读 region-desc-db.js 的维基首段，手写句只当兜底 —— 结果是 34 张
+// 省卡和省份层横幅全变成被截到 40 字、断在半句上的行政套话
+// （"北京市，简称「京」，旧称「北平」，是中华人民共和国首都及直辖市，也是中国的政治…"），
+// 而城市卡却是"东方威尼斯，园林之城。"，两层风格割裂；进省还得多等一次 9KB 请求
+// 才画得出卡片。手写句本来就一个省一句、全都写好了，没有理由不用它。
+// 2026-12 起 region-desc-db.js 不再导出、不再加载（词条仍留在 data/region_db.json）。
+function provDesc(p) { return p.desc || ''; }
 function cityDesc(c) { return c.desc || ''; }
 // 横幅/卡片用的短版：取首句并限长
 function tagline(t, max = 36) {
@@ -126,6 +126,31 @@ function tagline(t, max = 36) {
   const stop = t.indexOf('。');
   if (stop > 10 && stop < max) return t.slice(0, stop + 1);
   return t.length > max ? t.slice(0, max) + '…' : t;
+}
+
+// ═══ 主视觉横幅：完全由当前层级决定 ═══
+// 以前「全国」这一档只写在 renderHome() 里，而回到全国有两条路径
+// （面包屑点「全国」、浏览器后退到 #/）只调 renderNav()，于是省/市的文案
+// 留在屏幕上、34 张省卡却已经铺开：全国页标题写着「东方威尼斯，园林之城。
+// 江苏 苏州 · 12 处风景」。三级都收到这里，renderNav 每次渲染写一遍，
+// 回退自然回正，也不会再出现"文案和网格各说各的"。
+function renderHero() {
+  const line = $('#hero-line');
+  if (!line) return;
+  const dim = 'font-size:14px;color:var(--ink-dim)';
+  if (nav.level === 'city' && nav.prov) {
+    line.innerHTML = tagline(provDesc(nav.prov), 44)
+      + '<br><span style="' + dim + '">' + nav.prov.n + ' · ' + nav.prov.cities.length + ' 市</span>';
+  } else if (nav.level === 'spot' && nav.prov && nav.city) {
+    line.innerHTML = tagline(cityDesc(nav.city), 44)
+      + '<br><span style="' + dim + '">' + nav.prov.n + ' ' + nav.city.n + ' · '
+      + nav.city.spots.length + ' 处风景</span>';
+  } else {
+    const st = stats();
+    line.innerHTML = '把白天的自己寄存在门口，<br>进来走一圈。<br><span style="' + dim
+      + ';letter-spacing:1px">已收录 ' + st.provinces + ' 省 · ' + st.cities + ' 市 · '
+      + st.spots + ' 处风景</span>';
+  }
 }
 const MOOD_EMOJI = ['', '😭', '😔', '😐', '🙂', '😄'];
 const MOOD_COLOR = ['', 0x7a9ac9, 0x8fb8c9, 0xb8b8a8, 0xd3b98a, 0xf0c86a];
@@ -266,9 +291,8 @@ function renderHome() {
   $('#user-title').textContent = titleFor(store.data.footprints.length);
   $('#hero-greet').textContent = greetingFor(new Date().getHours());
   const st = stats();
-  $('#hero-line').innerHTML = '把白天的自己寄存在门口，<br>进来走一圈。<br><span style="font-size:14px;color:var(--ink-dim);letter-spacing:1px">已收录 ' + st.provinces + ' 省 · ' + st.cities + ' 市 · ' + st.spots + ' 处风景</span>';
   renderHomeStats(st);
-  nav = { level: 'prov' };
+  nav = { level: 'prov' };          // 横幅文案由 renderNav → renderHero 按层级写
   renderNav();
   renderTimeline();
 }
@@ -291,19 +315,12 @@ function renderHomeStats(st) {
 
 // 面包屑 + 内容区
 // 之所以是 async：景点列表要用真实封面，需等图库就绪（约 120KB）。
-// 省/市层用本地封面图，不等 —— 首屏关键路径上没有任何图库开销。
+// 省/市层用本地封面图，不等 —— 首屏关键路径上没有任何图库开销，
+// 也不用再等一趟省份简介库（文案就在 js/data 里，随数据一起到）。
 let navSeq = 0;          // 渲染令牌：async 渲染期间若用户又切了层级，让旧的那次作废
 async function renderNav() {
   const seq = ++navSeq;
   const grid = $('#spot-grid');
-  // 省卡与城市层横幅的文案来自省份简介库（9KB）。欢迎页不下载它，
-  // 所以进站后第一次渲染要在这里等一趟；失败（弱网掐断）就用手写文案顶上，
-  // lazyDB 只试一次，不会每次重绘都重新发请求。
-  // 景点层的横幅也是城市文案，用不到这份库，别白拉。
-  if (nav.level !== 'spot' && !REGION_DESC.ready()) {
-    await REGION_DESC.load();
-    if (seq !== navSeq) return;
-  }
   if (nav.level === 'spot' && !spotImagesReady()) {
     // 冷缓存下要等 120KB 图库。给一个延迟 300ms 才出现的弱提示：
     // 快的情况根本察觉不到，慢的时候用户至少知道在加载而不是卡死。
@@ -339,6 +356,9 @@ async function renderNav() {
 
   grid.innerHTML = '';
 
+  // 横幅跟着这次渲染一起写：网格换成哪一级，标题就是哪一级（含回退到全国）
+  renderHero();
+
   if (nav.level === 'prov') {
     // 省份网格
     PROVINCES.forEach((p, i) => {
@@ -356,7 +376,6 @@ async function renderNav() {
     });
   } else if (nav.level === 'city') {
     // 城市网格
-    $('#hero-line').innerHTML = tagline(provDesc(nav.prov), 44) + '<br><span style="font-size:14px;color:var(--ink-dim)">' + nav.prov.n + ' · ' + nav.prov.cities.length + ' 市</span>';
     nav.prov.cities.forEach((c, i) => {
       addCard(grid, {
         html: coverHTML(c.cover, c.n.charAt(0), CITY_COVER[nav.prov.n + '|' + c.n]) +
@@ -371,7 +390,6 @@ async function renderNav() {
     });
   } else {
     // 景点列表
-    $('#hero-line').innerHTML = tagline(cityDesc(nav.city), 44) + '<br><span style="font-size:14px;color:var(--ink-dim)">' + nav.prov.n + ' ' + nav.city.n + ' · ' + nav.city.spots.length + ' 处风景</span>';
     nav.city.spots.forEach((s, i) => {
       const typeInfo = SPOT_TYPE[s.t] || SPOT_TYPE.park;
       const isPro = PRO_SCENES[nav.city.n + '|' + s.n];
@@ -399,7 +417,7 @@ async function renderNav() {
   // 简介分片异步就绪后，用真实简介重绘一次卡片。
   //
   // 只在景点层拉，而且只拉「当前这一省」那一片（约 82KB）：
-  //   · 省/市两级的文案来自省市简介库（provDesc / cityDesc），用不上景点简介
+  //   · 省/市两级的文案是 js/data 里手写的那一句（provDesc / cityDesc），用不上景点简介
   //   · 景点层一屏十几张卡片，全部是同一个省的景点，整库那 656KB 里 90% 用不到
   //   · 以前不区分层级，进站（还在省份网格）就把整库拉下来，到货后再把同样的
   //     34 张省卡原样重绘一遍 —— 一次 590KB 的空转，还跟省卡封面抢带宽

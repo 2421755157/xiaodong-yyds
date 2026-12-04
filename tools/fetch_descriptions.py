@@ -9,9 +9,8 @@
 
 产出：
     data/desc_db.json      { 景点名 | 省|市|名: [简介, 词条名] }  原始缓存（断点续跑用）
-    data/region_db.json    { "省名" | "省|市": 简介 }
+    data/region_db.json    { "省名" | "省|市": 简介 }  只留缓存，不再导出前端库
     js/spot-desc-db.js     SPOT_DESC_DB
-    js/region-desc-db.js   REGION_DESC_DB
 
 注意：同名不同地的景点（西湖 / 象鼻山 / 世界之窗…）在维基是两个词条，
       缓存里用「省|市|名」做键，见 dup_names / resolve_dup。
@@ -470,23 +469,17 @@ if __name__ == '__main__':
         '// ═══ 景点真实简介库（中文维基百科词条首段，已转简体）═══\n'
         '// 生成：tools/fetch_descriptions.py。格式：{ 景点名: 简介正文 }\n'
         'export const SPOT_DESC_DB = '))
-    # 省市简介**只导出省份条目**（"p:省"）。
-    #   城市条目（"c:省|市"，348 条 / 93.8KB）从来没有上过屏：城市卡片一直显示
-    #   js/data/*.js 里手写的那一句（"燕晋咽喉，赵州桥。"），而 cityDesc 当初查的是
-    #   "p:省|市" —— 键前缀对不上，永远落空。于是这 93.8KB 每次进站都要下，
-    #   下完一个像素都不显示，还跟省卡封面抢带宽（2026-11-29 实测并收口）。
-    #   抓取结果仍完整留在 data/region_db.json，将来要用就按省切片再导出。
-    region_out = {k: v for k, v in region_db.items()
-                  if k.startswith('p:') and '|' not in k}
-    open(os.path.join(JS, 'region-desc-db.js'), 'w', encoding='utf-8').write(js_export(
-        region_out,
-        '// ═══ 省份真实简介库（中文维基百科词条首段，已转简体）═══\n'
-        '// 生成：tools/fetch_descriptions.py。格式：{ "省": 简介 }\n'
-        '// 城市条目不再导出（从没上过屏，见 fetch_descriptions.py 的注释）\n'
-        'export const REGION_DESC_DB = '))
-    print('导出：景点 %d 条，省份 %d 条（城市词条 %d 条留库不上屏），用时 %.0fs'
-          % (len(spot_db), len(region_out), len(region_db) - len(region_out),
-             time.time() - t0))
+    # 省市两级的文案**一律用手写的**，维基词条不上屏。
+    #   城市条目（"c:省|市"，348 条 / 93.8KB）从来没上过屏：城市卡片一直显示
+    #   js/data/*.js 里手写的那一句（"燕晋咽喉，赵州桥。"）。2026-11-29 起不再导出。
+    #   省份条目（"p:省"，32 条 / 9KB）原本是省卡与省份层横幅的来源，但它顶掉的是
+    #   同样写好了的手写句，结果省卡正文全成了被截到 40 字、断在半句的行政套话
+    #   （"北京市，简称「京」…是中华人民共和国首都及直辖市，也是中国的政治…"），
+    #   跟城市卡"东方威尼斯，园林之城。"两种风格。2026-12 起与城市条目一样不再导出，
+    #   前端 provDesc() 直接读 js/data 的 desc，进省也少一次阻塞请求。
+    #   抓取结果完整留在 data/region_db.json，将来真要按省切片再导出随时可取。
+    print('导出：景点 %d 条（市/省词条留在 data/region_db.json 不上屏），用时 %.0fs'
+          % (len(spot_out), time.time() - t0))
     # 前端读的是按省切好的 8 个分片（js/spot-desc-shard-*.js），不是整库：
     # 这里顺手重算一遍，否则页面会继续显示上一版的简介。
     # （忘了跑也不会悄悄错 —— check_integrity 第 16 项会硬失败）

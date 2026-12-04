@@ -1,7 +1,7 @@
 // 4 直辖市
 export const ZHIXIA = [
   { n: '北京', c: '京', cap: '北京', cover: 'linear-gradient(135deg,#7a2a2a,#c9663a,#d8a25a)',
-    desc: '六朝古都，皇城根下藏着老北京的烟火与新潮。',
+    desc: '五朝古都，皇城根下藏着老北京的烟火与新潮。',
     cities: [{ n: '北京', desc: '帝都，故宫长城胡同烤鸭，一天不够。', cover: 'linear-gradient(135deg,#7a2a2a,#c9663a)',
       spots: [
         { n: '故宫', t: 'ruin', d: '紫禁城，明清两代皇宫，世界最大宫殿建筑群。' },

@@ -458,6 +458,51 @@ function check(name, ok, detail = '') {
     kb.focused && kb.role === 'button' && kb.tab === 0 && kb.crumb.includes('›'),
     `focus=${kb.focused} role=${kb.role} tab=${kb.tab} 面包屑="${kb.crumb}"`);
 
+  // 2d) 省卡正文必须是手写的那一句，不是维基行政首段。
+  //     省份文案原先优先取 region-desc-db.js 的维基首段（"北京市，简称「京」，旧称
+  //     「北平」，是中华人民共和国首都及直辖市，也是中国的政治…"），手写的
+  //     "燕赵大地，承德避暑与北戴河听涛。"只当兜底 —— 34 张省卡于是全成了被截到
+  //     40 字、断在半句上的套话，和城市卡的"东方威尼斯，园林之城。"两种风格；
+  //     进省前还得先等这份 9KB 库到货才画得出卡片。
+  const provCopyRaw = await cdp.eval(`(() => {
+    const body = [...document.querySelectorAll('.spot-card .spot-body p')]
+      .map(p => (p.textContent || '').trim());
+    return JSON.stringify({
+      n: body.length,
+      empty: body.filter(t => !t).length,
+      boring: body.filter(t => /简称|中华人民共和国|地处|下辖|总面积/.test(t)),
+      cut: body.filter(t => !t.endsWith('。') || t.includes('…')),
+      sample: body[0] || '',
+    });
+  })()`);
+  const pc = JSON.parse(provCopyRaw);
+  check('省卡正文是手写的一句，不是维基行政首段',
+    pc.n >= 30 && pc.empty === 0 && pc.boring.length === 0 && pc.cut.length === 0,
+    `${pc.n} 张，空 ${pc.empty}，套话 ${pc.boring.length}，截断 ${pc.cut.length}，例："${pc.sample}"`);
+
+  // 2e) 从省份层退回全国，横幅要跟着回正。
+  //     全国那一档的文案原先只写在 renderHome() 里，而面包屑点「全国」走的是
+  //     renderNav() —— 34 张省卡已经铺开，标题却还留着上个省的"北京 · 1 市"。
+  const heroBackRaw = await cdp.eval(`(() => {
+    const line = document.getElementById('hero-line');
+    const crumb = (document.getElementById('breadcrumb').textContent || '').trim();
+    const rs = performance.getEntriesByType('resource').map(r => r.name);
+    return JSON.stringify({
+      crumb,
+      text: (line ? line.innerText : '').replace(/\\n/g, ' | '),
+      lines: (line ? line.innerText : '').split('\\n').filter(Boolean).length,
+      regionDb: rs.some(u => /region-desc-db\.js/.test(u)),
+    });
+  })()`);
+  const hb = JSON.parse(heroBackRaw);
+  // 判据用行数：全国那句是「两行告白 + 一行统计」共三行，省/市层级只有两行
+  // （"北京 · 1 市" / "江苏 苏州 · 12 处风景"）。不去比对文案，改了词也不会误红。
+  check('退回全国横幅回正（不是留着上个省的层级行）',
+    hb.crumb === '全国' && /已收录/.test(hb.text) && hb.lines === 3,
+    `面包屑="${hb.crumb}" 行数=${hb.lines} 横幅="${hb.text}"`);
+  check('省份文案不再拉 region-desc-db.js', hb.regionDb === false,
+    '已请求=' + hb.regionDb);
+
   // 地址栏层级（#/省 = 1，#/省/市 = 2）。用它判断"真的进到下一层了"，
   // 比 sleep 固定毫秒可靠 —— 线上首屏要等图库，固定等待会偶发失败。
   const hashDepth = () => cdp.eval(
@@ -1984,23 +2029,23 @@ function check(name, ok, detail = '') {
   check('省份网格不拉景点简介库（590KB 空转）',
     provDescDb === false, '已拉=' + provDescDb);
 
-  // 10c) 省卡文案要真的是词条（不是退成手写那一句），而且只为这一档下 9KB
-  //      手写省简介最长 21 字，词条首段截到 40 字 —— 长度就是判据。
-  //      历史上这份库是静态 import：欢迎页跟着下 104KB，其中 94KB 是城市词条，
-  //      而城市卡看的是手写文案，那 94KB 从没上过屏。
+  // 10c) 省卡文案走 js/data 里手写的句子，维基词条库整个不再上屏。
+  //      历史上两份都下过：城市词条 94KB 从没上过屏（键前缀对不上），省份词条 9KB
+  //      则是把写好的手写句顶掉了，34 张省卡全变成被截到 40 字、断在半句的行政套话。
+  //      2026-12 起两份都不导出，provDesc 直接读 desc —— 判据反过来：一个请求都不该有。
   const regInfo = JSON.parse(await cdp.eval(`(() => {
     const es = performance.getEntriesByType('resource').filter(r => /region-desc-db\\.js/.test(r.name));
     const first = ((document.querySelector('#spot-grid .spot-card p') || {}).textContent || '').trim();
     return JSON.stringify({ n: es.length, kb: es.length ? +(es[0].transferSize / 1024).toFixed(1) : 0,
       desc: first });
   })()`));
-  check('省份简介库只为省卡下 9KB（城市词条已摘掉）',
-    regInfo.n === 1 && regInfo.kb > 0 && regInfo.kb < 20,
-    `请求 ${regInfo.n} 次 / ${regInfo.kb}KB（整库时 102KB）`);
-  check('省卡文案用的是词条原文（没退成手写那一句）',
-    regInfo.desc.length >= 28,
-    regInfo.desc.length + ' 字：' + regInfo.desc.slice(0, 20) +
-    '（手写省简介最长 21 字）');
+  check('省份文案不再产生任何词条库请求（手写句随数据一起到）',
+    regInfo.n === 0,
+    `请求 ${regInfo.n} 次 / ${regInfo.kb}KB（改前省份词条 9KB、更早整库 102KB）`);
+  check('省卡文案是手写的一句（不是维基首段）',
+    regInfo.desc.length > 0 && regInfo.desc.length <= 30
+      && /。$/.test(regInfo.desc) && !/简称|中华人民共和国/.test(regInfo.desc),
+    regInfo.desc.length + ' 字：' + regInfo.desc.slice(0, 24));
 
   // 11) 说明性文字对比度
   //     三级灰 --ink-faint 是给「还没有足迹」这类说明文字用的，13px 属于小字，
@@ -2454,6 +2499,29 @@ function check(name, ok, detail = '') {
   const bt = backTwo ? JSON.parse(backTwo) : {};
   check('再后退一层回到城市列表', bt.parts === 1 && bt.cards > 0,
     `层级=${bt.parts} 卡片=${bt.cards}`);
+
+  // 14d2) 再退一层 = 全国，横幅也要跟着回来。
+  //       后退走的是 applyRoute → renderNav()，而"全国"那句文案原先只写在
+  //       renderHome() 里：网格换回 34 张省卡了，标题还写着"江苏省，简称苏…"。
+  await cdp.eval('history.back()');
+  const backTop = await waitFor(async () => {
+    const raw = await cdp.eval(`(() => {
+      const parts = decodeURIComponent(location.hash).replace(/^#\\/?/, '').split('/').filter(Boolean);
+      const line = document.getElementById('hero-line');
+      return JSON.stringify({
+        parts: parts.length,
+        cards: document.querySelectorAll('#spot-grid .spot-card').length,
+        text: (line ? line.innerText : '').replace(/\\n/g, ' | '),
+        lines: (line ? line.innerText : '').split('\\n').filter(Boolean).length,
+      });
+    })()`);
+    const o = JSON.parse(raw);
+    return o.parts === 0 && o.cards > 0 ? raw : 0;
+  }, 10000);
+  const btp = backTop ? JSON.parse(backTop) : {};
+  check('后退到全国：34 张省卡 + 横幅回正',
+    btp.parts === 0 && btp.cards >= 30 && /已收录/.test(btp.text || '') && btp.lines === 3,
+    `层级=${btp.parts} 卡片=${btp.cards} 行数=${btp.lines} 横幅="${btp.text}"`);
 
   // 14e) 分享链接直达（不是站内点进来的）：关详情不能在历史里凭空压一层。
   //      若是压进去的，手机上「后退」只会把弹窗关了又弹回来，像退不出去。

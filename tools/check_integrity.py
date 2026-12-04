@@ -1095,45 +1095,71 @@ try:
 except Exception as e:
     problems.append('主图对象校验失败（%s）' % e)
 
-# 28) 省份简介库只许装省份条目，且键要真能查到
-#     城市卡片用的是 js/data/*.js 里手写的一句话（"燕晋咽喉，赵州桥。"），
-#     从来没读过词条：cityDesc 查的是「p:省|市」，而库里城市键是「c:省|市」，
-#     前缀对不上、永远落空。于是 348 条城市词条（93.8KB）每次进站都要下，
-#     下完一个像素都不显示，还跟省卡封面抢带宽。2026-11-29 起导出只留 "p:省"。
-#     这道检查守三件事：
-#       · 城市键又混回来（导出逻辑被改回去 / 手动补库）→ 白下 94KB
-#       · 省名拼错（"p:内蒙"）→ 前端按 "p:内蒙古" 查，永远取不到，静默退成手写
-#       · 空值 → 同上，占着键位却什么也不显示
+# 28) 省份文案：一个省一句手写，不许退回维基行政首句
+#     省市两级的卡片正文与横幅都用 js/data/*.js 里的 desc（"燕赵大地，承德避暑与
+#     北戴河听涛。"）。省份以前优先读 region-desc-db.js 的维基首段，手写句只当兜底，
+#     于是 34 张省卡全成了被截到 40 字、断在半句上的行政套话（"北京市，简称「京」…
+#     也是中国的政治…"），和城市卡的"东方威尼斯，园林之城。"两种风格；进省还要
+#     多等一次 9KB 请求才画得出卡片。2026-12 起词条不再导出（仍在 data/region_db.json）。
+#     这道检查守四件事：
+#       · 某个省漏了 desc → 卡片正文空白，比套话更糟
+#       · 套话又混进 desc（导出/手工回填）→ 两层风格再次割裂
+#       · desc 被截断（带 …）/ 过长 → 卡片上出现省略号
+#       · region-desc-db.js 又被生成或引用回来 → 白下一个请求
 try:
-    _rd_src = io.open(os.path.join(JS, 'region-desc-db.js'), encoding='utf-8').read()
-    _rd_at = _rd_src.index('REGION_DESC_DB')
-    _rd = json.loads(_rd_src[_rd_src.index('{', _rd_at):_rd_src.rindex('}') + 1])
-    _rd_regions = json.load(io.open(os.path.join(ROOT, 'data', 'regions_uniq.json'),
-                                    encoding='utf-8'))
-    _rd_provs = {r['name'] for r in _rd_regions if r.get('level') == 'prov'}
-    _rd_nonprov, _rd_ghost, _rd_empty, _rd_waste = [], [], [], 0
-    for _k, _v in _rd.items():
-        if not _k.startswith('p:') or '|' in _k:
-            _rd_nonprov.append(_k)
-            _rd_waste += len(_k.encode('utf-8')) + len(
-                json.dumps(_v, ensure_ascii=False).encode('utf-8'))
+    _prov_rows = []
+    for _f in sorted(os.listdir(os.path.join(JS, 'data'))):
+        if not _f.endswith('.js'):
             continue
-        if _k[2:] not in _rd_provs:
-            _rd_ghost.append(_k)
-        if not (_v or '').strip():
-            _rd_empty.append(_k)
-    if _rd_nonprov:
-        problems.append('region-desc-db.js 混进了 %d 条非省份条目（%s），约 %.1fKB —— '
-                        '城市词条不上屏，导出时要去掉'
-                        % (len(_rd_nonprov), '、'.join(_rd_nonprov[:3]), _rd_waste / 1024))
-    if _rd_ghost:
-        problems.append('region-desc-db.js 有 %d 个省名对不上（%s）—— 前端按 "p:省名" 查，'
-                        '这些条目永远取不到' % (len(_rd_ghost), '、'.join(_rd_ghost[:3])))
-    if _rd_empty:
-        problems.append('region-desc-db.js 有 %d 条空简介（%s）—— 占着键位却只显示手写文案'
-                        % (len(_rd_empty), '、'.join(_rd_empty[:3])))
+        _src = io.open(os.path.join(JS, 'data', _f), encoding='utf-8').read()
+        # 省对象才同时带 c（简称字）与 cap（省会）；市对象只有 n/desc/cover
+        for _m in re.finditer(
+                r"\{\s*n:\s*'([^']+)',\s*c:\s*'([^']*)',\s*cap:\s*'([^']*)',\s*"
+                r"cover:\s*'[^']*',\s*\n?\s*desc:\s*'([^']*)'", _src):
+            _prov_rows.append((_m.group(1), _m.group(4)))
+    _regions = json.load(io.open(os.path.join(ROOT, 'data', 'regions_uniq.json'),
+                                 encoding='utf-8'))
+    _want = {r['name'] for r in _regions if r.get('level') == 'prov'}
+    _got = {}
+    for _n, _d in _prov_rows:
+        _got.setdefault(_n, _d)
+    _missing = sorted(_want - set(_got))
+    _stale = sorted(set(_got) - _want)
+
+    # 维基词条首段的特征词：出现即说明这行不是手写文案
+    _BORING = ('简称', '中华人民共和国', '地处', '下辖', '总面积', '行政中心',
+               '中国东部', '中国西部', '中国南部', '中国北部')
+    _boring, _cut, _long = [], [], []
+    for _n, _d in sorted(_got.items()):
+        _t = (_d or '').strip()
+        _hit = [w for w in _BORING if w in _t]
+        if _hit:
+            _boring.append('%s（%s）' % (_n, '/'.join(_hit)))
+        if '…' in _t or _t.count('。') == 0:
+            _cut.append(_n)
+        elif len(_t) > 30:
+            _long.append('%s（%d 字）' % (_n, len(_t)))
+
+    if _missing:
+        problems.append('省份缺手写文案 %d 个（%s）→ 省卡正文会是空的'
+                        % (len(_missing), '、'.join(_missing[:4])))
+    if _stale:
+        problems.append('省份文案表里有 %d 个省名对不上（%s）→ 多出来的不会上屏'
+                        % (len(_stale), '、'.join(_stale[:4])))
+    if _boring:
+        problems.append('省份文案混进了维基行政套话 %d 条（%s）→ 省卡会断在半句上'
+                        % (len(_boring), '；'.join(_boring[:3])))
+    if _cut:
+        problems.append('省份文案被截断或没有句号 %d 条（%s）→ 卡片上会出现省略号'
+                        % (len(_cut), '、'.join(_cut[:4])))
+    if _long:
+        problems.append('省份文案超过 30 字 %d 条（%s）→ 卡片两行放不下'
+                        % (len(_long), '、'.join(_long[:3])))
+    if os.path.exists(os.path.join(JS, 'region-desc-db.js')):
+        problems.append('js/region-desc-db.js 还在（省份文案已改用手写句，这份库不再上屏）'
+                        '→ 删掉它并检查 fetch_descriptions.py 的导出段')
 except Exception as e:
-    problems.append('省份简介库校验失败（%s）' % e)
+    problems.append('省份文案校验失败（%s）' % e)
 
 # 29) 景点名不能是「泛称裸词」
 #     景点名同时是全站检索词：抓简介、抓图、拼音索引、搜索都以它为输入。
