@@ -1,0 +1,16 @@
+{
+ "note": "图组体检的人工白名单：图像统计（独立颜色数少 / 前十色占比高）判成「疑似非实景」，但逐张打开看过，确实是这处景点的真实照片（夜间实拍、黑白老照片、馆内展柜等天然色彩少的图）。tools/audit_gallery_images.py 读到就跳过。新图不要往里塞，除非真的看过。",
+ "items": {
+  "https://p5.ssl.qhimgs1.com/dr/720_720_/t015e1dd75c83af07cf.jpg": "珍宝岛：黑白历史照片（整岛俯瞰），老照片色彩本来就少",
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t041cfacb6086a1e293.jpg": "金殿：夜间实拍，殿身与灯光本身就是大块金色，色彩天然集中",
+  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01d190ebe61a731a25.jpg": "陕西历史博物馆：馆内展柜实拍（黑底是展柜内衬），不是抠图商品照",
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t018818e93008ead0f3.jpg": "北海老街：黑白街景照片，老照片色彩本来就少",
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t015c5db419ed1276f0.jpg": "兴文石海：石海与天空实景，逆光",
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01bab434d73afbc50c.jpg": "土司城：实景照片，天空占上半张，前十色偏高",
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01b2c53c06a034aac7.jpg": "湖光岩：湖面与天空实景，水天一色",
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01f89fc6ac68158b27.jpg": "方特：巡游花车实景，蓝天背景",
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t012a6a1097db182ae3.jpg": "碣石宫：同一处礁石的另一角度，同上",
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t017a751de40e2d23eb.jpg": "碣石宫：海边礁石实景，水面与天空各占一半",
+  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01431fa1f599e24f05.jpg": "茂陵：封土堆与草坡实景，画面以单色草绿为主"
+ }
+}

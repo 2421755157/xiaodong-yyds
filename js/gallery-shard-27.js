@@ -137,7 +137,6 @@ export const GALLERY_SHARD_27 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t018696ed0b405fe110.jpg"
  ],
  "赤水": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t0188f7814d721fe40f.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t043a1e0f5ac842a544.jpg"
  ],
  "遵义会议会址": [

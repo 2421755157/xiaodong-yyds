@@ -150,7 +150,6 @@ export const GALLERY_SHARD_17 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t0449ccf09b0be38333.jpg"
  ],
  "磬锤峰": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01fe47e27cbd7cc1dc.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t045f209824cedafdf4.jpg"
  ],
  "胜芳古镇": [

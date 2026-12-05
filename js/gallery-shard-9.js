@@ -148,8 +148,7 @@ export const GALLERY_SHARD_9 = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01aa5703f37aff050f.jpg"
  ],
  "朱然墓": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t016b9596cb6b97635c.jpg",
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01ea823d8228bdc947.jpg"
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t016b9596cb6b97635c.jpg"
  ],
  "李鸿章故居": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01f1ee5d3f3e07a107.jpg",

@@ -109,8 +109,7 @@ export const GALLERY_SHARD_16 = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01aa04a811243f6551.jpg"
  ],
  "泸溪河": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04078b01fb195d340e.jpg",
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t04e7132314135b49bb.jpg"
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04c8f19ab705168bf5.jpg"
  ],
  "流坑古村": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01f226bd621358fb49.jpg",

@@ -85,8 +85,7 @@ export const GALLERY_SHARD_25 = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t04e0e284dfb5cc4a9f.jpg"
  ],
  "建阳": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t045d8afde8923cb800.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01c59943df151c6923.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t045d8afde8923cb800.jpg"
  ],
  "曾厝垵": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01856bf24ffcd56ac5.jpg",

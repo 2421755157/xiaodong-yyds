@@ -40,6 +40,9 @@ tools/
 │                          重名景点用 piped 写分城键，否则导出层会整条丢掉）
 ├── audit_main_images.py  体检主图「是不是实景照片」：Logo / 商标 / 地图 / 书封 / 商品图 /
 │                          拼版（前十色占比 + 独立颜色数），只出候选，人工看图裁定
+├── audit_gallery_images.py 体检图组「是不是这处景点实景」：同一套判据，缩略图走 CDN 的
+│                          160px 端点（全量 3600 条约 40MB），--sheet 出拼版人工裁定（需 pillow）
+├── drop_gallery_imgs.py  按 data/img_gallery_block.json 剔除图组里的非实景图（幂等，先 --dry-run）
 ├── rename_spots.py       景点改名（泛称裸名 → 真名）：清单 spot_renames.json，
 │                          按「城市块 + spots 数组」定位改名，旧键资料逐条 keep/drop
 ├── fix_dup_images.py      重名景点分城抓图（西湖/东湖这类按「省|市|名」各存一张）
@@ -57,7 +60,7 @@ tools/
 ├── fetch_coords.py       抓景点坐标 → js/coords-db.js（维基 + Wikidata + Photon，无需密钥）
 ├── resolve_disambig.py   消歧义词条重定向（「盘山可以指：…」→ 正确条目）
 ├── check_integrity.py    静态集成检查（DOM id / import 路径 / 导出名 / 数据闸门）
-└── e2e_check.mjs         端到端测试（CDP 直连浏览器，173 项交互断言）
+└── e2e_check.mjs         端到端测试（CDP 直连浏览器，200 项交互断言）
 
 data/                     原始缓存（断点续跑用，可直接提交进仓库）
 ├── spots_uniq.json        1891 个去重景点索引
@@ -578,6 +581,39 @@ python tools/audit_main_images.py --sheet "$TEMP/audit.jpg"   # 只出候选 + �
   `data/img_flat_ok.json`（键 + 一句理由），以后不再报；
 * 数字一变就要顺手 `node tools/build_home_stats.mjs`：换过的图 `conf` 从 3 降到 2，
   首页「专属实景」数字会跟着变。
+
+### 图组的图也没人看过：25 张不是那处景点（12-05）
+
+主图有 `audit_main_images.py` 体检，**图组从来没有**。补图只按标题过闸（标题含景点名、
+去图库站水印），没人看图片本身，于是详情页图集第 2/3 格里混进了：
+
+* 空白占位图 5 张 —— 360 图床对已下架图片返回的灰白图，500×500、**1820 字节**，
+  五处景点（意式风情区 / 年保玉则 / 磬锤峰 / 李子坝 / 中俄边境）共用同一份；
+* 品牌 Logo 与广告海报 5 张 —— 半月山度假区标志（CRESCENT HILLS）、泸溪河桃酥门店招牌
+  与包装各一张、一汽红旗「让理想飞扬」；
+* 行政 / 路线地图 9 张 —— 建阳、和顺、兴隆、赤水、珲春、北回归线、南梁、茶马古道、印象刘三姐；
+* 插画线描 4 张 —— 阴山岩画「骏马」摹本、天津之眼白描、八宝纹样、互助卡通；
+* 论文图版与抠图商品照 2 张 —— 朱然墓出土漆器的图版扫描页、柳湾彩陶单件抠图。
+
+补图脚本本来有 8KB 下限（`MIN_IMG_BYTES`），能挡住 1820 字节的空白图，但挡不住
+一张 40KB 的行政地图或 Logo —— **尺寸筛选代替不了看图**。
+
+判据与主图相同（前十色覆盖率 ≥ 0.25 或 独立颜色数 ≤ 2500），但图组是**外链**：
+`tools/audit_gallery_images.py` 把 `/dr/720_720_/` 换成 `/dr/160_160_/` 取缩略图，
+全量 3570 条只要约 40MB，缓存落系统临时目录：
+
+```bash
+python tools/audit_gallery_images.py --sheet "$TEMP/gal.jpg"   # 出候选 + 拼版
+```
+
+* 确认「不是这处景点的实景」→ 加进 `data/img_gallery_block.json`（url → key/why/date），
+  跑 `python tools/drop_gallery_imgs.py && python tools/export_db.py`；
+* 确认「色彩少但确实是这处」（夜间实拍、黑白老照片、馆内展柜）→ 记
+  `data/img_gallery_ok.json`，以后不再报。
+
+`check_integrity.py` 第 35 项守两处：`img_db` 的 `extra` 里不许再出现（抓取管线重跑会塞回来）、
+导出层也不许有（剔了数据没重导出，前端照样看得见）；`fill_gallery_extra.py` 补图时跳过整份黑名单。
+图组张数变了记得 `node tools/build_home_stats.mjs`（首页「多图图组」数字写死在常量里）。
 
 ### 类型标签也是内容：35 处博物馆写着「公园」（12-03）
 

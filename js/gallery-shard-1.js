@@ -41,8 +41,7 @@ export const GALLERY_SHARD_1 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0160743b51da4a6b0e.jpg"
  ],
  "八宝": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t013b1536b28a7ed015.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t04834b55b2b6a8d752.jpg"
+  "https://p5.ssl.qhimgs1.com/dr/720_720_/t013b1536b28a7ed015.jpg"
  ],
  "勐焕大金塔": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t044617daa38ccd0054.jpg",
@@ -60,7 +59,6 @@ export const GALLERY_SHARD_1 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0151ec54f5521fc7c0.jpg"
  ],
  "和顺": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01e85fdf4f4eaeea23.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04302404e3c72683b4.jpg"
  ],
  "和顺古镇": [
@@ -277,7 +275,6 @@ export const GALLERY_SHARD_1 = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0438f25dac3c0bf058.jpg"
  ],
  "茶马古道": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t014b33c3d3370b63bf.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t048d298c3ba82b403c.jpg"
  ],
  "莫里瀑布": [

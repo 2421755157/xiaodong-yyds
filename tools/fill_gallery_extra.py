@@ -19,6 +19,9 @@
      保证不了搜回来的标题讲的是哪一处；
   3) 标题里带图库站名（汇图网/昵图网…）的不要，那些图上压着大白条水印；
   4) 落库前真下一遍：搜索接口给的尺寸是原图尺寸，实际可能只有 1.8KB 的空白图。
+  5) 已经在 data/img_gallery_block.json 里的不要 —— 那是逐张打开看过、确认
+     「不是这处景点实景」的（行政地图、品牌 Logo、插画、论文图版），
+     标题可能照样含景点名，光看标题挡不住（「建阳」的地图标题就写着建阳）。
 文件名去重（同一张图的 960px/1200px 缩略图算同一张）另算一道。
 只往 `img_db` 的 `extra` 追加，不动主图、不动置信分。
 
@@ -47,6 +50,7 @@ from fetch_baike_api import IMG_BAD_HARD, fetch_images
 IMG_DB = os.path.join(DATA, 'img_db.json')
 TRIED = os.path.join(DATA, 'gallery_fill_tried.json')
 REJECT = os.path.join(DATA, 'img_gallery_reject.json')
+BLOCK = os.path.join(DATA, 'img_gallery_block.json')
 
 # 图搜结果里混着「1×1 空白图」「占位图」这类东西：搜索接口给的
 # width/height 是原图尺寸，真下下来只有 1~2KB（2026-11-17 实拍：石梅湾那张
@@ -81,6 +85,13 @@ def spot_key(spot, img_db):
     """与前端/导出层一致的取键规则：有分城键就用分城键"""
     scoped = spot['prov'] + '|' + spot['city'] + '|' + spot['name']
     return scoped if scoped in img_db else spot['name']
+
+
+def load_block():
+    """体检确认过「不是实景」的图（data/img_gallery_block.json）"""
+    raw = load_json(BLOCK, {}) or {}
+    items = raw.get('items') if isinstance(raw.get('items'), dict) else raw
+    return {u.rstrip('/') for u in items}
 
 
 def pick(name, city, need_city, cands, have, want):
@@ -125,6 +136,7 @@ def main():
     img_db = load_json(IMG_DB, {})
     reject = load_json(REJECT, {})
     tried = set(load_json(TRIED, []))
+    blocked = load_block()
     only = {x.strip() for x in args.names.split(',') if x.strip()}
 
     dup = {n for n in {s['name'] for s in spots}
@@ -168,6 +180,8 @@ def main():
         # 多挑两张备选：万一选中的是空白图/占位图，还能顺位换下一个
         pool = pick(s['name'], s.get('city', ''), s['name'] in dup,
                     cands, have, need + 2)
+        # 闸 5：体检确认过不是实景的（地图/Logo/插画），标题再像也不要
+        pool = [u for u in pool if u.rstrip('/') not in blocked]
         got = []
         for u in pool:
             if image_ok(u):

@@ -14,7 +14,6 @@ export const GALLERY_SHARD_31 = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04ff4a0ef93301c397.jpg"
  ],
  "互助": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t0187acebe94249bab5.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t048367b1c638f823f4.jpg"
  ],
  "倒淌河": [
@@ -61,8 +60,7 @@ export const GALLERY_SHARD_31 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t0114bb858e3dcff439.jpg"
  ],
  "年保玉则": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t04dcddb8d617f0c931.jpg",
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01870c525804ae4aff.jpg"
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t04dcddb8d617f0c931.jpg"
  ],
  "循化": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t017d17c4e422b5f371.jpg",
@@ -81,8 +79,7 @@ export const GALLERY_SHARD_31 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t013c7ab76542cf763a.jpg"
  ],
  "柳湾彩陶": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04b750df2185d13f44.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04e508d2a862b9e949.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04b750df2185d13f44.jpg"
  ],
  "格萨尔": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04352d409f37be8632.jpg",

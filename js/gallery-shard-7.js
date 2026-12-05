@@ -10,7 +10,6 @@ export const GALLERY_SHARD_7 = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04f5d9e009b2639377.jpg"
  ],
  "天津之眼": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t04f6a04399b5cfffcc.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04310bdd86a0c618da.jpg"
  ],
  "天津博物馆": [
@@ -22,8 +21,7 @@ export const GALLERY_SHARD_7 = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t048873d5b4309370d1.jpg"
  ],
  "意式风情区": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04760b58e692b6f2da.jpg",
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01fe1f107502bef8e5.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04760b58e692b6f2da.jpg"
  ],
  "杨柳青古镇": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01f3bdd3c9292c45b0.jpg"

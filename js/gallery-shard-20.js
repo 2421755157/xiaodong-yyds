@@ -42,7 +42,6 @@ export const GALLERY_SHARD_20 = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01498a278e6b2ff678.jpg"
  ],
  "兴隆": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t046d98b1dfe3560e16.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04719aaff5da313d36.jpg"
  ],
  "分界洲岛": [

@@ -81,7 +81,7 @@ export const GALLERY_SHARD_6 = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04f2a0e36eb82bbdd8.jpg"
  ],
  "半月山": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01ccbb3848dab0c207.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04cca0ed5e67077e3e.jpg"
  ],
  "华蓥山": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t0137c90def8dd644ff.jpg",

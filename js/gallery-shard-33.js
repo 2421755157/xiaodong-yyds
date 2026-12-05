@@ -6,7 +6,6 @@ export const GALLERY_SHARD_33 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0451209b9a65545afa.jpg"
  ],
  "中俄边境": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t017a6287674e787e80.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01f18556c92962cce1.jpg"
  ],
  "中华巴洛克": [
@@ -146,7 +145,6 @@ export const GALLERY_SHARD_33 = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04984bf3de9fd98de2.jpg"
  ],
  "海伦": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0116713d4da5fe1edc.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04b2fb15ba469e1534.jpg"
  ],
  "渤海国遗址": [

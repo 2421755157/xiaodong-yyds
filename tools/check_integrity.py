@@ -1441,6 +1441,59 @@ try:
 except Exception as e:
     problems.append('维基标记清洗校验失败（%s）' % e)
 
+# 35) 图组里不许有「不是这处景点实景」的图
+#     图组补图只按标题过闸（标题含景点名、去图库站水印），没人看图片本身。
+#     2026-12-05 用图像统计（独立颜色数 / 前十色占比）+ 逐张看图做了一次全量体检
+#     （3570 条外链），3636 张里有 25 张根本不是那处景点：
+#       · 空白占位图 5 张 —— 360 图床对已下架图返回的灰白图，500x500、1820 字节，
+#         五处景点共用同一份（意式风情区 / 年保玉则 / 磬锤峰 / 李子坝 / 中俄边境）
+#       · 品牌 Logo 与广告海报 5 张 —— 半月山度假区标志、泸溪河桃酥招牌×2、一汽红旗
+#       · 行政/路线地图 9 张 —— 建阳、和顺、兴隆、赤水、珲春、北回归线、南梁、茶马古道、印象刘三姐
+#       · 插画线描 4 张 —— 阴山岩画摹本、天津之眼白描、八宝纹样、互助卡通
+#       · 论文图版 / 抠图商品照 2 张 —— 朱然墓漆器图版页、柳湾彩陶单件抠图
+#     清单在 data/img_gallery_block.json（每条带理由），剔除用
+#     python tools/drop_gallery_imgs.py。这条闸守两件事：
+#       a) 数据层 extra 里不许再出现（抓取管线重跑会把它们塞回来）；
+#       b) 导出层也不许有（剔了数据没重跑 export_db，前端照样看得见）。
+try:
+    _gb_raw = json.load(io.open(os.path.join(ROOT, 'data', 'img_gallery_block.json'),
+                                encoding='utf-8'))
+    _gb_items = _gb_raw.get('items') if isinstance(_gb_raw.get('items'), dict) else _gb_raw
+    _gb_blocked = {u.rstrip('/') for u in (_gb_items or {})}
+
+    def _gallery_hits(extras_by_key, blocked):
+        """返回 [(key, url)]：extra 里命中了黑名单的图"""
+        return [(k, u) for k, us in extras_by_key.items()
+                for u in us if u.rstrip('/') in blocked]
+
+    # 自检：正例必须抓到，反例（不在黑名单里的图）不许误报
+    _gb_selftest = (_gallery_hits({'甲': ['https://x/1.jpg', 'https://x/2.jpg']},
+                                  {'https://x/1.jpg'}) == [('甲', 'https://x/1.jpg')]
+                    and _gallery_hits({'甲': ['https://x/1.jpg']}, {'https://x/9.jpg'}) == [])
+    if not _gb_selftest or not _gb_blocked:
+        problems.append('图组黑名单自检失败（判据或清单没生效）—— 闸门已失效')
+
+    _gb_data = {}
+    for _k, _v in json.load(io.open(os.path.join(ROOT, 'data', 'img_db.json'),
+                                    encoding='utf-8')).items():
+        _gb_data[_k] = _v.get('extra') or []
+    _gb_hit_data = _gallery_hits(_gb_data, _gb_blocked)
+    _gb_hit_js = _gallery_hits({_k: list(_v) for _k, _v in gal.items()}, _gb_blocked)
+    if _gb_hit_data:
+        problems.append('图组里还有 %d 张不是实景的图（如 %s）→ '
+                        'python tools/drop_gallery_imgs.py && python tools/export_db.py'
+                        % (len(_gb_hit_data),
+                           '；'.join('%s ← %s' % (k, u.rsplit('/', 1)[-1])
+                                     for k, u in _gb_hit_data[:3])))
+    if _gb_hit_js:
+        problems.append('图组黑名单里的图还有 %d 张在导出层（前端看得见，如 %s）→ '
+                        'python tools/export_db.py'
+                        % (len(_gb_hit_js),
+                           '；'.join('%s ← %s' % (k, u.rsplit('/', 1)[-1])
+                                     for k, u in _gb_hit_js[:3])))
+except Exception as e:
+    problems.append('图组实景校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

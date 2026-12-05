@@ -21,7 +21,6 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t014821927aeb249609.jpg"
  ],
  "一汽红旗": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0444ea742d9f2850e2.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0171b83578c42fd63a.jpg"
  ],
  "一百零八塔": [
@@ -305,7 +304,6 @@ export const SPOT_GALLERY_DB = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t015f4227e7b51cf298.jpg"
  ],
  "中俄边境": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t017a6287674e787e80.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01f18556c92962cce1.jpg"
  ],
  "中兴公园": [
@@ -605,7 +603,6 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01e13e565154d78de3.jpg"
  ],
  "互助": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t0187acebe94249bab5.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t048367b1c638f823f4.jpg"
  ],
  "五公祠": [
@@ -859,8 +856,7 @@ export const SPOT_GALLERY_DB = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01c06970c9f48d6a50.jpg"
  ],
  "八宝": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t013b1536b28a7ed015.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t04834b55b2b6a8d752.jpg"
+  "https://p5.ssl.qhimgs1.com/dr/720_720_/t013b1536b28a7ed015.jpg"
  ],
  "八寨沟": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01df1753444c1cfb90.jpg",
@@ -929,7 +925,6 @@ export const SPOT_GALLERY_DB = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04bcc7afa8596eb4ac.jpg"
  ],
  "兴隆": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t046d98b1dfe3560e16.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04719aaff5da313d36.jpg"
  ],
  "兴隆山": [
@@ -1077,8 +1072,7 @@ export const SPOT_GALLERY_DB = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01f6ca43ddb76648f2.jpg"
  ],
  "北回归线": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04753745f6400b9624.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t04ddf53e42fee82bf8.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04753745f6400b9624.jpg"
  ],
  "北固山": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t04b57882f2c7dc91ef.jpg",
@@ -1219,7 +1213,7 @@ export const SPOT_GALLERY_DB = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t014ee00d0cc98ca10a.jpg"
  ],
  "半月山": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01ccbb3848dab0c207.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04cca0ed5e67077e3e.jpg"
  ],
  "华严寺": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t042ebd505d0480a449.jpg",
@@ -1326,7 +1320,6 @@ export const SPOT_GALLERY_DB = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01e8a77cd34666da27.jpg"
  ],
  "南梁": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t0106085bf8939e40c1.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04bf1cf01178ebe617.jpg"
  ],
  "南浔古镇": [
@@ -1430,7 +1423,6 @@ export const SPOT_GALLERY_DB = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t0107fdbcefc2b72855.jpg"
  ],
  "印象刘三姐": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t04dcede785cdb9e721.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t0161e7246ec452bb19.jpg"
  ],
  "原山": [
@@ -1648,7 +1640,6 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t046ead5c522f9a2df9.jpg"
  ],
  "和顺": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01e85fdf4f4eaeea23.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04302404e3c72683b4.jpg"
  ],
  "和顺古镇": [
@@ -2157,7 +2148,6 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t012f7d2cfe6de841d9.jpg"
  ],
  "天津之眼": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t04f6a04399b5cfffcc.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04310bdd86a0c618da.jpg"
  ],
  "天津博物馆": [
@@ -2803,8 +2793,7 @@ export const SPOT_GALLERY_DB = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01b4c58e1861a6dbe4.jpg"
  ],
  "年保玉则": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t04dcddb8d617f0c931.jpg",
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01870c525804ae4aff.jpg"
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t04dcddb8d617f0c931.jpg"
  ],
  "广东|广州|白云山": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01572fa6efa2afcf4c.jpg",
@@ -2966,8 +2955,7 @@ export const SPOT_GALLERY_DB = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04a38d7ca3b4399474.jpg"
  ],
  "建阳": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t045d8afde8923cb800.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01c59943df151c6923.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t045d8afde8923cb800.jpg"
  ],
  "廿八都": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t016002196df04e0a1c.jpg",
@@ -3143,8 +3131,7 @@ export const SPOT_GALLERY_DB = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01c329f71b22eaecd7.jpg"
  ],
  "意式风情区": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04760b58e692b6f2da.jpg",
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01fe1f107502bef8e5.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04760b58e692b6f2da.jpg"
  ],
  "慕俄格": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01d7fc5b948c18c425.jpg",
@@ -3517,8 +3504,7 @@ export const SPOT_GALLERY_DB = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0133fa6a9c554943ce.jpg"
  ],
  "朱然墓": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t016b9596cb6b97635c.jpg",
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01ea823d8228bdc947.jpg"
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t016b9596cb6b97635c.jpg"
  ],
  "朱雀山": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01fe7377bd2e60b445.jpg"
@@ -3532,8 +3518,7 @@ export const SPOT_GALLERY_DB = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01db95f0a373ee3252.jpg"
  ],
  "李子坝": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t047197765bc8b1bc31.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0171ca71cbed9d86e2.jpg"
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t047197765bc8b1bc31.jpg"
  ],
  "李家龙宫": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t046e81bc4bb4ac1735.jpg",
@@ -3653,8 +3638,7 @@ export const SPOT_GALLERY_DB = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t016214d583f19abb0e.jpg"
  ],
  "柳湾彩陶": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04b750df2185d13f44.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04e508d2a862b9e949.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04b750df2185d13f44.jpg"
  ],
  "栈桥": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01612062ceaff5ade8.jpg",
@@ -4103,8 +4087,7 @@ export const SPOT_GALLERY_DB = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0171c2883ac2f0dffc.jpg"
  ],
  "泸溪河": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04078b01fb195d340e.jpg",
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t04e7132314135b49bb.jpg"
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04c8f19ab705168bf5.jpg"
  ],
  "洋河酒厂": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04d3516d0903fd14e7.jpg",
@@ -4202,7 +4185,6 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t044ab39c8b9448a889.jpg"
  ],
  "海伦": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0116713d4da5fe1edc.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04b2fb15ba469e1534.jpg"
  ],
  "海州露天矿": [
@@ -4768,7 +4750,6 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01bab508ff4a698a93.jpg"
  ],
  "珲春": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t042558a3cca9fb5be1.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t046483955976f4a1bf.jpg"
  ],
  "琅琊山": [
@@ -5075,7 +5056,6 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01b662770ca55571c3.jpg"
  ],
  "磬锤峰": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01fe47e27cbd7cc1dc.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t045f209824cedafdf4.jpg"
  ],
  "礐石": [
@@ -5578,7 +5558,6 @@ export const SPOT_GALLERY_DB = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0438f25dac3c0bf058.jpg"
  ],
  "茶马古道": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t014b33c3d3370b63bf.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t048d298c3ba82b403c.jpg"
  ],
  "荆州古城": [
@@ -6008,7 +5987,6 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01511629e60795b5d9.jpg"
  ],
  "赤水": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t0188f7814d721fe40f.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t043a1e0f5ac842a544.jpg"
  ],
  "赫图阿拉城": [
@@ -6479,7 +6457,6 @@ export const SPOT_GALLERY_DB = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01522ad9550b0607a6.jpg"
  ],
  "阴山岩画": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t016e8d447f7c38d1cb.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0188616b6c57eb2d9c.jpg"
  ],
  "阿克塞": [

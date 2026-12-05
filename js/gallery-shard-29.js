@@ -25,8 +25,7 @@ export const GALLERY_SHARD_29 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01c8e8babfc233a150.jpg"
  ],
  "李子坝": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t047197765bc8b1bc31.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0171ca71cbed9d86e2.jpg"
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t047197765bc8b1bc31.jpg"
  ],
  "武隆天坑": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01f57a0951f5e79815.jpg",

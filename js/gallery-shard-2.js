@@ -165,7 +165,6 @@ export const GALLERY_SHARD_2 = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0131fe318f6a98a6b1.jpg"
  ],
  "阴山岩画": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t016e8d447f7c38d1cb.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0188616b6c57eb2d9c.jpg"
  ],
  "阿斯哈图石林": [

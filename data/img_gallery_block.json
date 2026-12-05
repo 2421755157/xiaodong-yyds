@@ -1,0 +1,130 @@
+{
+ "note": "图组体检的人工黑名单。tools/audit_gallery_images.py 先用图像统计挑出候选（独立颜色数少 / 前十色占比高），再逐张打开看，确认「不是这处景点实景」（空白占位图、品牌 Logo/海报、行政与路线地图、插画线描、论文图版、抠图商品照）就记在这里。tools/drop_gallery_imgs.py 从 data/img_db.json 的 extra 里剔掉，check_integrity 第 35 项守着不许回来；fill_gallery_extra 补图时也跳过。注意：只记「看过的」，黑白老照片、夜间实拍、馆内展柜这类天然色彩少的真照片进 img_gallery_ok.json，不要往这里塞。",
+ "items": {
+  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01fe1f107502bef8e5.jpg": {
+   "key": "意式风情区",
+   "why": "空白占位图（360 图床对已下架图片返回的灰白图，5 处共用同一份 1820 字节）",
+   "date": "2026-12-05"
+  },
+  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01870c525804ae4aff.jpg": {
+   "key": "年保玉则",
+   "why": "空白占位图（同上）",
+   "date": "2026-12-05"
+  },
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01fe47e27cbd7cc1dc.jpg": {
+   "key": "磬锤峰",
+   "why": "空白占位图（同上）",
+   "date": "2026-12-05"
+  },
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0171ca71cbed9d86e2.jpg": {
+   "key": "李子坝",
+   "why": "空白占位图（同上）",
+   "date": "2026-12-05"
+  },
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t017a6287674e787e80.jpg": {
+   "key": "中俄边境",
+   "why": "空白占位图（同上）",
+   "date": "2026-12-05"
+  },
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01ccbb3848dab0c207.jpg": {
+   "key": "半月山",
+   "why": "品牌 Logo：CRESCENT HILLS 半月山，是度假区标志不是山水实景",
+   "date": "2026-12-05"
+  },
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04078b01fb195d340e.jpg": {
+   "key": "泸溪河",
+   "why": "品牌 Logo：泸溪河桃酥门店招牌，景点「泸溪河」是江西的河",
+   "date": "2026-12-05"
+  },
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t04e7132314135b49bb.jpg": {
+   "key": "泸溪河",
+   "why": "品牌 Logo：泸溪河桃酥包装，同上",
+   "date": "2026-12-05"
+  },
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01c59943df151c6923.jpg": {
+   "key": "建阳",
+   "why": "行政区划地图（建阳区/市界图），不是实景照片",
+   "date": "2026-12-05"
+  },
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t016e8d447f7c38d1cb.jpg": {
+   "key": "阴山岩画",
+   "why": "线描插图：岩画图案「骏马」摹本，不是岩壁实拍",
+   "date": "2026-12-05"
+  },
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0444ea742d9f2850e2.jpg": {
+   "key": "一汽红旗",
+   "why": "品牌广告海报：一汽红旗「让理想飞扬」，不是景点实景",
+   "date": "2026-12-05"
+  },
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t04f6a04399b5cfffcc.jpg": {
+   "key": "天津之眼",
+   "why": "线描插图：天津之眼摩天轮白描，不是实拍",
+   "date": "2026-12-05"
+  },
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01e85fdf4f4eaeea23.jpg": {
+   "key": "和顺",
+   "why": "道路交通地图（和顺周边路网），不是实景",
+   "date": "2026-12-05"
+  },
+  "https://p5.ssl.qhimgs1.com/dr/720_720_/t014b33c3d3370b63bf.jpg": {
+   "key": "茶马古道",
+   "why": "手绘路线示意图（茶马古道走向），不是实景",
+   "date": "2026-12-05"
+  },
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t046d98b1dfe3560e16.jpg": {
+   "key": "兴隆",
+   "why": "行政区划地图（兴隆乡镇界），不是实景",
+   "date": "2026-12-05"
+  },
+  "https://p5.ssl.qhimgs1.com/dr/720_720_/t0187acebe94249bab5.jpg": {
+   "key": "互助",
+   "why": "卡通插画（人与美元符号），与景点无关",
+   "date": "2026-12-05"
+  },
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t04834b55b2b6a8d752.jpg": {
+   "key": "八宝",
+   "why": "吉祥图案矢量图（八宝纹样），不是景点实景",
+   "date": "2026-12-05"
+  },
+  "https://p5.ssl.qhimgs1.com/dr/720_720_/t0188f7814d721fe40f.jpg": {
+   "key": "赤水",
+   "why": "行政区划地图（赤水乡镇界），不是实景",
+   "date": "2026-12-05"
+  },
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t04dcede785cdb9e721.jpg": {
+   "key": "印象刘三姐",
+   "why": "示意地图（印象刘三姐演出周边），不是实景",
+   "date": "2026-12-05"
+  },
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t042558a3cca9fb5be1.jpg": {
+   "key": "珲春",
+   "why": "示意地图（珲春中俄朝边界），不是实景",
+   "date": "2026-12-05"
+  },
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t0106085bf8939e40c1.jpg": {
+   "key": "南梁",
+   "why": "手绘革命根据地示意图（南梁），不是实景",
+   "date": "2026-12-05"
+  },
+  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04e508d2a862b9e949.jpg": {
+   "key": "柳湾彩陶",
+   "why": "抠图商品照：彩陶罐单件拍在纯色背景上，看像拍卖/藏品图，不是遗址实景",
+   "date": "2026-12-05"
+  },
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t04ddf53e42fee82bf8.jpg": {
+   "key": "北回归线",
+   "why": "示意地图（我国北回归线过境图），不是实景",
+   "date": "2026-12-05"
+  },
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0116713d4da5fe1edc.jpg": {
+   "key": "海伦",
+   "why": "人物肖像照（海伦·凯勒像），与景点无关",
+   "date": "2026-12-05"
+  },
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01ea823d8228bdc947.jpg": {
+   "key": "朱然墓",
+   "why": "论文图版扫描页（朱然墓出土漆器，带图注文字），不是实景照片",
+   "date": "2026-12-05"
+  }
+ }
+}

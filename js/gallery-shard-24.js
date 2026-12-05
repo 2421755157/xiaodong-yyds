@@ -50,7 +50,6 @@ export const GALLERY_SHARD_24 = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t0494fdc5ea1fea4c2f.jpg"
  ],
  "南梁": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t0106085bf8939e40c1.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04bf1cf01178ebe617.jpg"
  ],
  "南郭寺": [

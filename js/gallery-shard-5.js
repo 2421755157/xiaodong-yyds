@@ -2,7 +2,6 @@
 // 生成：tools/shard_gallery.py。源是 js/spot-gallery-db.js，一省一片，详情页按需加载。
 export const GALLERY_SHARD_5 = {
  "一汽红旗": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0444ea742d9f2850e2.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0171b83578c42fd63a.jpg"
  ],
  "三角龙湾": [
@@ -115,7 +114,6 @@ export const GALLERY_SHARD_5 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0181a03e40d4b8c946.jpg"
  ],
  "珲春": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t042558a3cca9fb5be1.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t046483955976f4a1bf.jpg"
  ],
  "福寿宫": [

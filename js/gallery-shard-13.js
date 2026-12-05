@@ -33,8 +33,7 @@ export const GALLERY_SHARD_13 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t015114c030795b418d.jpg"
  ],
  "北回归线": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04753745f6400b9624.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t04ddf53e42fee82bf8.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04753745f6400b9624.jpg"
  ],
  "十万大山": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0140e3a8dc207a9940.jpg",
@@ -45,7 +44,6 @@ export const GALLERY_SHARD_13 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04b79ad46b233f5f84.jpg"
  ],
  "印象刘三姐": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t04dcede785cdb9e721.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t0161e7246ec452bb19.jpg"
  ],
  "友谊关": [
