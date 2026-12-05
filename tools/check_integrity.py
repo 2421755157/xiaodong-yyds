@@ -1225,10 +1225,15 @@ try:
     def _intro_of(v):
         return (v[0] if isinstance(v, list) else v) or ''
 
-    # 自检：整段重复必须抓得住，只共用一句开头（简介是简称版）不能冤杀
+    # 自检：整段重复必须抓得住，只共用一句开头（简介是简称版）不能冤杀；
+    # 短句重复（十来字的判断句）也要裁 —— 40 字门槛曾经把这一类全放过。
     _dup_selftest = (
         intro_repeat('甲。' * 40, '乙。' + '甲。' * 40)[0] == 'drop'
-        and intro_repeat('丙丙丙丙。' + '丁。' * 40, '戊戊戊戊。') is None)
+        and intro_repeat('丙丙丙丙。' + '丁。' * 40, '戊戊戊戊。') is None
+        and intro_repeat('现为北京市著名商业街。' + '丁。' * 40,
+                         '某某巷，是北京的一条胡同。现为北京市著名商业街。')[0] == 'trim'
+        and intro_repeat('现为北京市著名商业街。' + '丁。' * 40,
+                         '某某巷，是北京的一条胡同。') is None)
     if not _dup_selftest:
         problems.append('长介绍重复检查自检失败（正反例判定不对）—— 闸门已失效')
 
@@ -1402,6 +1407,39 @@ try:
                         % (len(_bk_bad), '；'.join(_bk_bad[:3])))
 except Exception as e:
     problems.append('词条标题校验失败（%s）' % e)
+
+# 34) 长介绍里不许残留维基排版标记
+#     「历史沿革」按纯文本渲染（textContent），正文却是从维基词条全文抽出来的：
+#     小节标题「== 参考资料 ==」「=== 宝顶山摩崖造像 ===」、存档标签
+#     「（页面存档，存于互联网档案馆）」、编辑链接「[编]」都会原样上屏。
+#     2026-12-05 实测 154 条带小节标记（其中 55 条在前 6 行内就能看到）、
+#     96 条末尾挂着存档标签、43 条后面跟着书目清单。
+#     清洗规则在 common.clean_wiki_sections，抓取管线入库前跑同一份，
+#     存量用 python tools/clean_wiki_markup.py 清（幂等，原文记在 data/long_markup.json）。
+try:
+    from common import clean_wiki_sections                     # noqa: E402
+    _wm_db = json.load(io.open(os.path.join(ROOT, 'data', 'long_db.json'), encoding='utf-8'))
+    # 自检：正例必须把三种垃圾都抹掉且保留正文，反例（正常正文）不许被改动
+    _wm_case = ('宝顶山石刻开凿于南宋。\n== 参考资料 ==\n[编]《大足石刻研究》，1985年。'
+                '（页面存档，存于互联网档案馆）')
+    _wm_ok = clean_wiki_sections(_wm_case)
+    _wm_plain = '天坛始建于明永乐十八年，是明清两代皇帝祭天祈谷的场所。'
+    if ('=' in _wm_ok or '参考资料' in _wm_ok or '页面存档' in _wm_ok
+            or '宝顶山石刻开凿于南宋' not in _wm_ok
+            or clean_wiki_sections('甲。\n=== 洞厅 ===\n乙。') != '甲。【洞厅】乙。'
+            or clean_wiki_sections(_wm_plain) != _wm_plain):
+        problems.append('维基标记清洗自检失败（正反例判定不对）—— 闸门已失效')
+    _wm_bad = []
+    for _k, _v in _wm_db.items():
+        if not isinstance(_v, str) or not _v:
+            continue
+        if re.search(r'={2,}|页面存档|參考資料|参考资料|\[编\]|维基共享资源', _v):
+            _wm_bad.append(_k)
+    if _wm_bad:
+        problems.append('长介绍残留维基排版标记 %d 条（如 %s）→ python tools/clean_wiki_markup.py'
+                        % (len(_wm_bad), '、'.join(_wm_bad[:3])))
+except Exception as e:
+    problems.append('维基标记清洗校验失败（%s）' % e)
 
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:

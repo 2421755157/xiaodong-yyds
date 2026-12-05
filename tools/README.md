@@ -50,6 +50,7 @@ tools/
 ├── shard_long.py         长介绍库一省一片 → js/long-db-*.js + js/long-shard-map.js
 ├── clean_long_desc.py    清洗长介绍：剔掉整段讲别处的正文（幂等，与抓取闸门同一份判定）
 ├── trim_dup_long.py      历史沿革别把简介再说一遍：整条重复删、整句重复裁（幂等，先 --dry-run）
+├── clean_wiki_markup.py  清掉长介绍里的维基小节标记 / 存档标签 / 书目尾巴（幂等，先 --dry-run）
 ├── rekey_long_desc.py    长介绍分城键迁移：重名景点按「省|市|名」各存一条（幂等，先 --dry-run）
 ├── place_guard.py        景点文案「张冠李戴」判定：短简介 desc_reject()、长介绍 long_reject()
 ├── fetch_panorama.py     抓真实全景图 → js/panorama-db.js（sphere/wide）
@@ -372,7 +373,20 @@ await send('Network.clearBrowserCache');   // 关键
 按规则都会被误伤）。清洗脚本 `tools/clean_long_desc.py` 幂等，剔掉的原文连同原因
 存进 `data/long_dropped.json`，可复查可回滚。
 
-> 踩坑：`check_integrity.py` 必须校验**导出的 `js/long-db-*.js`**，不是 `data/long_db.json`。
+### 长介绍里不能有维基语法
+
+「历史沿革」是 `textContent` 渲染的纯文本，正文却来自维基词条全文，小节标题仍是
+`== 名称 ==`。旧的截断只认「整行等于参考资料」，带等号包装的标题既不是整行等值、
+又常和后一段挤在同一行，于是原样进了库：154 条带小节标记，其中 55 条在前 6 行内
+就能看到，96 条末尾挂着「（页面存档，存于互联网档案馆）」，43 条后面跟着书目清单。
+
+清洗规则只写一份：`common.clean_wiki_sections`，`fetch_long_desc.build_long` 入库前
+与 `tools/clean_wiki_markup.py` 存量清洗共用。附录小节连它后面的一切整段截掉，
+正文里的小节标题改成「【名称】」，存档标签 / `[编]` / 「维基共享资源…」说明行清掉，
+顺便补句末标点、压掉连续句号。清洗前后的条数与原文记在 `data/long_markup.json`；
+`check_integrity.py` 第 34 项守门（含正反例自检）。
+
+> 踩坑一：`check_integrity.py` 必须校验**导出的 `js/long-db-*.js`**，不是 `data/long_db.json`。
 > 改了 data 忘了 `--export-only`，用户拿到的还是旧分片——校验 data 只能证明自己没改错数据。
 
 

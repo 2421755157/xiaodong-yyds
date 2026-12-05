@@ -77,6 +77,81 @@ def clean_text(text, name=''):
     return out
 
 
+# ═══ 维基正文里的排版标记 ═══
+# 词条正文走 action=query&prop=extracts&explaintext 取回，小节标题仍是
+# 「== 名称 ==」这种维基写法。详情页的「历史沿革」用 textContent 输出纯文本，
+# 于是 154 处景点的这一节把「== 参考资料 ==」「=== 宝顶山摩崖造像 ===」原样印在了页面上，
+# 末尾还跟着一段书目清单（「[编] 《钦定古今图书集成…》」）。
+# 统一在这里抹掉：附录小节（参考资料/延伸阅读/外部链接…）连它后面的一切整段截掉，
+# 正文里的小节标题改成「【名称】」，读者能看出分段，但不再看到维基语法。
+_META_SECTIONS = (
+    '参考资料', '參考資料', '参考文献', '參考文獻', '参考文献列表', '外部链接', '外部連結',
+    '参见', '參見', '注释', '註釋', '注解', '脚注', '腳註', '延伸阅读', '延伸閱讀',
+    '扩展阅读', '擴展閱讀', '相关条目', '相關條目', '延伸項目', '目录', '目錄',
+    '图集', '圖集', '画廊', '畫廊', '图片', '圖片', '参考文献表',
+    'bibliography', 'references', 'external links', 'see also',
+    'further reading', 'notes', 'sources', 'gallery', 'references cited',
+)
+_META_SET = {s.lower() for s in _META_SECTIONS}
+# 带 = 包装的附录标题。可能独占一行，也可能和前一段挤在同一行（大足石刻的
+# 「=== 宝顶山摩崖造像 ===」就紧跟在上一句句号后面），两种都要拦。
+INLINE_META_HEAD = re.compile(
+    r'={2,6}\s*(?:%s)\s*={2,6}' % '|'.join(re.escape(s) for s in _META_SECTIONS), re.I)
+WIKI_HEAD = re.compile(r'={2,6}\s*([^=\n]{1,60}?)\s*={2,6}')
+EDIT_LINK = re.compile(r'\[\s*(?:编|編輯|编辑)\s*\]')
+# 外链残渣：维基的「（页面存档，存于互联网档案馆）」是给超链接挂的存档标签，
+# 抽成纯文本后只剩一个空括号标签，96 处正文末尾挂着它。
+ARCHIVE_LABEL = re.compile(r'[（(]\s*(?:页面存档|頁面存檔|原始内容存档)[^）)]{0,30}[）)]')
+DEAD_LABEL = re.compile(r'[（(]\s*已失效\s*[）)]')
+# 「维基共享资源上的相关多媒体资源：XXX」是侧栏链接的说明文字，8 处夹在正文里
+COMMONS_LINE = re.compile(r'维基共享资源[^。！？]{0,60}[。！？]?')
+_CJK_CHAR = r'\u4e00-\u9fff\u3000-\u303f\uff00-\uffef'
+
+
+def clean_wiki_sections(text):
+    """抹掉维基正文里的排版标记：附录小节截掉、小节标题改成「【名称】」。
+
+    幂等：对已经清洗过的文本再跑一次结果不变（clean_wiki_sections(x) == x）。
+    """
+    if not text:
+        return ''
+    t = text.replace('\u200b', '').replace('\r', '')
+    # 1) 附录小节及其后的一切（书目、外链、编辑链接）全部不要
+    m = INLINE_META_HEAD.search(t)
+    if m:
+        t = t[:m.start()]
+    kept = []
+    for ln in t.split('\n'):
+        bare = ln.strip().strip('=').strip()
+        if bare.lower() in _META_SET:       # 没有 = 包装的旧数据
+            break
+        kept.append(ln)
+    t = '\n'.join(kept)
+    # 2) 正文里的小节标题：「=== 宝顶山摩崖造像 ===」→「【宝顶山摩崖造像】」
+    t = WIKI_HEAD.sub(lambda mm: '【%s】' % mm.group(1).strip(), t)
+    # 抓回来的正文里还有「标题===正文」这种只有半边等号的残缺标题（提取时把
+    # 上一节的收尾等号吞掉了），剩下的等号一律当断句处理，别让它上屏
+    t = re.sub(r'={2,}', '。', t)
+    # 3) 残留标记与链接残渣：[编]、空括号、存档标签、共享资源侧栏说明
+    t = EDIT_LINK.sub('', t)
+    t = re.sub(r'\[\s*\]', '', t)
+    t = ARCHIVE_LABEL.sub('', t)
+    t = DEAD_LABEL.sub('', t)
+    t = COMMONS_LINE.sub('', t)
+    # 4) 空白：详情页按纯文本渲染，换行只会变成空格，压掉还能省分片字节；
+    #    但英文词之间的空格要留（"World Heritage Site" 不能粘成一片）
+    t = re.sub(r'\s+', ' ', t)
+    t = re.sub(r'(?<=[%s])\s+|\s+(?=[%s])' % (_CJK_CHAR, _CJK_CHAR), '', t)
+    t = re.sub(r'([。！？])\1+', r'\1', t)
+    # 5) 末尾的空小节标题（「…被称为无终山。【盘山风景】」—— 这一节本来就没内容）
+    t = re.sub(r'(?:【[^【】]{1,60}】)+$', '', t)
+    t = t.strip().lstrip('，；、： ')
+    t = t.rstrip('，；、： ')
+    if t and t[-1] not in '。！？）」』”"':
+        t += '。'
+    return t
+
+
 # ── 图片相关 ──
 BAD_EXT = ('.svg', '.gif', '.pdf', '.tif', '.djvu', '.ogv', '.webm', '.ogg')
 BAD_RE = re.compile(

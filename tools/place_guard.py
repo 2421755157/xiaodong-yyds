@@ -373,8 +373,14 @@ def long_reject(text, places, ok=False, blocked=False, name=None, long_block=Non
 # 「…保存最完整的古代城市，」这种半句处下刀，切出来的正文读不通。
 # 整段被简介包含 → 这条长介绍没有任何新信息，整条不要；
 # 整句重复后还有内容 → 只裁掉重复的前缀。
-_INTRO_CUT_MIN = 40     # 少于这么多字的整句重复不值得动（「位于北京市。」）
+_INTRO_CUT_MIN = 40     # 一次裁掉的整句重复不到这么多字，先按「长句」通道处理
 _INTRO_KEEP_MIN = 20    # 裁完剩不到这么多字，就当它没有独立价值
+# 但门槛不能只看长度：维基首段末尾常是一句十来字的判断句（「现为北京市著名商业街。」
+# 「2014年成为中国国家AAAA级景区。」），长介绍的正文正好从这句接下去。40 字门槛把这
+# 一类全放过了，历史沿革的第一句就成了刚读完那句的原样重播。所以再开一条「短句」通道：
+# 开头的 1~2 个整句只要是简介的结尾，且合计 ≥8 字，一样裁掉。
+_INTRO_SHORT_DUP = 8
+_SENT_END = '。！？'
 
 
 def _squash(text):
@@ -393,23 +399,66 @@ def _cut_index(text, n):
     return len(text)
 
 
-def intro_repeat(long_text, desc_text):
-    """长介绍开头是不是把简介抄了一遍？返回 (动作, 重复字数, 裁完剩下的正文)。
+def _sentence_prefixes(text, max_n=2):
+    """text 开头的 1..max_n 个整句，返回 [(原文下标, 片段)]（片段含句末标点）。"""
+    out = []
+    for i, ch in enumerate(text):
+        if ch in _SENT_END:
+            out.append((i + 1, text[:i + 1]))
+            if len(out) >= max_n:
+                break
+    return out
 
-    动作：'drop' 整条不要 / 'trim' 只保留剩下的部分；None 表示没有整句重复。
-    """
-    if not long_text or not desc_text:
-        return None
-    d = _squash(desc_text)
+
+def _intro_cut(long_text, cut):
+    """在 cut 处下刀：剩下的够长就只裁前缀，不够就当整条没有新信息。"""
+    rest = long_text[cut:].lstrip('，。；、 \n\u200b')
+    dup = len(_squash(long_text[:cut]))
+    if len(_squash(rest)) < _INTRO_KEEP_MIN:
+        return ('drop', dup, '')
+    return ('trim', dup, rest)
+
+
+def _intro_once(long_text, d):
+    """裁一次重复开头。返回 (动作, 重复字数, 剩下的正文) 或 None。"""
     s = _squash(long_text)
     if len(s) < 60 or not d:
         return None
     if s in d:                                  # 整条都在简介里，零新信息
         return ('drop', len(s), '')
+    # 长句通道：从最长的整句重复往下试（简介末尾半段常被整段抄进长介绍）
     for cut in range(min(len(d), len(s)), _INTRO_CUT_MIN - 1, -1):
-        if s[cut - 1] in '。！？' and d.endswith(s[:cut]):
-            rest = long_text[_cut_index(long_text, cut):].lstrip('，。；、 \n\u200b')
-            if len(_squash(rest)) < _INTRO_KEEP_MIN:
-                return ('drop', cut, '')
-            return ('trim', cut, rest)
+        if s[cut - 1] in _SENT_END and d.endswith(s[:cut]):
+            return _intro_cut(long_text, _cut_index(long_text, cut))
+    # 短句通道：开头的 1~2 个整句合起来就是简介的结尾（十来字的判断句在这种词条里很常见）
+    for cut, seg in reversed(_sentence_prefixes(long_text)):
+        sq = _squash(seg)
+        if len(sq) < _INTRO_SHORT_DUP:
+            continue
+        if d.endswith(sq):
+            return _intro_cut(long_text, cut)
     return None
+
+
+def intro_repeat(long_text, desc_text):
+    """长介绍开头是不是把简介抄了一遍？返回 (动作, 重复字数, 裁完剩下的正文)。
+
+    动作：'drop' 整条不要 / 'trim' 只保留剩下的部分；None 表示没有整句重复。
+    裁一次可能只是把第一条重复句切掉，露出来的第二句仍与简介结尾相同
+    （芦芽山：「芦芽山…」之后紧接「芦芽山距宁武县城西南30公里处…」，两句都在简介里），
+    所以这里循环到不再重复为止 —— 保证工具跑第二遍不会再改动（幂等）。
+    """
+    if not long_text or not desc_text:
+        return None
+    d = _squash(desc_text)
+    total, cur = 0, long_text
+    for _ in range(4):
+        hit = _intro_once(cur, d)
+        if not hit:
+            break
+        act, cut, rest = hit
+        total += cut
+        if act == 'drop':
+            return ('drop', total, '')
+        cur = rest
+    return ('trim', total, cur) if total else None

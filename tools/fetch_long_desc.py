@@ -24,8 +24,8 @@ import argparse, json, os, re, sys, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import (DATA, NOISE_PAREN, PINYIN_PAREN, ZHW, get_json,
-                    is_disambig, load_json, save_json, search_title,
+from common import (DATA, NOISE_PAREN, PINYIN_PAREN, ZHW, clean_wiki_sections,
+                    get_json, is_disambig, load_json, save_json, search_title,
                     split_key)
 from place_guard import intro_repeat, long_reject
 import shard_long
@@ -86,7 +86,10 @@ def build_long(text, name):
         total += len(clean)
         if total >= MAX_CHARS:
             break
-    body = ''.join(out)
+    # 小节标题（"=== 宝顶山摩崖造像 ==="）、附录（"== 参考资料 =="）、存档标签
+    # （"（页面存档，存于互联网档案馆）"）都是维基语法，详情页按纯文本渲染，
+    # 不抹掉就会原样上屏。清洗规则与 tools/clean_wiki_markup.py 同一份。
+    body = clean_wiki_sections(''.join(out))
     if len(body) < 60:
         return ''
     # 与短简介重复的部分去掉（长介绍从新信息开始才有意义）
