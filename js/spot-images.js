@@ -10,7 +10,8 @@ import { GALLERY_SPOT_COUNT } from './gallery-shard-map.js';
 // 静态图库 120KB（raw）/ 36KB（gzip）——是首屏最大的一块，但首屏只渲染省份网格，
 // 用的是渐变封面，一张景点照片都不需要。改成按需加载：
 //   · 进入「景点列表」层前 await loadSpotImages()（renderNav 里）
-//   · 首屏空闲时 warmUp 预热，用户点进去时基本已就绪
+//   · 进到「城市层」时空闲预热（再点一次就是景点列表，正好留够一次点击的提前量）
+//   · 省网格上不预热：只是翻一眼全国列表、甚至立刻关掉页面的人不该付这 122KB
 const IMAGES_DB = lazyDB(() => import('./spot-images-db.js'), m => m.SPOT_IMAGES_DB);
 export function loadSpotImages() { return IMAGES_DB.load(); }
 export function spotImagesReady() { return IMAGES_DB.ready(); }

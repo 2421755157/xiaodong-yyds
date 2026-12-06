@@ -421,6 +421,11 @@ async function renderNav() {
   // 横幅跟着这次渲染一起写：网格换成哪一级，标题就是哪一级（含回退到全国）
   renderHero();
 
+  // 景点图库（122KB）的预热点就在这一层：省网格用不到它（省卡封面走 img/cover/），
+  // 再下一层的景点列表却要用它画主图。挪到「进到城市层」既留够一次点击的提前量，
+  // 又不会让只在全国列表上翻两眼、甚至立刻关掉页面的人白付这 122KB。
+  if (nav.level === 'city') warmUpSpotImages();
+
   if (nav.level === 'prov') {
     // 省份网格
     PROVINCES.forEach((p, i) => {
@@ -1216,7 +1221,10 @@ async function renderPanoBtn(spot, seq) {
   btn.onclick = () => openPano({ url: p.url, type: p.type, title: spot.n, w: p.w, h: p.h });
 }
 
-// 图库预热：首屏渲染完后在空闲时段偷偷下好，不阻塞任何东西
+// 图库预热：在空闲时段偷偷下好，不阻塞任何东西。
+// 调用点在「进入城市层」（renderNav）与「分享链接直达景点」（启动时）——
+// 省网格上的封面来自 img/cover/，这 122KB 一个像素都用不到，不该让只是
+// 翻一眼全国列表、甚至马上关掉页面的人替它付流量。
 function warmUpSpotImages() {
   const idle = window.requestIdleCallback || (fn => setTimeout(fn, 1200));
   idle(() => { loadSpotImages().catch(() => {}); }, { timeout: 4000 });
@@ -2283,10 +2291,9 @@ function bind() {
     }
     show('#home');
     toast('欢迎，' + name + '。夜游神已上线，山河等你。');
-    // 欢迎页期间刻意没预热，进站后只补「景点图库」这一份（122KB）：
-    // 它决定第一次点开景点时主图是不是在手上，属于马上要用。
+    // 进站落在省网格：这里连「景点图库」也不预热（见 renderNav 的城市层分支）。
+    // 省卡封面走 img/cover/，图库（122KB）要等进到城市层才用得上。
     // 3D 运行时不在这里下——它的入口只长在景点详情里，见 openSpot()。
-    warmUpSpotImages();
   };
   $('#gate-enter').addEventListener('click', tryEnter);
   $('#gate-name').addEventListener('keydown', e => { if (e.key === 'Enter') tryEnter(); });
@@ -2754,18 +2761,15 @@ if (returning) {
   toast('已按链接直达。称呼用的是「旅人」，可在「我的」里修改。', 4000);
 } else { show('#gate'); startGateParticles(); }
 
-// 首屏已经出来了，这时再空闲预热「景点图库」（122KB）：
-// 用户点开第一处景点时主图通常已就绪，不用干等。
+// 分享链接直达景点：这一屏马上就要主图，空闲时先把图库（122KB）预热上。
+// 其余情况（进站停在省网格、从欢迎页进站）都不在这里下 —— 图库的预热点
+// 在 renderNav 的「进入城市层」分支，省网格上这 122KB 一个像素都用不到。
 //
-// 3D 运行时（gzip 约 194KB）**不在这里**：它唯一的入口是景点详情弹窗里的
+// 3D 运行时（gzip 约 194KB）**也不在这里**：它唯一的入口是景点详情弹窗里的
 // 「进入 3D 漫游」，停在省市/城市列表上的访客一次都用不到。原先进站就预下，
 // 等于让每个只是翻翻卡片的人都替一个不会被点的按钮付 777KB（实测主页空闲
 // 6s：54 个请求 1713KB，其中 3D 运行时 10 个文件 777KB）。现在挪到
 // openSpot() —— 详情打开的那一刻开始下，读完简介再点按钮仍然来得及。
-//
-// 前提是"首屏"确实是主页：停在欢迎页时预热的全是用户几秒后才会用到、
-// 也可能永远不会用到的东西（新访客可能直接关掉页面），所以只在已进站时预热。
-// 从欢迎页进来的人由 tryEnter() 在进站后补上。
-if (returning || deep) {
+if (deep) {
   warmUpSpotImages();
 }

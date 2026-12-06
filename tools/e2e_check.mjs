@@ -438,6 +438,15 @@ function check(name, ok, detail = '') {
     provCov.total >= 30 && provCov.local >= 30 && provCov.decoded >= 4 && probeOk,
     `${provCov.decoded}/${provCov.total} 已解码，${provCov.local} 张本地图，请求状态 ${provCov.probe.join('/')}`);
 
+  // 2b-1) 省网格上不该下过景点图库（122KB）。
+  //       省卡封面走 img/cover/，图库的预热点在城市层（renderNav 的 city 分支）。
+  //       这条必须在 2c 之前量：2c 会按 Enter 进一次省再退回来，那时预热就开始了。
+  //       等 idle 回调（timeout 4s）已经落定 —— 此时距加载完成已有十几秒。
+  const imgDbAtProv = await cdp.eval(
+    "performance.getEntriesByType('resource').some(r => /spot-images-db\\.js/.test(r.name))");
+  check('省网格不预下景点图库（122KB 留到城市层）', imgDbAtProv === false,
+    '已请求=' + imgDbAtProv);
+
   // 2c) 键盘可达性：卡片是 div，必须显式给 role/tabindex，否则 Tab 直接跳过整个网格
   const kbRaw = await cdp.eval(`(async () => {
     const c = document.querySelector('.spot-card');
@@ -522,6 +531,13 @@ function check(name, ok, detail = '') {
   const descDbAtCity = await cdp.eval(
     "performance.getEntriesByType('resource').some(r => /spot-desc-(db|shard-\\d+)\\.js/.test(r.name))");
   check('城市层不拉景点简介（分片也不拉）', descDbAtCity === false, '已拉=' + descDbAtCity);
+
+  // 3b) 图库的预热点就在城市层：再点一次就是景点列表，那一屏要用它画主图。
+  //     等 idle 回调（timeout 4s）落下来，别用固定 sleep 猜。
+  const imgDbAtCity = await waitFor(async () => cdp.eval(
+    "performance.getEntriesByType('resource').some(r => /spot-images-db\\.js/.test(r.name))"), 8000);
+  check('进入城市层后开始预热景点图库（下一层画主图要用）', imgDbAtCity === true,
+    '已请求=' + imgDbAtCity);
 
   // 4) 城市卡 → 景点列表
   await cdp.eval("document.querySelector('.spot-card').click()");
@@ -701,12 +717,20 @@ function check(name, ok, detail = '') {
   //       getSpotCover() 的 800px 原图：单张 32~118KB，一屏 404KB，占详情弹窗
   //       图片字节的六成。2026-12-02 起走 img/thumb/...@240.webp（~8KB/张）。
   //       这里量的是**真实传输字节**（transferSize），不是看地址像不像。
+  //
+  //       先把这一排滚进视口：它排在历史沿革之后（实测距弹窗顶部 1800px 上下，
+  //       而视口只有 450px），图片是 loading=lazy —— 不滚过去就不会开始下载，
+  //       currentSrc 一直为空，量到的自然是 0 张。这条断言守的是"缩略图不是原图"，
+  //       不该赌浏览器懒加载的那 1250px 边距（布局长一行就会翻红）。
+  await cdp.eval(`(() => {
+    const row = document.querySelector('#intro-related .rel-row');
+    if (row) row.scrollIntoView({ block: 'center' });
+  })()`);
   await waitFor(async () => {
     const n = await cdp.eval("([...document.querySelectorAll('#intro-related img')].filter(i => i.naturalWidth > 0).length)");
     return n >= 6 ? n : 0;
   }, 8000);
-  const relThumbs = JSON.parse(await cdp.eval(`(() => {
-    const sz = {};
+  const relThumbs = JSON.parse(await cdp.eval(`(() => {    const sz = {};
     performance.getEntriesByType('resource').forEach(e => { sz[e.name] = e.transferSize || e.encodedBodySize || 0; });
     const imgs = [...document.querySelectorAll('#intro-related img')];
     const real = imgs.filter(i => i.currentSrc && !i.currentSrc.startsWith('data:'));
