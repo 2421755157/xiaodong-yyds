@@ -107,8 +107,8 @@ export const GALLERY_SHARD_6 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t04fd26857e458f53f3.jpg"
  ],
  "四姑娘山": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01ef61c47c88a9e120.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0103aba350bb7c2df2.jpg"
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0103aba350bb7c2df2.jpg",
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01404f6f06389f2348.jpg"
  ],
  "四川|成都|武侯祠": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0179049048dcfbbda8.jpg",
@@ -307,8 +307,8 @@ export const GALLERY_SHARD_6 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01716655a405142d2d.jpg"
  ],
  "稻城亚丁": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01ef61c47c88a9e120.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01a4673e99a6a0c5c8.jpg"
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01a4673e99a6a0c5c8.jpg",
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01a2d5d9e9bdc1ffcb.jpg"
  ],
  "米易": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04f80f2b2a7b9b9020.jpg",

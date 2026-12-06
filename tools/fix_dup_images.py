@@ -21,7 +21,6 @@ import hashlib
 import io
 import json
 import os
-import re
 import sys
 import urllib.parse
 import urllib.request
@@ -29,7 +28,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fetch_baike_api as F
-from common import DATA, load_json, save_json
+from common import DATA, img_title_reject, load_json, save_json
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, 'img', 'baike')
@@ -42,16 +41,8 @@ LIMIT = None
 if '--limit' in sys.argv:
     LIMIT = int(sys.argv[sys.argv.index('--limit') + 1])
 
-# 地图 / 徽标 / 路牌 / 非照片：一旦标题命中就整条丢弃
-BAD_TITLE = re.compile(
-    r'(地图|政区|行政区|位置图|交通图|线路图|示意|logo|標誌|标志|徽|印章|'
-    r'\bmap\b|locator|flag|coat of arms|seal|sign_no_name|\.svg)', re.I)
-
-# 旅行社线路海报 / 多图拼贴：标题里带这些词的多半是「上海+苏州+杭州」一屏拼图，
-# 当景点实拍图会很怪（一张图里好几个城市）。
-PROMO_TITLE = re.compile(
-    r'(双飞|跟团|纯玩|二选一|自由行|行程|报价|定制游|旅游攻略|门票预订|'
-    r'旅行社|旅游网|酒店|机票|自驾|几日游|\d+日游)', re.I)
+# 地图 / 徽标 / 路牌 / 线路海报 / 图库站水印：标题命中就整条丢弃。
+# 判据住在 common.img_title_reject（与 fetch_baike_api 的宽松档、fill_gallery_extra 共用）。
 
 try:
     from PIL import Image
@@ -77,7 +68,7 @@ def search(name, city, prov):
             t = (it.get('title') or '').strip()
             if not u.startswith('http') or u in seen:
                 continue
-            if F.IMG_BAD_URL.search(u) or BAD_TITLE.search(t) or PROMO_TITLE.search(t):
+            if (F.IMG_BAD_URL.search(u) or img_title_reject(t)):
                 continue
             try:
                 w = int(it.get('width') or 0)

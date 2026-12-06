@@ -22,6 +22,10 @@
   5) 已经在 data/img_gallery_block.json 里的不要 —— 那是逐张打开看过、确认
      「不是这处景点实景」的（行政地图、品牌 Logo、插画、论文图版），
      标题可能照样含景点名，光看标题挡不住（「建阳」的地图标题就写着建阳）。
+  6) **全局唯一**：同一张图不许挂到第二处景点。这条以前没有，于是
+     2026-12 出现「川西八日游」线路拼图同时挂在四姑娘山与稻城亚丁、
+     两张美国峡谷图同时挂在吉林锦江大峡谷与山西通天峡 —— 标题里确实各含
+     两个景点名，逐处看都过闸，跨景点看才发现是同一张。
 文件名去重（同一张图的 960px/1200px 缩略图算同一张）另算一道。
 只往 `img_db` 的 `extra` 追加，不动主图、不动置信分。
 
@@ -37,15 +41,14 @@
 """
 import argparse
 import os
-import re
 import sys
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import DATA, base_of, load_json, save_json
-from fetch_baike_api import IMG_BAD_HARD, fetch_images
+from common import DATA, base_of, img_title_reject, load_json, save_json
+from fetch_baike_api import fetch_images
 
 IMG_DB = os.path.join(DATA, 'img_db.json')
 TRIED = os.path.join(DATA, 'gallery_fill_tried.json')
@@ -59,9 +62,9 @@ MIN_IMG_BYTES = 8192
 MAGIC = (b'\xff\xd8\xff', b'\x89PNG', b'RIFF', b'GIF8')
 
 # 图库站的图多半压着一整条水印（「汇图网 www.huitu.com 编号…」），铺到 340px 的
-# 图集格子里就是半张图糊着白字。标题里带站名的直接不要。
-STOCK_SITE = re.compile(r'汇图|昵图|千图|摄图|图库网|素材网|全景网|视觉中国|'
-                        r'dreamstime|shutterstock|istock|depositphotos', re.I)
+# 图集格子里就是半张图糊着白字。判据与「线路海报/非照片」一起住在 common，
+# 这里不再另存一份（漂移过：本文件曾独有 STOCK_SITE，fix_dup_images 独有 PROMO_TITLE，
+# 两边都只挡一半）。
 
 _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 _opener.addheaders = [('User-Agent', 'Mozilla/5.0'), ('Referer', 'https://image.so.com/')]
@@ -94,12 +97,13 @@ def load_block():
     return {u.rstrip('/') for u in items}
 
 
-def pick(name, city, need_city, cands, have, want):
+def pick(name, city, need_city, cands, have, want, used=None, own=''):
     """从候选里挑出可用图；cands 形如 [(url, 图片标题)]
 
     need_city=True 用于重名景点：标题里光有「南湖」不知道是唐山那一处还是
     长春那一处，必须同时出现本市名才收。普通景点不强求城市 —— 标题常是
     「XX景区一日游」这类，拗城市反而把能用的图全否掉。
+    used/own 是全局唯一账本：used[文件名] 已经是别处景点的图，直接跳过。
     """
     out = []
     for u, ttl in cands:
@@ -108,19 +112,40 @@ def pick(name, city, need_city, cands, have, want):
         b = base_of(u)
         if b in have:
             continue
+        if used and used.get(b) not in (None, own):   # 闸 6：已经挂在别处
+            continue
         if name not in ttl:                 # 闸 1：标题必须含完整景点名
             continue
         if need_city and city and city not in ttl:   # 闸 2：重名景点按城市消歧
             continue
-        if IMG_BAD_HARD.search(ttl):
-            continue
-        if STOCK_SITE.search(ttl):           # 闸 3：图库站的水印图不要
+        why = img_title_reject(ttl)         # 闸 3：非照片 / 线路海报拼图 / 图库站水印
+        if why:
             continue
         have.add(b)
         out.append(u)
         if len(out) >= want:
             break
     return out
+
+
+def load_used(img_db, spots):
+    """{图片文件名: 已占用它的景点键} —— 全局唯一闸门的账本
+
+    同一张图挂在两处景点上，无论是「川西八日游」这种一张图含四个景点名的
+    线路拼图，还是两张美国峡谷图（照样被吉林与山西两处峡谷收下），
+    用户点开图集看到的就是错的。逐处判断拦不住，必须跨景点记账。
+    """
+    used = {}
+    by_key = {}
+    for s in spots:
+        k = spot_key(s, img_db)
+        by_key[k] = s['prov'] + '|' + s['city'] + '|' + s['name']
+    for k, rec in img_db.items():
+        who = by_key.get(k, k)
+        for u in [rec.get('u', '')] + (rec.get('extra') or []):
+            if u:
+                used.setdefault(base_of(u), who)
+    return used
 
 
 def main():
@@ -168,9 +193,11 @@ def main():
     stat = {'ok': 0, 'miss': 0, 'added': 0, 'done': 0}
     lock = __import__('threading').Lock()
     t0 = time.time()
+    used = load_used(img_db, spots)     # 闸 6 的账本，落库时在同一把锁里占位
 
     def work(item):
         s, k = item
+        own = '%s|%s|%s' % (s['prov'], s['city'], s['name'])
         rec = img_db.get(k) or {}
         have = {base_of(rec.get('u', ''))}
         have |= {base_of(u) for u in (rec.get('extra') or [])}
@@ -179,7 +206,7 @@ def main():
                              relaxed=True, with_titles=True)
         # 多挑两张备选：万一选中的是空白图/占位图，还能顺位换下一个
         pool = pick(s['name'], s.get('city', ''), s['name'] in dup,
-                    cands, have, need + 2)
+                    cands, have, need + 2, used=used, own=own)
         # 闸 5：体检确认过不是实景的（地图/Logo/插画），标题再像也不要
         pool = [u for u in pool if u.rstrip('/') not in blocked]
         got = []
@@ -193,6 +220,17 @@ def main():
     with ThreadPoolExecutor(max_workers=args.conc) as ex:
         for s, k, got in ex.map(work, todo):
             with lock:
+                own = '%s|%s|%s' % (s['prov'], s['city'], s['name'])
+                # 并发跑完再占位：同一张图被两个线程同时挑中是可能的，
+                # 这里按先到先得，后来者让掉（宁可某处少一张，不要两处同一张）
+                keep = []
+                for u in got:
+                    b = base_of(u)
+                    if used.get(b) not in (None, own):
+                        continue
+                    used[b] = own
+                    keep.append(u)
+                got = keep
                 stat['done'] += 1
                 tried.add(k)
                 if got:

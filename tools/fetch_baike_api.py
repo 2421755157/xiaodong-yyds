@@ -37,7 +37,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import DATA, load_json, save_json
+from common import DATA, IMG_TITLE_NONPHOTO, img_title_reject, load_json, save_json
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(DATA, 'baike_api_db.json')
@@ -194,8 +194,8 @@ def fetch_text(name, city='', prov=''):
 
 # ─── 图片：360 图搜 ───
 
-IMG_BAD_HARD = re.compile(r'地图|位置图|路线图|示意图|平面图|logo|标志|旗帜|卫星|'
-                          r'二维码|头像|表情|壁纸下载|图表|行程单')
+# 非照片（地图/徽标/图表…）的标题判据住在 common，与图组补图、重名景点抓图共用一份
+IMG_BAD_HARD = IMG_TITLE_NONPHOTO
 
 
 def fetch_images(name, title, city='', relaxed=False, with_titles=False):
@@ -243,8 +243,15 @@ def fetch_images(name, title, city='', relaxed=False, with_titles=False):
     for it in items:
         u = (it.get('thumb') or '').strip()
         ttl = (it.get('title') or '').strip()
-        bad = IMG_BAD_HARD if relaxed else IMG_BAD
-        if not u.startswith('http') or IMG_BAD_URL.search(u) or bad.search(ttl):
+        # 严格档走老判据（主图有独立的图像体检兜底）；宽松档给图组/补图用，
+        # 除了「非照片」还要挡旅游线路海报与图库站水印图 —— 这两类标题里
+        # 往往照样带着景点名，只看名字挡不住
+        if not u.startswith('http') or IMG_BAD_URL.search(u):
+            continue
+        if relaxed:
+            if img_title_reject(ttl):
+                continue
+        elif IMG_BAD.search(ttl):
             continue
         try:
             w = int(it.get('width') or 0)

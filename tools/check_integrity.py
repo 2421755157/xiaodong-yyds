@@ -1494,6 +1494,104 @@ try:
 except Exception as e:
     problems.append('图组实景校验失败（%s）' % e)
 
+# 36) 同一张图不许挂在两处不同景点上
+#     图组补图逐处判断（标题含景点名、标题无「地图/Logo」、非图库站水印）看着都对，
+#     但一张图可以同时被两处的候选命中：360 图搜里「【新丝路旅行】川西 |
+#     成都-丹巴-四姑娘山-稻城亚丁 深度八日游」这种线路拼图，标题里同时写着两个
+#     景点名，四姑娘山与稻城亚丁各收一张；两张美国峡谷图（科罗拉多大峡谷、
+#     羚羊谷式狭缝）被吉林锦江大峡谷与山西通天峡各收两张。逐处看都没问题，
+#     只有跨景点记账才发现是同一张。
+#     选图闸门已收敛到 common.img_title_reject（线路海报/非照片/图库站水印一份），
+#     fill_gallery_extra 补图时用全局唯一账本占位，历史数据由
+#     data/img_gallery_block.json 记账剔除（tools/drop_gallery_imgs.py）。
+try:
+    from common import base_of, img_title_reject, split_key       # noqa: E402
+
+    # a) 标题闸门自检：正例必须拒（线路拼图 / 图库站水印 / 行政区划图），
+    #    反例（正常实景标题，含「徽州」这种带「徽」字的地名）必须放行
+    _tr_bad = ('【新丝路旅行】川西 | 成都-丹巴-四姑娘山-稻城亚丁 深度八日游',
+               '汇图网 苏州园林 编号 12345', '建阳区行政区划图', '某某景区示意图')
+    _tr_good = ('苏州拙政园荷塘实拍', '徽州古城牌坊群', '黄鹤楼夜景')
+    _tr_ok = (all(img_title_reject(_t) for _t in _tr_bad)
+              and not any(img_title_reject(_t) for _t in _tr_good))
+    if not _tr_ok:
+        problems.append('选图标题闸门自检失败（正反例判定不对）—— 闸门已失效')
+
+    _sp_places = {}
+    for _s in json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'),
+                                encoding='utf-8')):
+        _sp_places.setdefault(_s['name'], set()).add((_s['prov'], _s['city']))
+
+    def _ids(key):
+        """键 → 它可能指向的景点集合（裸名对重名景点是「不知道是哪一处」）"""
+        p, c, n = split_key(key)
+        if p:
+            return {(p, c)}
+        return set(_sp_places.get(n) or {('', '')})
+
+    def _shared_spots(extras):
+        """[([keys], 文件名)]：同一张图被两处**互不相干**的景点共用"""
+        owner = {}
+        for k, us in extras.items():
+            for u in us:
+                if u:
+                    owner.setdefault(base_of(u), []).append(k)
+        out = []
+        for b, keys in owner.items():
+            if len(keys) < 2:
+                continue
+            ids = [_ids(k) for k in keys]
+            clash = any(not (ids[i] & ids[j])
+                        for i in range(len(keys)) for j in range(i + 1, len(keys)))
+            if clash:
+                out.append((keys, b))
+        return out
+
+    # b) 判定自检：同一张图挂两处不同景点要报，各挂各的不许误报
+    _sp_selftest = (
+        len(_shared_spots({'拙政园': ['https://x/a.jpg'],
+                           '瘦西湖': ['https://x/a.jpg']})) == 1
+        and not _shared_spots({'拙政园': ['https://x/b.jpg'],
+                               '瘦西湖': ['https://x/c.jpg']}))
+    if not _sp_selftest:
+        problems.append('跨景点共用图判定自检失败（判据没生效）—— 闸门已失效')
+
+    # c) 补图闸门的自检：别处已经用掉的图不许再被选中，本处自己的要放行
+    #    （load_used/pick 是 fill_gallery_extra 的闸 6，只测巡检不测闸门等于没测）
+    import fill_gallery_extra as _FG                              # noqa: E402
+    _fg_spots = [{'prov': '甲省', 'city': '甲市', 'name': '甲景'},
+                 {'prov': '乙省', 'city': '乙市', 'name': '乙景'}]
+    _fg_db = {'甲景': {'u': 'img/baike/a.jpg', 'extra': ['https://x/used.jpg']},
+              '乙景': {'u': 'img/baike/b.jpg'}}
+    _fg_used = _FG.load_used(_fg_db, _fg_spots)
+    _fg_bad = _FG.pick('乙景', '乙市', False, [('https://x/used.jpg', '乙景')],
+                       set(), 2, used=_fg_used, own='乙省|乙市|乙景')
+    _fg_own = _FG.pick('甲景', '甲市', False, [('https://x/used.jpg', '甲景')],
+                       set(), 2, used=_fg_used, own='甲省|甲市|甲景')
+    if _fg_bad or not _fg_own:
+        problems.append('补图全局唯一闸门自检失败（别处用过的图还能被选中，或本处的被误挡）')
+
+    _sp_data = {}
+    for _k, _v in json.load(io.open(os.path.join(ROOT, 'data', 'img_db.json'),
+                                    encoding='utf-8')).items():
+        _sp_data[_k] = [x for x in [_v.get('u')] + (_v.get('extra') or []) if x]
+    _sp_hit_data = _shared_spots(_sp_data)
+    _sp_hit_js = _shared_spots({_k: list(_v) for _k, _v in gal.items()})
+    if _sp_hit_data:
+        problems.append('同一张图挂在两处不同景点 %d 张（如 %s）→ 记进 '
+                        'data/img_gallery_block.json 后 python tools/drop_gallery_imgs.py'
+                        % (len(_sp_hit_data),
+                           '；'.join('%s ← %s' % ('/'.join(ks[:2]), b)
+                                     for ks, b in _sp_hit_data[:3])))
+    if _sp_hit_js:
+        problems.append('导出层还有 %d 张图跨景点共用（前端看得见，如 %s）→ '
+                        'python tools/drop_gallery_imgs.py && python tools/export_db.py'
+                        % (len(_sp_hit_js),
+                           '；'.join('%s ← %s' % ('/'.join(ks[:2]), b)
+                                     for ks, b in _sp_hit_js[:3])))
+except Exception as e:
+    problems.append('跨景点共用图校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

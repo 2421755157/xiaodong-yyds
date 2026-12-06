@@ -1726,8 +1726,8 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t04fd26857e458f53f3.jpg"
  ],
  "四姑娘山": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01ef61c47c88a9e120.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0103aba350bb7c2df2.jpg"
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0103aba350bb7c2df2.jpg",
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01404f6f06389f2348.jpg"
  ],
  "四川|成都|武侯祠": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0179049048dcfbbda8.jpg",
@@ -2382,8 +2382,7 @@ export const SPOT_GALLERY_DB = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01af19065a9f1d4036.jpg"
  ],
  "安徽|池州|杏花村": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01a468f89d08d42efe.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0125df9a0c11f3e8be.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01a468f89d08d42efe.jpg"
  ],
  "安徽|淮北|南湖": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t016ecf920b5d3823dd.jpg"
@@ -2612,7 +2611,6 @@ export const SPOT_GALLERY_DB = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t018803cce687757abf.jpg"
  ],
  "山西|吕梁|杏花村": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0125df9a0c11f3e8be.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01145c85a2f8f60734.jpg"
  ],
  "山西博物院": [
@@ -5135,8 +5133,8 @@ export const SPOT_GALLERY_DB = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01884fb7195adb6140.jpg"
  ],
  "稻城亚丁": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01ef61c47c88a9e120.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01a4673e99a6a0c5c8.jpg"
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01a4673e99a6a0c5c8.jpg",
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01a2d5d9e9bdc1ffcb.jpg"
  ],
  "窑洞": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01f113db9439bc3efa.jpg",
@@ -6097,8 +6095,8 @@ export const SPOT_GALLERY_DB = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04bcdbec687abbc428.jpg"
  ],
  "通天峡": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01e4d56dd937376f87.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0114cca30c29bcb358.jpg"
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0426eae208557bce02.jpg",
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t040750734189358d34.jpg"
  ],
  "通海秀山": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04013fa7ff6cc01d22.jpg",
@@ -6342,8 +6340,8 @@ export const SPOT_GALLERY_DB = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0131fe318f6a98a6b1.jpg"
  ],
  "锦江大峡谷": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01e4d56dd937376f87.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0114cca30c29bcb358.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04094745cb3bc5bf5c.jpg",
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01c21f55a0b30ce87e.jpg"
  ],
  "锦河大峡谷": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01950f5afd42c3ae86.jpg"

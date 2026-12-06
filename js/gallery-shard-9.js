@@ -94,8 +94,7 @@ export const GALLERY_SHARD_9 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01af19065a9f1d4036.jpg"
  ],
  "安徽|池州|杏花村": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01a468f89d08d42efe.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0125df9a0c11f3e8be.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01a468f89d08d42efe.jpg"
  ],
  "安徽|淮北|南湖": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t016ecf920b5d3823dd.jpg"

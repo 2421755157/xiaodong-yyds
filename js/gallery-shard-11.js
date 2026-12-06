@@ -73,7 +73,6 @@ export const GALLERY_SHARD_11 = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t018803cce687757abf.jpg"
  ],
  "山西|吕梁|杏花村": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0125df9a0c11f3e8be.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01145c85a2f8f60734.jpg"
  ],
  "山西博物院": [
@@ -204,8 +203,8 @@ export const GALLERY_SHARD_11 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t010f8267d42dc53d7e.jpg"
  ],
  "通天峡": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01e4d56dd937376f87.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0114cca30c29bcb358.jpg"
+  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0426eae208557bce02.jpg",
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t040750734189358d34.jpg"
  ],
  "雁门关": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01371eacadc831da97.jpg",

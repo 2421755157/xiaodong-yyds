@@ -264,6 +264,46 @@ def shrink_img(u, w=720):
          p.params, p.query, ''))
 
 
+# ── 图片标题闸门：全项目只有这一份 ──
+# 抓图时唯一免费的证据就是 360 图搜返回的图片标题。这套判据以前抄了三份
+# （fetch_baike_api.IMG_BAD_HARD / fix_dup_images.BAD_TITLE+PROMO_TITLE /
+# fill_gallery_extra.STOCK_SITE），谁都没抄全：
+#   · fill_gallery_extra 没有「旅游线路海报」这一档，于是
+#     「【新丝路旅行】川西 | 成都-丹巴-四姑娘山-稻城亚丁 深度八日游」这种
+#     一张图里塞四个景点、还带旅行社水印的拼图，因为标题里同时含两个景点名，
+#     被四姑娘山和稻城亚丁**各收了一张**（同一张图挂两处，2026-12-07 实测）。
+#   · fix_dup_images 没有「图库站水印」那一档，各管一段。
+# 现在收敛成一份，新增抓图脚本从这里取，不要再抄。
+IMG_TITLE_NONPHOTO = re.compile(
+    r'地图|位置图|路线图|交通图|线路图|示意图|平面图|政区|行政区|区位图|'
+    r'logo|标志|標誌|徽标|徽章|印章|旗帜|国旗|卫星|遥感|二维码|头像|表情|'
+    r'壁纸下载|图表|行程单|sign_no_name|\bmap\b|locator|coat of arms|\bseal\b|\bflag\b|\.svg', re.I)
+# 旅游线路海报/多图拼贴：一张图里好几个城市或好几个景点，铺到图集里既不是
+# 这处景点的实景，也会造成「同一张图挂两处」
+IMG_TITLE_PROMO = re.compile(
+    r'双飞|跟团|纯玩|二选一|自由行|行程安排|报价|定制游|旅游攻略|门票预订|'
+    r'旅行社|旅游网|酒店预订|机票|自驾游|拼图|合集|'
+    r'\d+\s*日游|[一二三四五六七八九十]+\s*日游', re.I)
+# 图库站的图多半压着一整条水印（「汇图网 www.huitu.com 编号…」）
+IMG_TITLE_STOCK = re.compile(
+    r'汇图|昵图|千图|摄图|图库网|素材网|全景网|视觉中国|'
+    r'dreamstime|shutterstock|istock|depositphotos', re.I)
+
+
+def img_title_reject(ttl):
+    """图片标题 → 拒收原因（空串 = 可用）。只看标题，不判图本身。"""
+    t = ttl or ''
+    if not t:
+        return '没有标题'
+    if IMG_TITLE_NONPHOTO.search(t):
+        return '非照片（地图/徽标/图表）'
+    if IMG_TITLE_PROMO.search(t):
+        return '旅游线路海报/拼图'
+    if IMG_TITLE_STOCK.search(t):
+        return '图库站水印图'
+    return ''
+
+
 
 # ── 景点键规则：全项目只有这一份 ──
 # 同名不同地的景点（西湖在杭州和惠州、白马寺在洛阳和海东、世界之窗在深圳和长沙）

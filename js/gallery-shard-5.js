@@ -125,8 +125,8 @@ export const GALLERY_SHARD_5 = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04182dad2b1d54c0e8.jpg"
  ],
  "锦江大峡谷": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01e4d56dd937376f87.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0114cca30c29bcb358.jpg"
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04094745cb3bc5bf5c.jpg",
+  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01c21f55a0b30ce87e.jpg"
  ],
  "长影世纪城": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0132781bebe3c98042.jpg",
