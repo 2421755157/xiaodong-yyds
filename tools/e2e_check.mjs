@@ -3251,6 +3251,155 @@ function check(name, ok, detail = '') {
     redrawn ? `重画前焦点="${cardBefore.label}"（简介 ${cardBefore.len} 字）→ 重画后焦点="${redrawn.act}"（简介 ${redrawn.len} 字），扣住分片 ${heldBefore} 个`
             : `简介没到货（扣住 ${heldBefore} 个分片），无法判定`);
 
+  // ── 足迹时间线：读屏能分清抹的是哪一条 + 删完焦点不丢 ──────────────
+  // 时间线里每枚足迹都挂一个「×」按钮，可访问名原来就是那个字符本身：
+  // 读屏念出来是一串「× 按钮」，用户不知道要删掉哪一条；删完 renderTimeline()
+  // 整块重画，按钮连同焦点一起没了，焦点掉回 <body>，接着按 Tab 从页首重来。
+  // 这里守住：名字唯一且带景点/时间、列表有 list 语义、删完焦点落在下一条。
+  const KEY_STORE = 'other-side-wuxi-v1';
+  const seedFootprints = async () => {
+    await cdp.navigate(BASE);
+    // 存储顺序是「先来在前」（addFootprint 用 push），时间线再 reverse 成最新在上
+    await cdp.eval(`localStorage.setItem('${KEY_STORE}', JSON.stringify({
+      user:{name:'测试员',createdAt:Date.now()}, visits:{}, covers:{}, footprints:[
+        {id:'fp-old',prov:'江苏',city:'苏州',spot:'拙政园',spotName:'拙政园',place:'东北街',text:'',mood:3,score:7,ts:Date.now()-7200e3},
+        {id:'fp-new',prov:'浙江',city:'杭州',spot:'灵隐寺',spotName:'灵隐寺',place:'飞来峰下',text:'风很凉',mood:4,score:9,ts:Date.now()-3600e3}
+      ]})); localStorage.removeItem('nr_last_nav');`);
+    await cdp.navigate(BASE);
+    return waitFor(async () => (await cdp.eval(
+      "document.querySelectorAll('#timeline .tl-del').length")) === 2, 15000);
+  };
+  await seedFootprints();
+  const tlInfo = JSON.parse(await cdp.eval(`(() => {
+    const box = document.getElementById('timeline');
+    return JSON.stringify({
+      boxRole: box.getAttribute('role'),
+      itemRoles: [...box.querySelectorAll('.tl-item')].map(i => i.getAttribute('role')),
+      names: [...box.querySelectorAll('.tl-del')].map(b => ({
+        text: b.textContent.trim(),
+        name: (b.getAttribute('aria-label') || b.textContent || '').trim(),
+      })),
+    });
+  })()`));
+  const names = tlInfo.names.map(n => n.name);
+  check('足迹的删除按钮各有自己的名字（原来一串都叫「×」）',
+    tlInfo.boxRole === 'list' && tlInfo.itemRoles.length === 2
+      && tlInfo.itemRoles.every(r => r === 'listitem')
+      && tlInfo.names.every(n => n.text === '×')
+      // 顺序按时间倒序排，这里只要求两条名字互不相同且各自点到景点
+      && names.every(n => n.includes('抹去') && n !== '×')
+      && names[0] !== names[1]
+      && names.some(n => n.includes('拙政园')) && names.some(n => n.includes('灵隐寺')),
+    `列表=${tlInfo.boxRole}/${tlInfo.itemRoles.join(',')} 名字=${names.join(' | ')}`);
+
+  const delFocus = JSON.parse(await cdp.eval(`(() => {
+    // 删「灵隐寺」那条（最新在上，索引 0），剩下的拙政园应当接住焦点
+    document.querySelectorAll('#timeline .tl-del')[0].focus();
+    document.querySelectorAll('#timeline .tl-del')[0].click();
+    const a = document.activeElement;
+    return JSON.stringify({
+      tag: a.tagName, del: a.classList.contains('tl-del'),
+      name: (a.getAttribute('aria-label') || '').trim(),
+      left: document.querySelectorAll('#timeline .tl-del').length,
+      count: (document.getElementById('fp-count').textContent || '').trim(),
+      toast: (document.getElementById('toast').textContent || '').trim(),
+      onBody: a === document.body,
+    });
+  })()`));
+  check('键盘删掉一枚足迹后焦点落到下一条，不回到页首',
+    delFocus.del && !delFocus.onBody && delFocus.left === 1
+      && delFocus.name.includes('拙政园') && delFocus.count === '共 1 枚足迹'
+      && delFocus.toast.includes('灵隐寺'),
+    `焦点=${delFocus.tag}.${delFocus.del ? 'tl-del' : '?'}「${delFocus.name}」剩余 ${delFocus.left} 条，`
+      + `计数=${delFocus.count}，提示=${delFocus.toast}`);
+
+  const emptyFocus = JSON.parse(await cdp.eval(`(() => {
+    document.querySelector('#timeline .tl-del').click();
+    const a = document.activeElement;
+    return JSON.stringify({
+      cls: a.className, tab: a.tabIndex, text: (a.textContent || '').trim().slice(0, 12),
+      onBody: a === document.body,
+    });
+  })()`));
+  check('删到一条不剩时焦点落到空态说明，而不是掉回 body',
+    !emptyFocus.onBody && emptyFocus.tab === -1 && emptyFocus.text.startsWith('还没有足迹'),
+    `焦点=.${emptyFocus.cls} tabindex=${emptyFocus.tab} 文本="${emptyFocus.text}"`);
+
+  // ── 展开全文的折叠状态 ────────────────────────────────────────
+  // 折叠只在 CSS 上（-webkit-line-clamp），按钮文字从「展开」换成「收起」也只是
+  // 视觉线索；状态没写在 aria-expanded 上，读屏用户听到的永远是同一个「展开全文」。
+  await cdp.navigate(BASE + '#/' + enc('浙江') + '/' + enc('杭州') + '/' + enc('灵隐寺'));
+  const histMore = await waitFor(async () => {
+    const s = await cdp.eval(`(() => {
+      const m = document.getElementById('hist-more');
+      if (!m || m.hidden) return '';
+      return JSON.stringify({ expanded: m.getAttribute('aria-expanded'),
+        controls: m.getAttribute('aria-controls'),
+        clamp: document.getElementById('hist-text').classList.contains('clamp') });
+    })()`);
+    return s || null;
+  }, 20000);
+  const afterMore = histMore ? JSON.parse(await cdp.eval(`(() => {
+    const m = document.getElementById('hist-more');
+    m.click();
+    const opened = { expanded: m.getAttribute('aria-expanded'), text: m.textContent.trim(),
+      clamp: document.getElementById('hist-text').classList.contains('clamp') };
+    m.click();
+    const closed = { expanded: m.getAttribute('aria-expanded'),
+      clamp: document.getElementById('hist-text').classList.contains('clamp') };
+    return JSON.stringify({ opened, closed });
+  })()`)) : null;
+  const his = histMore ? JSON.parse(histMore) : null;
+  check('「展开全文」把折叠状态写在 aria-expanded 上（展开→收起都同步）',
+    !!his && his.expanded === 'false' && his.controls === 'hist-text' && his.clamp === true
+      && afterMore.opened.expanded === 'true' && afterMore.opened.clamp === false
+      && afterMore.closed.expanded === 'false' && afterMore.closed.clamp === true,
+    his ? `初始=${his.expanded}/controls=${his.controls} 展开后=${afterMore.opened.expanded}`
+      + ` 收起后=${afterMore.closed.expanded}` : '20s 内没等到可折叠的历史沿革');
+
+  // ── 跳过导航 ──────────────────────────────────────────────────
+  // 头部 5 个按钮挡在内容前面，键盘用户每次进站都要按 5 次 Tab 才够得着列表。
+  // 跳过链接平时藏在视口上方，聚焦才滑进来；激活后落到第一张卡，且不能动地址
+  // （整站地址栏是 hash 路由，锚点会把 #/省/市 冲掉）。
+  await cdp.navigate(BASE);
+  await waitFor(async () => (await cdp.eval(
+    "document.querySelectorAll('#spot-grid .spot-card').length")) >= 10, 15000);
+  const skipIdle = JSON.parse(await cdp.eval(`(() => {
+    const b = document.getElementById('skip-link');
+    if (!b) return JSON.stringify({ exists: false });
+    const r = b.getBoundingClientRect();
+    return JSON.stringify({ exists: true, top: Math.round(r.top), inView: r.bottom > 0,
+      text: b.textContent.trim(), hash: decodeURIComponent(location.hash) });
+  })()`));
+  // 滑下来有 0.18s 过渡，聚焦与量位置必须分开两步：同一帧里读到的还是 -72。
+  // 而且页面必须在最前台：后台 target 里 :focus 不生效（焦点在元素上但不匹配伪类），
+  // 这一条会变成与代码无关的假红（11-30 心情卡踩过同一个坑）。
+  await cdp.send('Page.bringToFront');
+  await cdp.eval(`document.getElementById('skip-link').focus()`);
+  await sleep(320);
+  const skipFocused = JSON.parse(await cdp.eval(`(() => {
+    const b = document.getElementById('skip-link');
+    const r = b.getBoundingClientRect();
+    return JSON.stringify({ top: Math.round(r.top), inView: r.top >= 0 && r.bottom <= innerHeight,
+      outline: getComputedStyle(b).outlineWidth });
+  })()`));
+  const skipAct = JSON.parse(await cdp.eval(`(() => {
+    const before = decodeURIComponent(location.hash);
+    document.getElementById('skip-link').click();
+    const a = document.activeElement;
+    return JSON.stringify({ card: a.classList.contains('spot-card'),
+      label: (a.getAttribute('aria-label') || '').slice(0, 20),
+      hashBefore: before, hashAfter: decodeURIComponent(location.hash) });
+  })()`));
+  check('跳过导航：平时藏在视口外，聚焦可见，激活后直达列表第一张',
+    skipIdle.exists && skipIdle.top < 0 && !skipIdle.inView
+      && skipFocused.inView && skipFocused.outline !== '0px'
+      && skipAct.card && skipAct.hashAfter === skipAct.hashBefore,
+    skipIdle.exists
+      ? `静止 top=${skipIdle.top} 聚焦 top=${skipFocused.top} 焦点环=${skipFocused.outline}`
+        + ` 激活后=「${skipAct.label}」 地址 ${skipAct.hashBefore} → ${skipAct.hashAfter}`
+      : '跳过链接不存在');
+
   console.log('\n通过 ' + results.filter(r => r.ok).length + '/' + results.length);
   const failed = results.filter(r => !r.ok);
   if (failed.length) {

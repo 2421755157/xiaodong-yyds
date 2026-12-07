@@ -529,26 +529,41 @@ function renderTimeline() {
     return;
   }
   box.innerHTML = '';
-  for (const f of fps.slice(0, 30)) {
+  fps.slice(0, 30).forEach((f, idx) => {
     const d = new Date(f.ts);
+    const day = (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    const clock = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    const spotName = f.spotName || f.spot;
     const item = document.createElement('div');
     item.className = 'tl-item';
+    item.setAttribute('role', 'listitem');
     const loc = [f.prov, f.city, f.spotName].filter(Boolean).join(' · ') || f.spot;
     item.innerHTML =
-      '<div class="tl-when">' + (d.getMonth() + 1) + '月' + d.getDate() + '日<br>' +
-      String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '</div>' +
-      '<div class="tl-main"><span class="tl-spot">' + (f.spotName || f.spot) + ' ' + MOOD_EMOJI[f.mood] + '</span>' +
+      '<div class="tl-when">' + day + '<br>' + clock + '</div>' +
+      '<div class="tl-main"><span class="tl-spot">' + spotName + ' ' + MOOD_EMOJI[f.mood] + '</span>' +
       '<div class="tl-text"></div><div class="tl-place">' + loc + ' · ' + (f.place || '') + '</div></div>' +
       '<div class="tl-side"><span class="score">' + f.score + ' 分</span>' +
-      '<button class="tl-del" title="抹去这枚足迹">×</button></div>';
+      '<button class="tl-del" type="button" title="抹去这枚足迹">×</button></div>';
     item.querySelector('.tl-text').textContent = f.text || '（什么也没写，就站了一会儿）';
-    item.querySelector('.tl-del').addEventListener('click', () => {
+    const del = item.querySelector('.tl-del');
+    // 一屏往往排着好几枚足迹，按钮文字却都是「×」：读屏念出来是一串
+    // 「× 按钮」，用户根本不知道抹的是哪一条。可访问名里补上景点与时间。
+    del.setAttribute('aria-label', '抹去「' + spotName + '」' + day + ' ' + clock + ' 的足迹');
+    del.addEventListener('click', () => {
       store.removeFootprint(f.id);
       renderTimeline();
-      toast('足迹已抹去，就当没发生过');
+      // 整块重画会把按钮连同焦点一起删掉，焦点掉回 <body>，Tab 得从页首重来。
+      // 落到同一位置的下一条；删的是最后一条就退到上一条；删空了落到空态文案。
+      const left = box.querySelectorAll('.tl-del');
+      if (left.length) left[Math.min(idx, left.length - 1)].focus({ preventScroll: true });
+      else {
+        const empty = box.querySelector('.tl-empty');
+        if (empty) { empty.tabIndex = -1; empty.focus({ preventScroll: true }); }
+      }
+      toast('已抹去「' + spotName + '」这枚足迹');
     });
     box.appendChild(item);
-  }
+  });
 }
 
 // ═════════ 搜索（实时 + 类型/省市筛选 + 关键词高亮）═════════
@@ -917,9 +932,14 @@ function setupDescExpand() {
   p.classList.toggle('clamp', long);
   btn.hidden = !long;
   btn.textContent = '展开全文 ↓';
+  // 折叠只发生在 CSS 上，按钮文字从「展开」变成「收起」也只是视觉线索；
+  // 状态要写在 aria-expanded 上，读屏才知道现在是折着还是展开了。
+  // 每次换景点都要重置：上一处展开过，这一处默认仍是折着的。
+  btn.setAttribute('aria-expanded', 'false');
   btn.onclick = () => {
     const on = p.classList.toggle('clamp');
     btn.textContent = on ? '展开全文 ↓' : '收起 ↑';
+    btn.setAttribute('aria-expanded', on ? 'false' : 'true');
   };
 }
 
@@ -1297,9 +1317,12 @@ async function renderHistory(spot, prov, seq) {
   txt.classList.toggle('clamp', long);
   more.hidden = !long;
   more.textContent = '展开全文 ↓';
+  // 同简介那一处：折叠是视觉的，状态得说给读屏听；换景点先重置
+  more.setAttribute('aria-expanded', 'false');
   more.onclick = () => {
     const on = txt.classList.toggle('clamp');
     more.textContent = on ? '展开全文 ↓' : '收起 ↑';
+    more.setAttribute('aria-expanded', on ? 'false' : 'true');
   };
   // 有真实历史长文时，把「详细解说」里的模板文案清掉 ——
   // 那段「这里四季景致各异…」对所有景点都一样，
@@ -2246,6 +2269,18 @@ function openFortune() {
 
 // ═════════ 事件绑定 ═════════
 function bind() {
+  // 跳过导航：键盘用户进站后要按 5 次 Tab 才过得了头部那排按钮（摇一签/碎碎平安/
+  // 鉴定/我的/收工）。这个按钮平时藏在视口上方，聚焦时才滑进来，激活即落到列表
+  // 第一张卡 —— 没有卡（空列表/还没渲染完）就落到容器本身。
+  const skip = $('#skip-link');
+  if (skip) skip.addEventListener('click', () => {
+    const first = document.querySelector('#spot-grid .spot-card');
+    if (first) { first.focus(); return; }
+    const grid = $('#spot-grid');
+    grid.tabIndex = -1;
+    grid.focus();
+  });
+
   $('#intro-x').addEventListener('click', () => { $('#intro-modal').hidden = true; });
   $('#intro-modal').addEventListener('click', e => { if (e.target.id === 'intro-modal') $('#intro-modal').hidden = true; });
 

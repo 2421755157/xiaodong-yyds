@@ -50,6 +50,10 @@
 
 <!-- ══════════ 主页：城市风景 ══════════ -->
 <section id="home" hidden>
+  <!-- 跳过导航：进站先撞上头部 5 个按钮，键盘/读屏用户每次都得走一遍。
+       用 button 而不是 <a href="#...">：整站地址栏被 hash 路由占着（#/省/市），
+       锚点会把当前层级冲掉。 -->
+  <button type="button" class="skip-link" id="skip-link">跳到目的地列表</button>
   <header class="home-head">
     <div class="brand">
       <span class="brand-mark">夜</span>
@@ -99,7 +103,7 @@
         <h3>足迹时间线</h3>
         <span class="panel-note" id="fp-count"></span>
       </div>
-      <div id="timeline" class="timeline"></div>
+      <div id="timeline" class="timeline" role="list"></div>
     </div>
   </div>
 </section>
@@ -167,13 +171,13 @@
       <h3 id="intro-name"></h3>
       <span class="tag" id="intro-tag"></span>
       <p class="intro-desc" id="intro-desc"></p>
-      <button class="intro-more" id="intro-more" hidden>展开全文 ↓</button>
+      <button class="intro-more" id="intro-more" aria-controls="intro-desc" aria-expanded="false" hidden>展开全文 ↓</button>
       <div class="intro-source" id="intro-source" hidden></div>
       <p class="intro-detail" id="intro-detail"></p>
       <div class="intro-history" id="intro-history" hidden>
         <div class="hist-head"><span class="hist-dot"></span><span id="hist-title">来历 · 历史沿革</span></div>
         <p class="hist-text" id="hist-text"></p>
-        <button class="hist-more" id="hist-more" hidden>展开全文 ↓</button>
+        <button class="hist-more" id="hist-more" aria-controls="hist-text" aria-expanded="false" hidden>展开全文 ↓</button>
       </div>
       <div class="intro-gallery" id="intro-gallery"></div>
       <div class="meme-box">

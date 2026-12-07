@@ -85,6 +85,16 @@ input,textarea{font-family:inherit;color:var(--ink)}
     radial-gradient(900px 500px at 10% 110%,rgba(211,185,138,.06),transparent),
     var(--bg);
 }
+/* 跳过导航：藏在视口上方，键盘聚焦时滑下来。position:fixed 而不是 absolute——
+   #home 自己就是滚动容器，absolute 会跟着内容滚走，滚到页面中部时按 Tab
+   就看不见它了。 */
+.skip-link{
+  position:fixed;left:12px;top:-72px;z-index:60;
+  padding:9px 16px;border:1px solid var(--gold-dim);border-radius:4px;
+  background:#121a17;color:var(--gold);font-size:13px;letter-spacing:2px;
+  transition:top .18s ease;
+}
+.skip-link:focus{top:12px}
 .home-head{
   display:flex;justify-content:space-between;align-items:center;
   padding:22px 0;border-bottom:1px solid var(--line);
@@ -769,6 +779,7 @@ input,textarea{font-family:inherit;color:var(--ink)}
   /* 提示条是"每做一次操作就上滑一次"的常驻反馈，比卡片入场更频繁，
      对前庭敏感的人来说更该安静地出现。 */
   #toast{animation:none!important}
+  .skip-link{transition:none}
   .spot-card{transition:none}
   .spot-card:hover,.spot-card:focus-visible{transform:none}
   .spot-cover img{transition:none}
