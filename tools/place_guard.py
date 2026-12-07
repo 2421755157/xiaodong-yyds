@@ -285,6 +285,61 @@ WORK_WORDS = ('图书', '电视剧', '电影', '歌曲', '评书', '小说', '�
 _SPECIES = re.compile(r'[（(]\s*学名')
 
 
+# 行政区划定义的句式：「X镇，是中华人民共和国…下辖的一个乡镇级行政单位」
+# 「X区是…所辖的一个市辖区」。景点名常常同时是个乡镇/街道/县的名字，
+# 维基对这些名字只有行政区词条，按名字命中后卡面上就写成了志书条目。
+# 只认「首句在下定义」，正文中段讲行政沿革（1990 年撤乡设镇）是正常内容。
+_ADMIN_DEF = re.compile(
+    r'(?:下辖的一个?(?:乡镇级行政单位|行政建制镇|类似乡级单位|街道办事处|民族乡|街道|镇|乡|县|区|市辖区|县级行政区)'
+    r'|所辖的一个?(?:市辖区|县级市|县|区)'
+    r'|下辖的街道办事处)')
+# 地名后面的行政区后缀（「社里乡」→ 社里、「鲅鱼圈区」→ 鲅鱼圈）
+_ADMIN_SUFFIX = re.compile(r'(?:蒙古族乡|民族乡|街道办事处|街道|镇|乡|区|县|市|苏木|林场)$')
+
+# 村级名录：词条把「下辖 20 个行政村：关村、壶口村、小罗村…」整段搬了过来。
+# 详情页的「历史沿革」读成村民小组名单，对游客零价值。
+_VILLAGE_SIG = re.compile(r'下辖|村级行政区划单位')
+_VILLAGE_STOP = re.compile(r'是|位于|隶属|也称|俗称|简称|包括|古称|又称')
+
+
+def village_list(text):
+    """这段是不是一份村级行政区划名录（而不是讲这处地方的正文）？"""
+    head = (text or '')[:140]
+    if not head:
+        return False
+    if '【行政区划】' in head[:20]:
+        return True
+    if _VILLAGE_SIG.search(head) and (head.count('村') + head.count('社区')) >= 3:
+        return True
+    seg = head.split('。')[0]
+    # 一整句都在列村名：顿号 ≥4、村/社区 ≥5，而且没有「是/位于/也称/包括」这类
+    # 叙述动词。少了最后这条，「曾厝垵社区，俗称曾里、曾家沃…」这种正经首段会被误杀。
+    return (seg.count('、') >= 4 and (seg.count('村') + seg.count('社区')) >= 5
+            and not _VILLAGE_STOP.search(head[:30]))
+
+
+def strip_admin(token):
+    """「绵山镇」→ 绵山；「鲅鱼圈区」→ 鲅鱼圈。不是行政区写法就原样返回。"""
+    return _ADMIN_SUFFIX.sub('', token or '')
+
+
+def admin_subject(text):
+    """首句是不是在给一个行政区划下定义？是则返回定义里的地名（**含后缀**）。
+
+    返回 None 表示不是。返回带后缀的写法是刻意的：调用方要判「层级对不对得上」
+    （山体景点配了个「街道」的词条就是错配），去掉后缀就判不了了。
+    只需要地名本身时用 strip_admin()。
+    """
+    head = (text or '')[:60]
+    if not _ADMIN_DEF.search(head):
+        return None
+    # 先去掉拼音夹注（「鲅（bà）鱼圈区」），再切出定义句的主语：
+    # 主语止于第一个逗号/句号，也止于「是/为/系」——「千山区是…」没逗号。
+    token = re.sub(r'[（(][^）)]*[）)]', '', head)
+    token = re.split(r'[，,。；;]|是|为|系', token)[0].strip()
+    return token or None
+
+
 def desc_reject(text, city, prov, name=None):
     """短简介能不能挂到这处景点上。返回原因；None 表示可用。
 
@@ -340,6 +395,8 @@ def long_reject(text, places, ok=False, blocked=False, name=None, long_block=Non
         return long_block
     if is_list_page(text, name):
         return '同名异地清单页（各地同名景点罗列）'
+    if village_list(text):
+        return '村级行政区划名录（不是这处地方的沿革）'
     if blocked:
         return '短简介已拉黑（维基无对等词条，正文是别的事物）'
     rail = rail_subject(text)

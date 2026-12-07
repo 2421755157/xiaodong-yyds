@@ -1592,6 +1592,82 @@ try:
 except Exception as e:
     problems.append('跨景点共用图校验失败（%s）' % e)
 
+# 37) 简介/长介绍开头在给行政区划下定义（「绵山镇，是…下辖的一个乡镇级行政单位」）
+#     景点名常常同时是乡镇/街道/县的名字，维基对这些名字只有行政区词条，
+#     按名字命中后卡面上就写成了志书条目。处理决定记在
+#     data/admin_desc_ledger.json（kept = 同名同地、确无更好稿源；其余已换稿或撤稿）。
+#     这条守两件事：
+#       ① 判据本身别被改坏（正反例自检）；
+#       ② 讲的是**另一个名字**的行政区（飞天山 ← 桥口镇）、或**层级对不上**
+#          （山体景点 ← 街道/市辖区）的东西不许留在库里。
+try:
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    from place_guard import admin_subject, strip_admin, village_list   # noqa: E402
+    _adm_selftest = (
+        admin_subject('绵山镇，是中华人民共和国山西省晋中市介休市下辖的一个乡镇级行政单位。') == '绵山镇'
+        and admin_subject('鲅（bà）鱼圈区是中华人民共和国辽宁省营口市所辖的一个市辖区。') == '鲅鱼圈区'
+        and admin_subject('千山区是辽宁省鞍山市下辖的一个市辖区，原名旧堡区。') == '千山区'
+        and admin_subject('包拉温都蒙古族乡是中华人民共和国吉林省白城市通榆县下辖的一个民族乡。')
+            == '包拉温都蒙古族乡'
+        and admin_subject('大别山为中国鄂、豫、皖三省交界处的一座山脉。') is None
+        and admin_subject('西安城墙，位于陕西省西安市中心区，始建于明洪武年间。') is None
+        and strip_admin('包拉温都蒙古族乡') == '包拉温都')
+    if not _adm_selftest:
+        problems.append('行政区划简介判定自检失败（正反例判定不对）—— 闸门已失效')
+
+    _adm_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'),
+                                  encoding='utf-8'))
+    _adm_cnt = {}
+    for _s in _adm_spots:
+        _adm_cnt[_s['name']] = _adm_cnt.get(_s['name'], 0) + 1
+    _adm_dup = {n for n, c in _adm_cnt.items() if c > 1}
+    _adm_desc = json.load(io.open(os.path.join(ROOT, 'data', 'desc_db.json'), encoding='utf-8'))
+    _adm_long = json.load(io.open(os.path.join(ROOT, 'data', 'long_db.json'), encoding='utf-8'))
+    _adm_ledger_path = os.path.join(ROOT, 'data', 'admin_desc_ledger.json')
+    _adm_ledger = (json.load(io.open(_adm_ledger_path, encoding='utf-8'))
+                   if os.path.exists(_adm_ledger_path) else {})
+    _adm_bad, _adm_todo, _adm_long_bad = [], [], []
+    _adm_village_bad = []
+    for _s in _adm_spots:
+        _k = ('%s|%s|%s' % (_s['prov'], _s['city'], _s['name'])
+              if _s['name'] in _adm_dup else _s['name'])
+        _e = _adm_desc.get(_k)
+        _t = _e[0] if isinstance(_e, list) else (_e or '')
+        _sub = admin_subject(_t)
+        if _sub:
+            _base = strip_admin(_sub)
+            _belongs = bool(_base) and (_base == _s['name'] or _base in _s['name']
+                                        or _s['name'] in _base)
+            _level_ok = (_s.get('t') == 'town'
+                         or not re.search(r'(?:街道|市辖区|区|县|县级市|市)$', _sub))
+            _verdict = (_adm_ledger.get(_k) or {}).get('action')
+            if not (_belongs and _level_ok):
+                (_adm_bad if _verdict else _adm_todo).append('%s ← %s' % (_k, _sub))
+        if admin_subject(_adm_long.get(_k, '')):
+            _adm_long_bad.append(_k)
+        elif village_list(_adm_long.get(_k, '')):
+            # 长介绍整段是「关村、壶口村、小罗村…」这种村级名录：
+            # 历史沿革读出来是一串村名，游客零收益，工具会直接删。
+            _adm_village_bad.append(_k)
+    if _adm_todo:
+        problems.append('简介是行政区划定义且没处理过 %d 处（如 %s）→ '
+                        'python tools/fix_admin_desc.py'
+                        % (len(_adm_todo), '；'.join(_adm_todo[:3])))
+    if _adm_bad:
+        problems.append('简介仍挂在别的行政区名下 %d 处（如 %s）→ '
+                        'python tools/fix_admin_desc.py --force'
+                        % (len(_adm_bad), '；'.join(_adm_bad[:3])))
+    if _adm_long_bad:
+        problems.append('长介绍开头即行政区划定义 %d 处（如 %s）→ '
+                        'python tools/fix_admin_desc.py'
+                        % (len(_adm_long_bad), '、'.join(_adm_long_bad[:3])))
+    if _adm_village_bad:
+        problems.append('长介绍是村级行政区划名录 %d 处（如 %s）→ '
+                        'python tools/fix_admin_desc.py'
+                        % (len(_adm_village_bad), '、'.join(_adm_village_bad[:3])))
+except Exception as e:
+    problems.append('行政区划简介校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

@@ -3137,6 +3137,52 @@ function check(name, ok, detail = '') {
     detMuseum ? `标签="${detMuseum.tag}"，正文含「公园」=${/公园类景点/.test(detMuseum.text)}`
               : '详情没打开');
 
+  // 18b) 简介讲的得是这处风景，不是同名的行政区
+  //      景点名常常同时是乡镇/街道/县的名字，维基对这些名字只有行政区词条。
+  //      「千山」以前卡面上写着「千山区是辽宁省鞍山市下辖的一个市辖区」，
+  //      甚至把「千山区下辖 2 个街道办事处…」当成历史沿革。fix_admin_desc 换成了
+  //      「千山景区」那条并把区划表删掉 —— 这里读**页面上的文字**守门。
+  await cdp.navigate('about:blank');
+  await cdp.navigate(BASE + '#/辽宁/鞍山');
+  await waitFor(async () => (await cdp.eval(
+    "document.querySelectorAll('#spot-grid .spot-card').length")) >= 3, 15000);
+  const qsCard = await waitFor(async () => {
+    const o = JSON.parse(await cdp.eval(`(() => {
+      const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+        .find(x => (((x.querySelector('h4') || {}).textContent) || '').trim() === '千山');
+      if (!c) return JSON.stringify({ ok: false });
+      const p = c.querySelector('.spot-body p');
+      return JSON.stringify({ ok: true, text: ((p || {}).textContent || '').trim() });
+    })()`));
+    return o.ok ? o : null;
+  }, 15000);
+  check('景点简介讲的是这处风景，不是同名的行政区（千山不再写「市辖区」）',
+    !!qsCard && !/市辖区|下辖的一个/.test(qsCard.text) && /千山/.test(qsCard.text),
+    qsCard ? `卡片简介="${qsCard.text.slice(0, 40)}"` : '千山卡片没出现');
+  await cdp.eval(`(() => {
+    const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+      .find(x => (((x.querySelector('h4') || {}).textContent) || '').trim() === '千山');
+    if (c) c.click();
+    return !!c;
+  })()`);
+  const qsHist = await waitFor(async () => {
+    const o = JSON.parse(await cdp.eval(`(() => {
+      const m = document.getElementById('intro-modal');
+      if (!m || m.hidden) return JSON.stringify({ open: false });
+      return JSON.stringify({
+        open: true,
+        desc: (document.getElementById('intro-desc') || {}).textContent || '',
+        hist: (document.getElementById('hist-text') || {}).textContent || '',
+      });
+    })()`));
+    return o.open ? o : null;
+  }, 15000);
+  check('历史沿革不再是一份行政区划表（千山那条「下辖 2 个街道」已删）',
+    !!qsHist && !/街道办事处|行政村|村级行政区/.test(qsHist.hist)
+      && !/市辖区/.test(qsHist.desc),
+    qsHist ? `简介「${(qsHist.desc || '').slice(0, 24)}…」沿革 ${(qsHist.hist || '').length} 字`
+           : '详情没打开');
+
   // 长城在 3D 里该走遗址模板：标签跟着类型走，名字里带长城的不许再是「山岳」。
   await cdp.navigate('about:blank');
   await cdp.navigate(BASE + '#/北京/北京');

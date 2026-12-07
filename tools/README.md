@@ -53,6 +53,8 @@ tools/
 ├── shard_long.py         长介绍库一省一片 → js/long-db-*.js + js/long-shard-map.js
 ├── clean_long_desc.py    清洗长介绍：剔掉整段讲别处的正文（幂等，与抓取闸门同一份判定）
 ├── trim_dup_long.py      历史沿革别把简介再说一遍：整条重复删、整句重复裁（幂等，先 --dry-run）
+├── fix_admin_desc.py     简介写成行政区划志书（「绵山镇，是…乡镇级行政单位」）：换景区词条 /
+│                          取长介绍首句 / 撤稿回退手写；村级名录式的长介绍一并删（幂等，先 --dry-run）
 ├── clean_wiki_markup.py  清掉长介绍里的维基小节标记 / 存档标签 / 书目尾巴（幂等，先 --dry-run）
 ├── rekey_long_desc.py    长介绍分城键迁移：重名景点按「省|市|名」各存一条（幂等，先 --dry-run）
 ├── place_guard.py        景点文案「张冠李戴」判定：短简介 desc_reject()、长介绍 long_reject()
@@ -60,7 +62,7 @@ tools/
 ├── fetch_coords.py       抓景点坐标 → js/coords-db.js（维基 + Wikidata + Photon，无需密钥）
 ├── resolve_disambig.py   消歧义词条重定向（「盘山可以指：…」→ 正确条目）
 ├── check_integrity.py    静态集成检查（DOM id / import 路径 / 导出名 / 数据闸门）
-└── e2e_check.mjs         端到端测试（CDP 直连浏览器，200 项交互断言）
+└── e2e_check.mjs         端到端测试（CDP 直连浏览器，209 项交互断言）
 
 data/                     原始缓存（断点续跑用，可直接提交进仓库）
 ├── spots_uniq.json        1891 个去重景点索引
@@ -70,6 +72,8 @@ data/                     原始缓存（断点续跑用，可直接提交进仓
 ├── coords.json            景点坐标原始数据（重名景点按「省|市|名」分键）
 ├── coords_tried.json      查过但确实没有坐标的键（下轮不再重复请求）
 ├── img_db.json            图片原始数据（含补充图组）
+├── admin_desc_ledger.json 行政区划简介处置账本（kept/replaced/from-long/dropped，check #37 读它）
+├── admin_search_cache.json 行政区划简介重查的检索缓存（重跑不再打维基）
 ├── spot_renames.json      景点改名清单（泛称裸名 → 真名；旧键资料 keep/drop 逐条写明）
 └── spot_city_owners.json  景点归属裁定表（一处景观只挂一座城市，check #17 校验）
 ```

@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import (DATA, JS, ZHW, clean_text, dup_names, get_json, is_disambig,
                     js_export, load_json, save_json, search_title, spot_key)
-from place_guard import desc_reject
+from place_guard import desc_reject, admin_subject, strip_admin
 
 SPOT_CACHE = os.path.join(DATA, 'desc_db.json')
 REGION_CACHE = os.path.join(DATA, 'region_db.json')
@@ -190,6 +190,14 @@ def desc_ok(text, name, city, prov):
     """
     if not text or off_topic(text, name):
         return False
+    # 同名的行政区词条：「飞天山」抓到的是「桥口镇，是…乡镇级行政单位」。
+    # 词条名/正文主语与景点名对不上的（不是「朱家角 ← 朱家角镇」那种同地写法）
+    # 一律不要 —— 那段话说的是另一个地方。判定与 tools/fix_admin_desc.py 同一份。
+    subj = admin_subject(text)
+    if subj:
+        base = strip_admin(subj)
+        if not (base and (base == name or base in name or name in base)):
+            return False
     return desc_reject(text, city, prov, name=name) is None
 
 
