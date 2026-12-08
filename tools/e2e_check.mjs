@@ -438,6 +438,30 @@ function check(name, ok, detail = '') {
     provCov.total >= 30 && provCov.local >= 30 && provCov.decoded >= 4 && probeOk,
     `${provCov.decoded}/${provCov.total} 已解码，${provCov.local} 张本地图，请求状态 ${provCov.probe.join('/')}`);
 
+  // 2b-0) 省卡封面走 640 宽 WebP 变体，不是 720~800 宽的 JPEG 原图。
+  //       卡片在 2x 屏只占 632 设备像素；改之前第一屏 20 张省封面 1.2MB，
+  //       改之后 0.6MB。判据用「单张均值」而不是总字节：视口大小会决定
+  //       lazy 加载几张（34 张还是 8 张），均值才和窗口无关。
+  //       前值是 63KB/张，变体是 33KB/张，45KB 卡在中间；谁把 cover-db.js
+  //       换回原图（跑旧版 build_covers 就会），这条立刻红。
+  const coverBudget = JSON.parse(await cdp.eval(`(async () => {
+    const srcs = [...new Set([...document.querySelectorAll('.spot-card .spot-cover img')]
+      .map(i => i.getAttribute('src')).filter(Boolean))];
+    const sizes = await Promise.all(srcs.map(s => fetch(s).then(r => r.ok ? r.blob() : null)
+      .then(b => (b ? b.size : 0)).catch(() => 0)));
+    const total = sizes.reduce((a, b) => a + b, 0);
+    return JSON.stringify({
+      n: srcs.length,
+      webp: srcs.filter(s => /\\.webp$/.test(s)).length,
+      avg: srcs.length ? Math.round(total / srcs.length / 1024) : 0,
+      max: Math.round(Math.max(0, ...sizes) / 1024),
+    });
+  })()`));
+  check('省卡封面是 640 宽 WebP 变体（首屏图片字节砍半）',
+    coverBudget.n >= 30 && coverBudget.webp === coverBudget.n
+      && coverBudget.avg <= 45 && coverBudget.max <= 140,
+    `${coverBudget.webp}/${coverBudget.n} 张 WebP，均值 ${coverBudget.avg}KB，最大 ${coverBudget.max}KB`);
+
   // 2b-1) 省网格上不该下过景点图库（122KB）。
   //       省卡封面走 img/cover/，图库的预热点在城市层（renderNav 的 city 分支）。
   //       这条必须在 2c 之前量：2c 会按 Enter 进一次省再退回来，那时预热就开始了。
@@ -3491,6 +3515,32 @@ function check(name, ok, detail = '') {
       ? `静止 top=${skipIdle.top} 聚焦 top=${skipFocused.top} 焦点环=${skipFocused.outline}`
         + ` 激活后=「${skipAct.label}」 地址 ${skipAct.hashBefore} → ${skipAct.hashAfter}`
       : '跳过链接不存在');
+
+  // 19b) 城市卡封面同样是 640 宽 WebP 变体。
+  //      城市封面直接复用景点主图（800px JPEG，单张 50~120KB），一省 13~22 座城市，
+  //      进省那一屏原本要 1.1MB+，是整站最重的一屏。挑江苏（13 市）测：
+  //      直辖市只有一座城，量不出量级。
+  await cdp.navigate(BASE.replace(/\/$/, '') + '#/' + encodeURIComponent('江苏'));
+  const cityGridOk = await waitFor(async () => (await hashDepth()) >= 1, 12000);
+  await waitFor(async () => (await cdp.eval(
+    "document.querySelectorAll('.spot-card .spot-cover img').length")) >= 10, 8000);
+  const cityCoverBudget = JSON.parse(await cdp.eval(`(async () => {
+    const srcs = [...new Set([...document.querySelectorAll('.spot-card .spot-cover img')]
+      .map(i => i.getAttribute('src')).filter(Boolean))];
+    const sizes = await Promise.all(srcs.map(s => fetch(s).then(r => r.ok ? r.blob() : null)
+      .then(b => (b ? b.size : 0)).catch(() => 0)));
+    const total = sizes.reduce((a, b) => a + b, 0);
+    return JSON.stringify({
+      n: srcs.length,
+      webp: srcs.filter(s => /\\.webp$/.test(s)).length,
+      total: Math.round(total / 1024),
+      avg: srcs.length ? Math.round(total / srcs.length / 1024) : 0,
+    });
+  })()`));
+  check('城市卡封面是 640 宽 WebP 变体（进省那一屏不再整屏拉原图）',
+    cityGridOk && cityCoverBudget.n >= 10
+      && cityCoverBudget.webp === cityCoverBudget.n && cityCoverBudget.avg <= 45,
+    `${cityCoverBudget.webp}/${cityCoverBudget.n} 张 WebP，合计 ${cityCoverBudget.total}KB，均值 ${cityCoverBudget.avg}KB`);
 
   console.log('\n通过 ' + results.filter(r => r.ok).length + '/' + results.length);
   const failed = results.filter(r => !r.ok);

@@ -17,6 +17,9 @@
        宽度 ≥MIN_CITY_W 的那张，卡片在 2x 屏要 632 设备像素，400px 的早年
        缩略图会被放大 1.6 倍。
 
+    两层图源选完之后，统一交给 tools/cover_webp.py 出 640 宽 WebP 变体，
+    cover-db.js 指向的是变体；原图保持不动（详情页大图还指着它们）。
+
 人工替换：
     data/prov_cover_override.json 里列出的省不再走图搜，直接用本省城市/景点的
     自有照片（≥640 宽）。图搜回来的省封面常是 400px 缩略图、还带自媒体水印
@@ -37,6 +40,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import DATA, JS, dup_names, load_json, save_json, spot_key
+import cover_webp
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, 'img', 'cover')
@@ -277,18 +281,24 @@ def main():
     # 省份键排序后导出：缓存命中的省按 LANDMARK 顺序写入，本轮重新抓取的省却排在
     # 末尾，直接把 dict dump 出去会出现「内容没变、顺序变了」的假 diff。
     # 城市本来就是一整轮遍历 spots 生成的，顺序天然稳定，不必排。
-    body = ('// ═══ 省市卡片封面（省份为手工指定的地标实景，城市取本城景点里够清晰的一张）═══\n'
-            '// 生成：tools/build_covers.py → 图片在 img/cover/ 与 img/baike/ 下同源托管\n'
-            '// 缺项时前端回退到原渐变底色，不会出现破图\n'
-            'export const PROV_COVER = ' + json.dumps(dict(sorted(prov_cover.items())),
-                                                     ensure_ascii=False, indent=0) + ';\n\n'
-            'export const CITY_COVER = ' + json.dumps(city_cover, ensure_ascii=False, indent=0) + ';\n')
-    open(os.path.join(JS, 'cover-db.js'), 'w', encoding='utf-8').write(body)
+    #
+    # 卡片封面再走一层 WebP 变体（tools/cover_webp.py）：卡片在 2x 屏只占 632
+    # 设备像素，而原图是 720~800 宽的 JPEG。换成 640 宽 WebP 后同样一屏
+    # 省封面 1.2MB → 0.6MB、城市封面 1.5MB → 0.7MB，肉眼在卡片尺寸下看不出差别。
+    # 原图一个都不动，详情页大图与缩略图生成还指着它们。
+    manifest = cover_webp.load_json(cover_webp.MANIFEST, {})
+    if cover_webp.Image:
+        prov_cover = cover_webp.optimize_map(prov_cover, 'pv', manifest)
+        city_cover = cover_webp.optimize_map(city_cover, 'ct', manifest)
+        save_json(cover_webp.MANIFEST, manifest)
+    else:
+        print('⚠ 没有 Pillow，封面先按原图 JPEG 写入（跑 python tools/cover_webp.py 补变体）')
+    cover_webp.write_db(prov_cover, city_cover)
 
     size = sum(os.path.getsize(os.path.join(ROOT, r.replace('/', os.sep)))
                for r in prov_cover.values()
                if os.path.exists(os.path.join(ROOT, r.replace('/', os.sep))))
-    print('\n封面库：省份 %d/%d，城市 %d 个，省份图片共 %.1f MB → js/cover-db.js'
+    print('\n封面库：省份 %d/%d，城市 %d 个，省份封面共 %.1f MB → js/cover-db.js'
           % (len(prov_cover), len(LANDMARK), len(city_cover), size / 1024 / 1024))
     if city_pick:
         thin = [(k, v) for k, v in city_pick.items() if v['w'] and v['w'] < MIN_CITY_W]

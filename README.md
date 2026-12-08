@@ -335,6 +335,13 @@
 口径：欢迎页实际请求的 34 个 `js`/`css` 逐文件 `gzip -9` 求和（2026-12 实测；
 此前的 143 KB 是同一口径的旧值，之后陆续加的功能又长回 10 KB）。
 
+**卡片封面**（图片，不计入上表）：省卡与城市卡在 2x 屏只占 632 设备像素，却一直
+直接引用 720~800 宽的 JPEG 原图（城市封面干脆复用景点 800px 主图）。现在统一
+指向 `img/cover/*.webp` 的 640 宽变体（`tools/cover_webp.py`，q75）：单张 63 KB → 33 KB、
+城市 85 KB → 40 KB，**一屏 20 张省封面 1238 KB → 617 KB，进省后一屏 13 张城市封面
+1127 KB → 530 KB**。原图一张没动 —— 景点详情大图与 240px 缩略图生成还指着它们；
+取不到图时 `wireCover` 的 onerror 退成渐变底 + 地名，不会破版。
+
 省市两级的文案都来自 `js/data/*.js` 里手写的那一句，**没有省市简介库**。
 维基省市词条曾经导出过：城市词条 348 条 / 94 KB 从来没上过屏（`cityDesc` 查的是
 `p:省|市`，库里是 `c:省|市`，前缀对不上）；省份词条 32 条 / 9 KB 虽能查到，却把
@@ -427,6 +434,7 @@ python tools/upgrade_small_images.py       # 早期 360 缩略图（400px）按�
 python tools/merge_baike.py                # 并入 img_db / desc_db / long_db
 python tools/fix_remote_images.py          # 修死链图源 + 把 CDN 原图换成 720px 缩放地址
 python tools/build_covers.py               # 生成省市卡片封面 → js/cover-db.js + img/cover/
+python tools/cover_webp.py                 # 卡片封面 640 宽 WebP 变体（build_covers 会自动调；幂等）
 python tools/fetch_descriptions.py          # 补真实简介（景点 + 省市）
 python tools/fill_missing_desc.py            # 维基通道拿不到的，改走百科接口补
 python tools/build_pinyin_db.py              # 生成拼音搜索索引 → js/pinyin-db.js

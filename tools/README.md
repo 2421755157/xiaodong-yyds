@@ -29,7 +29,11 @@ tools/
 ├── baidu_retry.mjs        百科 HTML 通道低频重试（自动拉起/关闭无头浏览器）
 ├── fetch_baike.mjs        百科 HTML 通道（需无头浏览器，被风控时不可用）
 ├── build_covers.py        生成省市卡片封面库 → js/cover-db.js（34 省地标 + 354 城本城实景，按分城键取图、优先 ≥720px；
-│                          省封面可用 data/prov_cover_override.json 指定本省自有照片，跳过图搜）
+│                          省封面可用 data/prov_cover_override.json 指定本省自有照片，跳过图搜；
+│                          选完图后自动交给 cover_webp.py 出变体，导出的是变体地址）
+├── cover_webp.py          卡片封面 640 宽 WebP 变体 → img/cover/pv-*.webp（省）/ ct-*.webp（城），账本 data/cover_webp.json
+│                          （卡片 2x 屏只占 632 设备像素，原图 720~800 宽 JPEG 是纯浪费：省封面 2154→1115KB、
+│                          城市封面 30049→13993KB；原图不动，详情大图与缩略图还指着它们；幂等，--force/--dry-run）
 ├── export_db.py           导出图片库（去重 + 敏感过滤 + 死链剔除 + CDN 缩放）→ spot-images-db.js / spot-gallery-db.js
 │                          （导出后自动重跑 shard_gallery.py）
 ├── shard_gallery.py      图组库一省一片 → js/gallery-shard-*.js + gallery-shard-map.js（详情页只下一片）

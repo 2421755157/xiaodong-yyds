@@ -11,6 +11,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JS = os.path.join(ROOT, 'js')
 HTML = os.path.join(ROOT, 'index.html')
 
+# 单张卡片封面变体的体积上限。640 宽 WebP(q75) 的中位数 36KB、最大 96KB；
+# 卡到 140KB 是"这不是一张 640 宽的照片"的意思（编码参数被放大、或图源本身变了）。
+COVER_MAX_BYTES = 140 * 1024
+
 html = io.open(HTML, encoding='utf-8').read()
 html_ids = set(re.findall(r'id="([^"]+)"', html))
 # 运行期由 JS 动态创建的元素（不在 HTML 里属正常）
@@ -155,6 +159,49 @@ if os.path.exists(cover_path):
         if not os.path.exists(os.path.join(ROOT, rel.replace('/', os.sep))):
             problems.append('cover-db.js: %s 的封面文件不存在  %s' % (key, rel))
 
+    # 封面账本（tools/cover_webp.py 产出）：变体 → 原图。
+    # 城市封面的「是不是本城照片」必须回查原图 —— 变体文件名是 md5，看名字看不出来。
+    cov_manifest = {}
+    try:
+        cov_manifest = json.load(io.open(os.path.join(ROOT, 'data', 'cover_webp.json'),
+                                         encoding='utf-8'))
+    except Exception:
+        problems.append('data/cover_webp.json 读不到（跑 python tools/cover_webp.py 生成）')
+
+    def cover_src(rel):
+        """封面地址对应的原图地址；没有账本记录就认为地址本身就是原图"""
+        return (cov_manifest.get(rel) or {}).get('src') or rel
+
+    # 5a) 卡片封面必须是 640 宽 WebP 变体。
+    #   卡片在 2x 屏只占 632 设备像素，而原图是 720~800 宽的 JPEG：进站第一屏
+    #   21 张省封面 1.2MB、进省后一屏 21 张城市封面 1.5MB，是整站最重的两块。
+    #   改走变体后两块各降到约 0.6MB / 0.7MB。这条守两件事：
+    #     · cover-db.js 被别的脚本按原图 JPEG 覆写回 jpg（只要跑过旧版
+    #       build_covers 就会这样）—— 收益一夜回到解放前，还不会报任何错；
+    #     · 单张变体体积异常（编码参数被人改大、或某张图源突然变大）。
+    _not_webp, _fat, _no_meta = [], [], []
+    for key, rel in list(prov_cov.items()) + list(city_cov.items()):
+        if not rel.endswith('.webp'):
+            _not_webp.append('%s→%s' % (key, rel.rsplit('/', 1)[-1]))
+            continue
+        meta = cov_manifest.get(rel)
+        if not meta or not meta.get('src'):
+            _no_meta.append('%s→%s' % (key, rel.rsplit('/', 1)[-1]))
+            continue
+        p = os.path.join(ROOT, rel.replace('/', os.sep))
+        if os.path.exists(p) and os.path.getsize(p) > COVER_MAX_BYTES:
+            _fat.append('%s（%dKB）' % (key, os.path.getsize(p) // 1024))
+    if _not_webp:
+        problems.append('cover-db.js: %d 个封面直接引用了原图（不是 640 宽 WebP 变体）%s '
+                        '→ 跑 python tools/cover_webp.py' % (len(_not_webp), '、'.join(_not_webp[:3])))
+    if _no_meta:
+        problems.append('cover-db.js: %d 个封面在 data/cover_webp.json 里查不到原图%s '
+                        '→ 跑 python tools/cover_webp.py 补账本'
+                        % (len(_no_meta), '、'.join(_no_meta[:3])))
+    if _fat:
+        problems.append('卡片封面单张超过 %dKB：%s → 检查 tools/cover_webp.py 的 TARGET_W/QUALITY'
+                        % (COVER_MAX_BYTES // 1024, '、'.join(_fat[:3])))
+
     # 省封面分辨率：省卡与城市/景点卡同宽（2x 屏 632 设备像素），但省封面的
     # 图源是图搜结果，早年回来的一批是 400×265 缩略图，进站第一屏就能看出糊。
     # 2026-11-30 逐张核过 34 张：4 张只有 400px 上下（内蒙古/新疆/海南/西藏），
@@ -207,7 +254,9 @@ if os.path.exists(cover_path):
                             % (len(_no_cov), '、'.join(_no_cov[:3])))
         _wrong, _thin = [], []
         for _k, _rel in city_cov.items():
-            if _rel not in _own.get(_k, set()):
+            # 封面是 640 宽 WebP 变体，文件名是 md5 —— 必须回查账本里的原图地址，
+            # 否则「是不是本城景点自己的照片」这条会因改名而恒假。
+            if cover_src(_rel) not in _own.get(_k, set()):
                 _wrong.append(_k)
                 continue
             _wh = img_w(os.path.join(ROOT, _rel.replace('/', os.sep)))
