@@ -70,9 +70,6 @@ export const GALLERY_SHARD_4 = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0124dd6ebf0fa96682.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01bbf7860407710ee4.jpg"
  ],
- "日月潭（部分）": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0154567e048f133f2a.jpg"
- ],
  "淡水": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04dac4f529cc22ca7e.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t0426195e759a21cc8f.jpg"

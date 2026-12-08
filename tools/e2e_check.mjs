@@ -3197,6 +3197,52 @@ function check(name, ok, detail = '') {
   check('长城卡片标「遗址古迹」而不是「山岳」',
     wallTag.endsWith('=遗址古迹'), wallTag || '没找到长城卡片');
 
+  // 18d) 同名异物：卡面简介讲的得是这处风景，不是同名的商品/设施/人物
+  //      景点名同时是商品名、设施名、人物名时，按名字命中的词条与风景毫不相干。
+  //      12-08 全量扫了一遍：「桃花潭」拿到的是泾县出产的桃花潭酒（白酒），
+  //      「沙县」拿到的是三明沙县机场，「海伦」拿到的是海伦·凯勒的生平，
+  //      「格萨尔」拿到的是史诗《格萨尔王传》。前两条改成词条里的景区正文，
+  //      后两条与「海昏侯」（列侯爵位）、「中山纪念堂」（全球综述）一起撤稿回退手写。
+  //      这里读**页面上的文字**守门，不看库里有没有那条记录。
+  await cdp.navigate('about:blank');
+  await cdp.navigate(BASE + '#/安徽/宣城');
+  await waitFor(async () => (await cdp.eval(
+    "document.querySelectorAll('#spot-grid .spot-card').length")) >= 4, 15000);
+  const peachCard = await waitFor(async () => {
+    const o = JSON.parse(await cdp.eval(`(() => {
+      const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+        .find(x => (((x.querySelector('h4') || {}).textContent) || '').trim() === '桃花潭');
+      if (!c) return JSON.stringify({ ok: false });
+      const p = c.querySelector('.spot-body p');
+      return JSON.stringify({ ok: true, text: ((p || {}).textContent || '').trim() });
+    })()`));
+    return o.ok ? o : null;
+  }, 15000);
+  check('简介讲的是本处风景，不是同名的商品（桃花潭不再是「桃花潭酒」）',
+    !!peachCard && !/酒厂|白酒|酿酒/.test(peachCard.text) && /潭|泾县|李白/.test(peachCard.text),
+    peachCard ? `卡片简介="${peachCard.text.slice(0, 42)}"` : '桃花潭卡片没出现');
+
+  // 18e) 景点名不许带编辑记号 / 同城不许挂别处的景点
+  //      「日月潭（部分）」是写稿时标注「这条只写一部分」的记号，被当成景点名
+  //      挂到了嘉义（日月潭在南投，台中的那处才是正主），它的主图标题还是
+  //      《嘉義市區夜景鳥瞰》—— 名字和图同时对不上。整条已删除：同一个潭在
+  //      台中还有一条，留着只会让嘉义多出一处不在嘉义的景点。
+  await cdp.navigate('about:blank');
+  await cdp.navigate(BASE + '#/台湾/嘉义');
+  await waitFor(async () => (await cdp.eval(
+    "document.querySelectorAll('#spot-grid .spot-card').length")) >= 4, 15000);
+  const cyInfo = await waitFor(async () => {
+    const o = JSON.parse(await cdp.eval(`(() => JSON.stringify({
+      names: [...document.querySelectorAll('#spot-grid .spot-card h4')]
+        .map(h => (h.textContent || '').trim()),
+    }))()`));
+    return o.names.length ? o : null;
+  }, 20000);
+  check('景点名不带编辑记号、也不把别处的景点挂在名下（嘉义不再有「日月潭（部分）」）',
+    !!cyInfo && !cyInfo.names.some(n => /（部分）|\(部分\)/.test(n))
+      && !cyInfo.names.some(n => /日月潭/.test(n)),
+    cyInfo ? `嘉义 ${cyInfo.names.length} 处：${cyInfo.names.join('、')}` : '嘉义景点列表没加载');
+
   // ── 换层的焦点管理 ──────────────────────────────────────────────
   // 列表是整块重画的，被聚焦的那张卡连同 DOM 一起没了。修复前实测：
   // 在省卡上按 Enter 进市列表，焦点掉回 <body>，要连按 5 次 Tab 才碰得到第一张卡；

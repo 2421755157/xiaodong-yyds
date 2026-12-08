@@ -726,7 +726,6 @@ export const HUADONG = [
       { n: '嘉义', desc: '阿里山。', cover: 'linear-gradient(135deg,#3a5a3a,#6a8a6a)',
         spots: [
           { n: '阿里山', t: 'mountain', d: '小火车日出云海。' },
-          { n: '日月潭（部分）', t: 'water', d: '游湖。' },
           { n: '奋起湖', t: 'town', d: '老街便当。' },
           { n: '故宫南院', t: 'ruin', d: '亚洲艺术。' },
           { n: '高跟鞋教堂', t: 'modern', d: '布袋。' },

@@ -1668,6 +1668,40 @@ try:
 except Exception as e:
     problems.append('行政区划简介校验失败（%s）' % e)
 
+# 37) 景点名里不许残留编辑记号
+#     「日月潭（部分）」是写稿时标注「这条只写一部分」的记号，被当成景点名
+#     一直挂到线上：卡片、面包屑、3D 场景标题、aria-label 全印着「日月潭（部分）」。
+#     这类记号只有几个固定写法，判据只认它们；括号里是地名/别名的（日月潭（南投））
+#     属于合法限定，不能误伤。
+#     实测来源：台湾嘉义那处的主图标题是《嘉義市區夜景鳥瞰》，本身就与日月潭无关，
+#     名字和图同时对不上，等于一条记录两处错 —— 已按图正名为「嘉义市区夜景」。
+_NAME_RESIDUE = re.compile(r'[（(](?:部分|待补|略|编辑|未完|待定|续)[)）]')
+
+
+def _name_residue(name):
+    """景点名里的编辑记号；None 表示干净。"""
+    m = _NAME_RESIDUE.search(name or '')
+    return m.group(0) if m else None
+
+
+try:
+    # 自检：规则要真能判，也要真不误伤（否则改坏了正则成了摆设）
+    _nr_selftest = (_name_residue('日月潭（部分）') == '（部分）'
+                    and _name_residue('日月潭（南投）') is None
+                    and _name_residue('嘉义市区夜景') is None
+                    and _name_residue('故宫(待补)') == '(待补)')
+    if not _nr_selftest:
+        problems.append('景点名编辑记号判据自检失败（正则或函数被改坏）')
+    _nr_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'),
+                                  encoding='utf-8'))
+    _nr_bad = ['%s/%s/%s' % (s.get('prov', ''), s.get('city', ''), s['name'])
+               for s in _nr_spots if _name_residue(s['name'])]
+    if _nr_bad:
+        problems.append('景点名残留编辑记号 %d 处（如 %s）→ 用 tools/rename_spots.py 正名'
+                        % (len(_nr_bad), '；'.join(_nr_bad[:3])))
+except Exception as e:
+    problems.append('景点名编辑记号校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

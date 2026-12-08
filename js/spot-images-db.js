@@ -3435,10 +3435,6 @@ export const SPOT_IMAGES_DB = {
   "img/baike/2b5f6e65efb22e4f.jpg",
   3
  ],
- "日月潭（部分）": [
-  "img/baike/652f3d31f7a17273.jpg",
-  3
- ],
  "旺角": [
   "img/baike/0a7986901ee39527.jpg",
   3

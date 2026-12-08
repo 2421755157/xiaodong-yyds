@@ -3296,9 +3296,6 @@ export const SPOT_GALLERY_DB = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0124dd6ebf0fa96682.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01bbf7860407710ee4.jpg"
  ],
- "日月潭（部分）": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0154567e048f133f2a.jpg"
- ],
  "旺角": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01359381fc5f0ba162.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t044d83bde48e1b5f12.jpg"
