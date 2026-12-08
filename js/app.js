@@ -28,6 +28,7 @@ import { HOME_STATS } from './home-stats.js';
 import { enhanceDialogs, syncLayerInert } from './dialog.js';
 import { edgeState } from './scroll-edge.js';
 import { focusKeyFor } from './nav-focus.js';
+import { TL_PAGE, timelinePage } from './timeline.js';
 
 const $ = s => document.querySelector(s);
 
@@ -520,16 +521,24 @@ async function renderNav() {
   }
 }
 
-function renderTimeline() {
+// 首屏画一页，剩下的靠底部按钮展开。原来 slice(0,30) 是硬截断：四五十枚足迹的
+// 用户看到「共 46 枚」却只有 30 条，更早的那些既看不见也删不掉，界面也不提一句。
+let tlShown = TL_PAGE;
+
+function renderTimeline(opts) {
   const box = $('#timeline');
+  const foot = $('#tl-footer');
   const fps = store.data.footprints.slice().reverse();
   $('#fp-count').textContent = fps.length ? '共 ' + fps.length + ' 枚足迹' : '';
   if (!fps.length) {
+    tlShown = TL_PAGE;          // 删空之后重新从一页起算，下次进来不会一屏全空带个空按钮
+    foot.hidden = true;
     box.innerHTML = '<div class="tl-empty">还没有足迹。选个景点，进入 3D 漫游，按 E 留下第一枚。</div>';
     return;
   }
+  const page = timelinePage(fps.length, tlShown);
   box.innerHTML = '';
-  fps.slice(0, 30).forEach((f, idx) => {
+  fps.slice(0, page.shown).forEach((f, idx) => {
     const d = new Date(f.ts);
     const day = (d.getMonth() + 1) + '月' + d.getDate() + '日';
     const clock = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
@@ -563,6 +572,35 @@ function renderTimeline() {
       toast('已抹去「' + spotName + '」这枚足迹');
     });
     box.appendChild(item);
+  });
+
+  // 剩下的如实说出来，别让「共 46 枚」和屏幕上的 30 条打架
+  if (page.rest > 0 && foot) {
+    foot.hidden = false;
+    foot.querySelector('.tl-more-label').textContent = page.rest + ' 枚更早的足迹';
+    foot.querySelector('.tl-more').setAttribute('aria-label',
+      '展开更早的足迹，还有 ' + page.rest + ' 枚');
+  } else if (foot) {
+    foot.hidden = true;
+  }
+
+  // 点完按钮它自己就没了，焦点不能跟着掉回 <body>：交给刚补出来的那一条。
+  // 不用 preventScroll：新内容是插在按钮上方的，不滚过去用户根本看不见。
+  if (opts && opts.focusAt != null) {
+    const btns = box.querySelectorAll('.tl-del');
+    const target = btns[Math.min(opts.focusAt, btns.length - 1)];
+    if (target) target.focus();
+  }
+}
+
+// 展开更早的足迹：一次一页，展开到尽头按钮自动收起（footer 由 renderTimeline 收）
+const tlMoreBtn = $('#tl-footer .tl-more');
+if (tlMoreBtn) {
+  tlMoreBtn.addEventListener('click', () => {
+    const page = timelinePage(store.data.footprints.length, tlShown);
+    tlShown = page.next;
+    renderTimeline({ focusAt: page.shown });
+    toast('已展开更早的足迹，现在显示 ' + page.next + ' 枚');
   });
 }
 

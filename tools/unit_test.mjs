@@ -25,6 +25,7 @@ import { LONG_SHARD_OF } from '../js/long-shard-map.js';
 import { analyzeToday, moodCardAlt } from '../js/mood.js';
 import { edgeState } from '../js/scroll-edge.js';
 import { focusKeyFor } from '../js/nav-focus.js';
+import { TL_PAGE, timelinePage } from '../js/timeline.js';
 
 let passed = 0, failed = 0;
 const skipped = 0;   // 预留：将来有条件跳过的用例
@@ -1395,6 +1396,55 @@ await test('焦点落点: 缺数据不抛错', async () => {
   assert.equal(focusKeyFor(null, { level: 'prov' }), null);
   assert.equal(focusKeyFor({ level: 'spot' }, null), null);
   assert.equal(focusKeyFor({}, {}), null);
+});
+
+// ───────────── 足迹时间线：首屏一页，剩下的要能翻出来 ─────────────
+// 原实现 slice(0,30) 硬截断，第 31 枚之后既不显示也不提示，等于静默丢数据。
+await test('时间线分页: 不足一页时全显示、没有剩余', () => {
+  const p = timelinePage(12, TL_PAGE);
+  assert.equal(p.shown, 12);
+  assert.equal(p.rest, 0);
+  assert.equal(p.next, 12);
+});
+
+await test('时间线分页: 正好一页时不多不少', () => {
+  const p = timelinePage(TL_PAGE, TL_PAGE);
+  assert.equal(p.shown, TL_PAGE);
+  assert.equal(p.rest, 0);
+});
+
+await test('时间线分页: 多出 1 枚也要说出来', () => {
+  const p = timelinePage(TL_PAGE + 1, TL_PAGE);
+  assert.equal(p.shown, TL_PAGE);
+  assert.equal(p.rest, 1);
+  assert.equal(p.next, TL_PAGE + 1);
+});
+
+await test('时间线分页: 展开后不再重复给「下一页」', () => {
+  const p = timelinePage(40, TL_PAGE);
+  assert.equal(p.shown, TL_PAGE);
+  assert.equal(p.rest, 10);
+  const done = timelinePage(40, p.next);
+  assert.equal(done.shown, 40, '第二页应当一次把剩下的 10 枚补齐');
+  assert.equal(done.rest, 0);
+  assert.equal(done.next, 40, '已到底，再点也不该超过总数');
+});
+
+await test('时间线分页: 删到少于已展开条数时收紧，不出现负数', () => {
+  // 展开过两页（60）之后连删 35 枚
+  const p = timelinePage(25, 60);
+  assert.equal(p.shown, 25);
+  assert.equal(p.rest, 0);
+  assert.equal(p.next, 25);
+});
+
+await test('时间线分页: 空列表与非法输入不崩', () => {
+  const p = timelinePage(0, TL_PAGE);
+  assert.equal(p.shown, 0);
+  assert.equal(p.rest, 0);
+  const neg = timelinePage(5, -3);
+  assert.equal(neg.shown, 0, '已展开条数不会变成负数');
+  assert.equal(neg.rest, 5);
 });
 
 // ─────────────────────────── 汇总 ───────────────────────────

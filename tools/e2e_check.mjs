@@ -3441,6 +3441,55 @@ function check(name, ok, detail = '') {
     !emptyFocus.onBody && emptyFocus.tab === -1 && emptyFocus.text.startsWith('还没有足迹'),
     `焦点=.${emptyFocus.cls} tabindex=${emptyFocus.tab} 文本="${emptyFocus.text}"`);
 
+  // ── 足迹时间线：一页 30 条，第 31 枚之后要能翻出来 ──────────────
+  // 原实现 `fps.slice(0, 30)` 是硬截断，而计数照实写「共 N 枚」：攒了 40 枚的用户
+  // 屏幕上只有 30 条，更早的那些既看不见也删不掉，界面一句提示都没有。
+  await cdp.navigate(BASE);
+  await cdp.eval(`localStorage.setItem('${KEY_STORE}', JSON.stringify({
+    user:{name:'测试员',createdAt:Date.now()}, visits:{}, covers:{},
+    footprints: Array.from({length:40}, (_, i) => ({
+      id:'fp-'+i, prov:'江苏', city:'苏州', spot:'拙政园', spotName:'拙政园',
+      place:'东北街', text:'', mood:3, score:7, ts: Date.now() - i*600e3
+    }))
+  })); localStorage.removeItem('nr_last_nav');`);
+  await cdp.navigate(BASE);
+  await waitFor(async () => (await cdp.eval(
+    "document.querySelectorAll('#timeline .tl-item').length")) === 30, 15000);
+  const tlPaged = JSON.parse(await cdp.eval(`(() => {
+    const foot = document.getElementById('tl-footer');
+    return JSON.stringify({
+      items: document.querySelectorAll('#timeline .tl-item').length,
+      count: (document.getElementById('fp-count').textContent||'').trim(),
+      hidden: foot.hidden,
+      label: (foot.querySelector('.tl-more-label').textContent||'').trim(),
+      btnName: (foot.querySelector('.tl-more').getAttribute('aria-label')||'').trim(),
+    });
+  })()`));
+  check('足迹超过一页时先画 30 条，并把「还剩几枚」说出来',
+    tlPaged.items === 30 && tlPaged.count === '共 40 枚足迹'
+      && tlPaged.hidden === false && tlPaged.label.includes('10') && tlPaged.btnName.includes('10'),
+    `首屏 ${tlPaged.items} 条，计数=${tlPaged.count}，`
+      + (tlPaged.hidden ? '没有翻页入口' : `按钮「${tlPaged.label}」/ 名字「${tlPaged.btnName}」`));
+
+  const tlMore = JSON.parse(await cdp.eval(`(() => {
+    document.querySelector('#tl-footer .tl-more').click();
+    const a = document.activeElement;
+    const foot = document.getElementById('tl-footer');
+    return JSON.stringify({
+      items: document.querySelectorAll('#timeline .tl-item').length,
+      hidden: foot.hidden,
+      focusDel: a.classList.contains('tl-del'),
+      focusName: (a.getAttribute('aria-label')||'').trim(),
+      toast: (document.getElementById('toast').textContent||'').trim(),
+      onBody: a === document.body,
+    });
+  })()`));
+  check('点「还有更早的」把剩下的补齐，焦点交给新补出来的那一条',
+    tlMore.items === 40 && tlMore.hidden === true && tlMore.focusDel && !tlMore.onBody
+      && tlMore.focusName.includes('拙政园') && tlMore.toast.includes('40'),
+    `展开后 ${tlMore.items} 条，按钮=${tlMore.hidden ? '收起' : '仍在'}，`
+      + `焦点=${tlMore.onBody ? 'body' : '「' + tlMore.focusName + '」'}，提示=「${tlMore.toast}」`);
+
   // ── 展开全文的折叠状态 ────────────────────────────────────────
   // 折叠只在 CSS 上（-webkit-line-clamp），按钮文字从「展开」换成「收起」也只是
   // 视觉线索；状态没写在 aria-expanded 上，读屏用户听到的永远是同一个「展开全文」。
