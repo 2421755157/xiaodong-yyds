@@ -35,7 +35,11 @@ tools/
 │                          （卡片 2x 屏只占 632 设备像素，原图 720~800 宽 JPEG 是纯浪费：省封面 2154→1115KB、
 │                          城市封面 30049→13993KB；原图不动，详情大图与缩略图还指着它们；幂等，--force/--dry-run）
 ├── export_db.py           导出图片库（去重 + 敏感过滤 + 死链剔除 + CDN 缩放）→ spot-images-db.js / spot-gallery-db.js
-│                          （导出后自动重跑 shard_gallery.py）
+│                          （导出后自动重跑 shard_gallery.py 与 card_webp.py）
+├── card_webp.py           景点卡片主图 640 宽 WebP 变体 → img/card/<同名>.webp，账本 data/card_webp.json
+│                          （卡片图只有 170px 高却吃 800px 原图：南京一层 12 张 1101→551KB；
+│                          映射只由路径决定，前端不随包下发清单；详情大图仍用原图；
+│                          幂等，--force/--dry-run）
 ├── shard_gallery.py      图组库一省一片 → js/gallery-shard-*.js + gallery-shard-map.js（详情页只下一片）
 ├── build_thumbs.py       详情页「同城别处」的 240px 缩略图 → img/thumb/**@240.webp（幂等；
 │                          104×78 的格子不该下 800px 原图，前端规则见 js/thumb.js）

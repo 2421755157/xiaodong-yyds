@@ -1784,6 +1784,78 @@ try:
 except Exception as e:
     problems.append('坐标省界校验失败（%s）' % e)
 
+# 39) 景点卡片图必须是 640 宽 WebP 变体，且变体齐全
+#     卡片图只有 170px 高、宽 280~400 CSS px，却一直引用 800px 的 JPEG 原图
+#     （中位 84KB）：南京一层 12 张卡 930KB，比整个省网格（617KB）还重。
+#     改走 img/card/<stem>.webp 后同样的画面 -51%。前端映射只看路径
+#     （img/baike/x.jpg → img/card/x.webp），**不随包下发清单** —— 所以
+#     「变体是否齐全」只能在这里守：漏一张就是一次 404 + 退回原图（能看，但白回退）。
+#     变体被误删、被别的脚本按原图覆写、或编码参数被改大，都要在这里报出来。
+def _webp_w(path):
+    """读 WebP 宽度（VP8X / VP8 / VP8L 三种块），读不出返回 None。与 img_w 一样不依赖 Pillow。"""
+    try:
+        with open(path, 'rb') as f:
+            head = f.read(64)
+    except OSError:
+        return None
+    if head[:4] != b'RIFF' or head[8:12] != b'WEBP':
+        return None
+    ck = head[12:16]
+    if ck == b'VP8X' and len(head) >= 30:
+        return 1 + int.from_bytes(head[24:27], 'little')
+    if ck == b'VP8 ' and len(head) >= 28:
+        return struct.unpack('<H', head[26:28])[0] & 0x3FFF
+    if ck == b'VP8L' and len(head) >= 25:
+        return 1 + (head[21] | ((head[22] & 0x3F) << 8))
+    return None
+
+
+try:
+    cw_imgs = js_obj(os.path.join(JS, 'spot-images-db.js'), 'SPOT_IMAGES_DB')
+    cw_ledger_path = os.path.join(ROOT, 'data', 'card_webp.json')
+    cw_ledger = json.load(io.open(cw_ledger_path, encoding='utf-8')) if os.path.exists(cw_ledger_path) else {}
+    if not cw_ledger:
+        problems.append('data/card_webp.json 读不到（跑 python tools/card_webp.py 生成）')
+    cw_missing, cw_stale, cw_fat, cw_nowebp = [], [], [], []
+    cw_seen = set()
+    for v in cw_imgs.values():
+        u = v[0] if isinstance(v, list) else None
+        if not (isinstance(u, str) and u.startswith('img/baike/') and u.endswith('.jpg')):
+            continue
+        rel = 'img/card/' + os.path.basename(u)[:-4] + '.webp'
+        if rel in cw_seen:
+            continue
+        cw_seen.add(rel)
+        abs_p = os.path.join(ROOT, rel.replace('/', os.sep))
+        if not os.path.exists(abs_p):
+            cw_missing.append(u)
+            continue
+        meta = cw_ledger.get(rel)
+        if not meta or meta.get('src') != u:
+            cw_stale.append(rel)
+        w = _webp_w(abs_p)
+        if w is None or w > 640:
+            cw_nowebp.append('%s(%s)' % (rel, w))
+        n = os.path.getsize(abs_p)
+        # 90KB 是编码目标；少数满屏细节的照片（密林、石壁）到 q48 仍压不下去，
+        # 2026-12-09 实测最大 120KB（1 张）。守 130KB 是"这不是按 640/q70 编出来的"。
+        if n > 130 * 1024:
+            cw_fat.append('%s %dKB' % (rel, n // 1024))
+    if cw_missing:
+        problems.append('卡片图缺 WebP 变体 %d 张（如 %s）→ python tools/card_webp.py'
+                        % (len(cw_missing), '、'.join(cw_missing[:3])))
+    if cw_stale:
+        problems.append('卡片变体在账本里对不上源图 %d 张（如 %s）→ python tools/card_webp.py --force'
+                        % (len(cw_stale), '、'.join(cw_stale[:3])))
+    if cw_nowebp:
+        problems.append('卡片变体宽度超过 640 或不是 WebP %d 张（如 %s）'
+                        % (len(cw_nowebp), '、'.join(cw_nowebp[:3])))
+    if cw_fat:
+        problems.append('卡片变体单张超过 130KB %d 张（如 %s）→ 检查 TARGET_W/QUALITY'
+                        % (len(cw_fat), '、'.join(cw_fat[:3])))
+except Exception as e:
+    problems.append('卡片图变体校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

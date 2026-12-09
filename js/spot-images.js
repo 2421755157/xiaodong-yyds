@@ -106,6 +106,24 @@ export function getSpotCover(spotName, provName, type, key) {
   return placeholder(spotName, type);
 }
 
+// ── 卡片专用：主图的 640 宽 WebP 变体（详情页大图仍用原图）──
+// 卡片图只有 170px 高、宽 280~400 CSS px，却一直引用 800px 的 JPEG 原图
+// （中位 84KB）。南京一层 12 张卡就是 930KB，比整个省网格还重。
+// 变体由 tools/card_webp.py 生成，路径只由源路径决定（img/baike/x.jpg →
+// img/card/x.webp），所以前端不需要随包下发映射表。
+// 只认本地主图：自选封面（data:/blob:）与运行时补搜的外链（360 CDN 已按
+// /dr/720_720_/ 缩过）原样返回，不做二次加工。
+export function cardVariant(url) {
+  if (!url || typeof url !== 'string') return url;
+  if (!url.startsWith('img/baike/') || !url.endsWith('.jpg')) return url;
+  return 'img/card/' + url.slice('img/baike/'.length, -4) + '.webp';
+}
+
+/** 卡片封面：能走变体就走变体，否则原样返回（调用方用 robustImg 兜底回原图） */
+export function getSpotCardCover(spotName, provName, type, key) {
+  return cardVariant(getSpotCover(spotName, provName, type, key));
+}
+
 // ── 同步：图集（详情弹窗，count 张）──
 // ── 补充图组：按省分片懒加载（292KB 整库 → 单片 1~16KB，见 gallery-shard.js）──
 // 以前这里整库 import：打开一处景点要下完 1873 处景点的图组，只为图集第 2/3 格。

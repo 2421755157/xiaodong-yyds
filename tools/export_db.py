@@ -104,6 +104,11 @@ def main():
     gal_files = shard_gallery.write()
     gal_shards = sum(1 for p in gal_files if 'gallery-shard-map' not in p)
 
+    # 主图换了/新增了，卡片用的 640 宽 WebP 变体也要跟着补，否则那个景点的卡片
+    # 会退回 800px 原图（能看，但白吃 84KB）。工具是幂等的：没变化时只做存在性检查。
+    import card_webp
+    card_webp.main()
+
     print('主图库 %d 条，置信分布 %s' % (len(data), dict(Counter(v[1] for v in data.values()))))
     print('图组库 %d 处；过滤/去重 %d 条；不导出 %d 条（重名裸名键 / 敏感图）'
           % (len(gallery), cleaned, dropped))

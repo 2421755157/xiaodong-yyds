@@ -344,6 +344,14 @@
 1127 KB → 530 KB**。原图一张没动 —— 景点详情大图与 240px 缩略图生成还指着它们；
 取不到图时 `wireCover` 的 onerror 退成渐变底 + 地名，不会破版。
 
+**景点卡片主图**同理：卡片图只有 170px 高（宽 280~400 CSS px），原来直接吃 800px
+主图（中位 84 KB）。现在指向 `img/card/<同名>.webp` 的 640 宽变体
+（`tools/card_webp.py`，q70；极少数满屏细节的会逐级降质，目标 90 KB，实测最大 120 KB）：
+**南京一层 12 张卡 1101 KB → 551 KB（-50%）**，进市那一屏整页 1010 KB → 555 KB。
+映射只由路径决定（`img/baike/x.jpg` → `img/card/x.webp`），前端不随包下发清单；
+详情弹窗大图、图集、3D 看板仍用原图；变体取不到时 `robustImg` 退回原图，不留空框。
+
+
 省市两级的文案都来自 `js/data/*.js` 里手写的那一句，**没有省市简介库**。
 维基省市词条曾经导出过：城市词条 348 条 / 94 KB 从来没上过屏（`cityDesc` 查的是
 `p:省|市`，库里是 `c:省|市`，前缀对不上）；省份词条 32 条 / 9 KB 虽能查到，却把
@@ -441,7 +449,7 @@ python tools/fetch_descriptions.py          # 补真实简介（景点 + 省市�
 python tools/fill_missing_desc.py            # 维基通道拿不到的，改走百科接口补
 python tools/build_pinyin_db.py              # 生成拼音搜索索引 → js/pinyin-db.js
 python tools/fetch_images.py --mode gallery --limit 500   # 补景点照片（Wikimedia，备用）
-python tools/export_db.py                   # 导出前端静态库（图组顺带按省切 34 片）
+python tools/export_db.py                   # 导出前端静态库（图组按省切 34 片；顺带补卡片图变体）
 node   tools/build_home_stats.mjs            # 生成首页统计常量（导出之后跑，顺序不能反）
 python tools/fetch_long_desc.py              # 导出历史沿革长介绍（按省分 34 片）
 python tools/fetch_panorama.py               # 抓真实全景图（球面/宽幅）

@@ -268,6 +268,8 @@ function check(name, ok, detail = '') {
       // 简介分片同理：只在「搜索不等整库」那条用例里把请求扣住不放，
       // 用来证明名称命中不依赖这 570KB。
       { urlPattern: '*spot-desc-shard-*', requestStage: 'Request' },
+      // 景点卡片图变体（640 宽 WebP）：只在「变体取不到要退回原图」那条用例里掐断。
+      { urlPattern: '*img/card/*', requestStage: 'Request' },
     ],
   });
   let longBlockIdx = null;   // 要掐断的分片号（掐一次后自动清空）
@@ -286,6 +288,9 @@ function check(name, ok, detail = '') {
   let descHold = false;
   let descReqSeen = 0;
   const descHeld = [];
+  // 卡片图变体：cardBlock 期间全部判失败，用来验证"变体取不到时退回原图"。
+  let cardBlock = false;
+  let cardFailHits = 0;
   cdp.onFetch = async (params) => {
     try {
       const url = params.request.url || '';
@@ -293,6 +298,17 @@ function check(name, ok, detail = '') {
       if (/spot-desc-shard-\d+\.js/.test(url)) {
         descReqSeen++;
         if (descHold) { descHeld.push(params.requestId); return; }
+        await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
+        return;
+      }
+      if (/\/img\/card\//.test(url)) {
+        if (cardBlock) {
+          cardFailHits++;
+          await cdp.send('Fetch.failRequest', {
+            requestId: params.requestId, errorReason: 'ConnectionReset',
+          });
+          return;
+        }
         await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
         return;
       }
@@ -3590,6 +3606,75 @@ function check(name, ok, detail = '') {
     cityGridOk && cityCoverBudget.n >= 10
       && cityCoverBudget.webp === cityCoverBudget.n && cityCoverBudget.avg <= 45,
     `${cityCoverBudget.webp}/${cityCoverBudget.n} 张 WebP，合计 ${cityCoverBudget.total}KB，均值 ${cityCoverBudget.avg}KB`);
+
+
+  // 19c) 景点卡片图：同样走 640 宽 WebP 变体，详情页大图仍是原图。
+  //      卡片图在页面上只有 170px 高（宽 280~400 CSS px），却一直引用 800px
+  //      的 JPEG 原图。南京一层 12 张卡 930KB，比整个省网格（617KB）还重。
+  //      两条一起守：卡片必须用变体（字节真的降下来），详情页必须还是原图
+  //      （别为了省字节把弹窗里的大图也换糊了）。
+  await cdp.navigate(BASE.replace(/\/$/, '') + '#/' + encodeURIComponent('江苏')
+    + '/' + encodeURIComponent('南京'));
+  await waitFor(async () => (await cdp.eval(
+    "document.querySelectorAll('.spot-card .spot-cover img[src]').length")) >= 10, 10000);
+  const spotCardBudget = JSON.parse(await cdp.eval(`(async () => {
+    const srcs = [...new Set([...document.querySelectorAll('.spot-card .spot-cover img')]
+      .map(i => i.getAttribute('src')).filter(Boolean))];
+    const size = s => fetch(s).then(r => r.ok ? r.blob() : null)
+      .then(b => (b ? b.size : 0)).catch(() => 0);
+    const cardSizes = await Promise.all(srcs.map(size));
+    const isCard = s => s.indexOf('img/card/') === 0 && s.slice(-5) === '.webp';
+    const origs = srcs.map(s => (isCard(s)
+      ? 'img/baike/' + s.slice(9).replace(/\.webp$/, '.jpg') : s));
+    const origSizes = await Promise.all(origs.map(size));
+    const sum = a => a.reduce((x, y) => x + y, 0);
+    return JSON.stringify({
+      n: srcs.length,
+      webp: srcs.filter(isCard).length,
+      total: Math.round(sum(cardSizes) / 1024),
+      origTotal: Math.round(sum(origSizes) / 1024),
+      avg: srcs.length ? Math.round(sum(cardSizes) / srcs.length / 1024) : 0,
+    });
+  })()`));
+  check('景点卡片图是 640 宽 WebP 变体（进市那一屏不再整屏拉原图）',
+    spotCardBudget.n >= 10 && spotCardBudget.webp === spotCardBudget.n
+      && spotCardBudget.avg <= 55 && spotCardBudget.total < spotCardBudget.origTotal * 0.7,
+    `${spotCardBudget.webp}/${spotCardBudget.n} 张 WebP，合计 ${spotCardBudget.total}KB`
+      + `（原图 ${spotCardBudget.origTotal}KB，-${Math.round((1 - spotCardBudget.total
+        / Math.max(1, spotCardBudget.origTotal)) * 100)}%），均值 ${spotCardBudget.avg}KB`);
+
+  await cdp.eval("document.querySelector('.spot-card').click()");
+  const openedDetail = await waitFor(() => cdp.eval(
+    "(() => { const m = document.getElementById('intro-modal');"
+    + " const i = m && m.querySelector('#intro-cover img');"
+    + " return m && !m.hidden && i ? i.getAttribute('src') : ''; })()"), 12000);
+  check('详情页大图仍用原图（卡片降质没有波及弹窗封面）',
+    !!openedDetail && /^img\/baike\/.+\.jpg$/.test(openedDetail),
+    openedDetail ? '封面=' + openedDetail : '详情未打开');
+
+  // 19d) 变体取不到时要退回原图，而不是留一个空框。
+  //      常见场景：线上 Pages 还在上一版缓存里、变体被误删、图床抽风。
+  //      这里把所有 img/card/* 判失败，换一座城市重新渲染，卡片图应改指 img/baike/*.jpg。
+  cardBlock = true;
+  const hitsBefore = cardFailHits;
+  await cdp.navigate(BASE.replace(/\/$/, '') + '#/' + encodeURIComponent('江苏')
+    + '/' + encodeURIComponent('苏州'));
+  const fellBack = await waitFor(async () => {
+    const r = await cdp.eval(`(() => {
+      const imgs = [...document.querySelectorAll('.spot-card .spot-cover img')];
+      const real = imgs.filter(i => (i.getAttribute('src') || '').indexOf('img/baike/') === 0);
+      return JSON.stringify({ n: imgs.length, back: real.length,
+        decoded: real.filter(i => i.complete && i.naturalWidth > 0).length });
+    })()`);
+    const v = JSON.parse(r);
+    return v.back >= 4 && v.decoded >= 4 ? r : null;
+  }, 15000);
+  const fb = fellBack ? JSON.parse(fellBack) : null;
+  check('卡片图变体取不到时退回原图（不留空框）',
+    !!fb && cardFailHits > hitsBefore && fb.decoded >= 4,
+    fb ? `退回原图 ${fb.back}/${fb.n} 张，解出 ${fb.decoded} 张，掐断 ${cardFailHits - hitsBefore} 次`
+      : `掐断 ${cardFailHits - hitsBefore} 次后仍未退回原图`);
+  cardBlock = false;
 
   console.log('\n通过 ' + results.filter(r => r.ok).length + '/' + results.length);
   const failed = results.filter(r => !r.ok);

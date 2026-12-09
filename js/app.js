@@ -14,7 +14,7 @@ import { loadThreeRuntime, loadPanorama, warmUpThree } from './three-loader.js';
 import { analyzeToday, drawMoodCard, moodCardAlt } from './mood.js';
 import { FORTUNES, greetingFor, SPOT_MEMES, expandDesc, pickN, spotDescKey, pickSpotDesc,
          pickCoord, pickBySpotKey } from './lexicon.js';
-import { getSpotImages, getSpotCover, galleryReady, ensureGallery,
+import { getSpotImages, getSpotCover, getSpotCardCover, galleryReady, ensureGallery,
          loadSpotImages, spotImagesReady } from './spot-images.js';
 import { streetViewFor, hasStreetView, POIID_DB } from './streetview.js';
 import { staticMapUrl, hasStaticMap, MAP_VIEWS, mapViewByKey, baiduMapLink } from './staticmap.js';
@@ -486,10 +486,15 @@ async function renderNav() {
       const img = card.querySelector('img');
       markLoading(img);
       const custom = store.getCover(nav.prov.n + nav.city.n + s.n) || store.getCover(nav.city.n + s.n);
-      const coverUrl = custom || getSpotCover(s.n, nav.prov.n, s.t, SPOT_KEY.get(s));
+      const full = custom || getSpotCover(s.n, nav.prov.n, s.t, SPOT_KEY.get(s));
+      // 卡片图只有 170px 高，没必要吃 800px 的原图（中位 84KB）：
+      // 走 640 宽 WebP 变体（tools/card_webp.py），整层卡片图约 -46%。
+      // 变体取不到时 robustImg 回落原图 —— 旧版 Pages 缓存 / 变体被误删都只是
+      // 多一次请求，不会留空框。自选封面（用户自己的图）不做二次加工。
+      const coverUrl = custom ? full : getSpotCardCover(s.n, nav.prov.n, s.t, SPOT_KEY.get(s));
       img.setAttribute('data-src', coverUrl);
       img.src = coverUrl;
-      robustImg(img, () => { img.style.display = 'none'; });
+      robustImg(img, () => { img.style.display = 'none'; }, coverUrl === full ? '' : full);
       img.addEventListener('load', () => { img.style.display = 'block'; card.querySelector('.cover-glyph').style.display = 'none'; });
       if (i < 4) { img.loading = 'eager'; img.setAttribute('fetchpriority', 'high'); }
     });
@@ -1110,13 +1115,20 @@ function imgFallbacks(u) {
   }
   return list;
 }
-function robustImg(img, onFail) {
+function robustImg(img, onFail, fallback) {
   if (!img) return;
   const src = img.getAttribute('data-src') || img.src;
   const chain = imgFallbacks(src);
   let step = 0;
+  let triedFallback = false;
   img.addEventListener('error', () => {
     if (step < chain.length) { img.src = chain[step++]; return; }
+    // 变体（640 宽 WebP）取不到时退回原图：卡片图不因为一张小副本缺失就消失
+    if (!triedFallback && fallback && fallback !== src) {
+      triedFallback = true;
+      img.src = fallback;
+      return;
+    }
     if (onFail) onFail();
   });
 }

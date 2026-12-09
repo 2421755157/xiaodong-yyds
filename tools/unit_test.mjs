@@ -293,6 +293,41 @@ await test('getSpotImages: 图库就绪后返回真实照片而非占位图', ()
   assert.ok(!imgs[0].startsWith('data:'), '故宫应有真实照片，实际：' + imgs[0].slice(0, 60));
 });
 
+// ─────────── 卡片图走 640 宽 WebP 变体（本轮）───────────
+// 卡片 170px 高，却一直引用 800px JPEG 原图（中位 84KB）。映射只由路径决定，
+// 前端不随包下发清单，所以「映射规则」和「变体真的存在」必须各守一道。
+await test('卡片变体: img/baike/x.jpg → img/card/x.webp', () => {
+  assert.equal(si.cardVariant('img/baike/abc123.jpg'), 'img/card/abc123.webp');
+  assert.equal(si.cardVariant('img/baike/ABC_def-1.jpg'), 'img/card/ABC_def-1.webp');
+});
+
+await test('卡片变体: 自选封面/外链/占位图原样返回', () => {
+  const keep = [
+    'data:image/svg+xml;charset=utf8,%3Csvg%3E',
+    'blob:http://127.0.0.1:8765/abcd',
+    'https://p0.ssl.qhimgs1.com/dr/720_720_/t01ae465b0dd593bcf0.jpg',
+    'img/cover/pv-7d0dd0d1312c36a8.webp',
+    'img/thumb/baike/3795369fa3747bc5@240.webp',
+  ];
+  for (const u of keep) assert.equal(si.cardVariant(u), u, '不该加工：' + u);
+  assert.equal(si.cardVariant(''), '');
+  assert.equal(si.cardVariant(null), null);
+});
+
+await test('卡片变体: 真实景点的卡片图确实指向已生成的变体文件', () => {
+  const cases = [
+    ['故宫', '北京', 'ruin', '故宫'],
+    ['西湖', '浙江', 'water', '浙江|杭州|西湖'],
+    ['拙政园', '江苏', 'garden', '江苏|苏州|拙政园'],
+  ];
+  for (const [name, prov, type, key] of cases) {
+    const card = si.getSpotCardCover(name, prov, type, key);
+    assert.ok(card.startsWith('img/card/'), name + ' 的卡片图应走变体，实际：' + card);
+    const abs = new URL('../' + card, import.meta.url);
+    assert.ok(statSync(abs).size > 0, '变体文件应是存在且非空的：' + card);
+  }
+});
+
 // ───────────────────── lcsLen 相关性算法 ─────────────────────
 // lcsLen 未导出，用 relevanceOf 的行为间接验证：找不到的应返回 0
 
