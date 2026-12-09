@@ -10,6 +10,9 @@ import io, json, os, re, struct, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JS = os.path.join(ROOT, 'js')
 HTML = os.path.join(ROOT, 'index.html')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import geo_bounds  # noqa: E402  （省界外包框，audit_coords 共用一份）
 
 # 单张卡片封面变体的体积上限。640 宽 WebP(q75) 的中位数 36KB、最大 96KB；
 # 卡到 140KB 是"这不是一张 640 宽的照片"的意思（编码参数被放大、或图源本身变了）。
@@ -409,7 +412,7 @@ except Exception as e:
 #     小地图拿到的坐标一旦出了国境，用户看到的就是"景点在哈萨克斯坦"。
 #     Photon 是 OSM 数据，同名地点遍布全球（「龙泉寺」「南山」都有境外条目），
 #     抓取时做了省份校验，这里再守一道数据出口。
-COORD_SOURCES = {'wiki', 'wikidata', 'osm'}
+COORD_SOURCES = {'wiki', 'wikidata', 'osm', 'osm-fix'}
 try:
     cd_src = io.open(os.path.join(JS, 'coords-db.js'), encoding='utf-8').read()
     cd_head = cd_src.index('export const COORD_DB')
@@ -1750,6 +1753,35 @@ try:
                         % (len(_nr_bad), '；'.join(_nr_bad[:3])))
 except Exception as e:
     problems.append('景点名编辑记号校验失败（%s）' % e)
+
+# 38) 坐标必须落在本职省级行政区界内
+#     第 10 项只守"在国境之内"：坐标跑到内蒙古，对「江苏南通的狼山」来说照样在国境内，
+#     巡检一声不响，用户点开小地图看到的是戈壁。2026-12-09 用省界外包框量了一遍，
+#     817 条坐标里 31 条标在别的省（「天池」在朝鲜、「墨江」在蒙古、「太平街」在南京），
+#     另有 4 条查不到本省市同名地点，已删坐标改走"没有图"的降级路径。
+try:
+    _cb_src = io.open(os.path.join(JS, 'coords-db.js'), encoding='utf-8').read()
+    _cb_head = _cb_src.index('export const COORD_DB')
+    _cb_db = json.loads(_cb_src[_cb_src.index('{', _cb_head):_cb_src.rindex('}') + 1])
+    _cb_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'), encoding='utf-8'))
+    _cb_bad, _cb_known = [], set()
+    for s in _cb_spots:
+        k3 = '%s|%s|%s' % (s['prov'], s['city'], s['name'])
+        v = _cb_db.get(k3) or _cb_db.get(s['name'])
+        if not v:
+            continue
+        _cb_known.add(s['prov'])
+        if not geo_bounds.inside(s['prov'], v[0], v[1]):
+            _cb_bad.append('%s/%s/%s(%.2f,%.2f)' % (s['prov'], s['city'], s['name'], v[0], v[1]))
+    if _cb_bad:
+        problems.append('坐标标在本省界外 %d 处（如 %s）→ python tools/audit_coords.py --fix'
+                        % (len(_cb_bad), '、'.join(_cb_bad[:3])))
+    _cb_nobox = sorted(_cb_known - set(geo_bounds.BOX))
+    if _cb_nobox:
+        problems.append('有坐标的省份没在 geo_bounds.BOX 里登记 %s（新省份要补外接矩形）'
+                        % '、'.join(_cb_nobox[:5]))
+except Exception as e:
+    problems.append('坐标省界校验失败（%s）' % e)
 
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:

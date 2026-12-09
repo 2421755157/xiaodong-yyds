@@ -591,7 +591,7 @@ await test('坐标库: 每条都是 [经度, 纬度, 来源]', async () => {
   const { COORD_DB } = await import('../js/coords-db.js');
   const bad = Object.entries(COORD_DB).filter(([, v]) => !(Array.isArray(v) && v.length >= 3
     && typeof v[0] === 'number' && typeof v[1] === 'number'
-    && ['wiki', 'wikidata', 'osm'].includes(v[2]))).map(([k]) => k);
+    && ['wiki', 'wikidata', 'osm', 'osm-fix'].includes(v[2]))).map(([k]) => k);
   assert.deepEqual(bad, [], '结构不对的条目：' + bad.slice(0, 5).join('、'));
 });
 
