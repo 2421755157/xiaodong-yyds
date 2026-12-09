@@ -3223,6 +3223,56 @@ function check(name, ok, detail = '') {
     qsHist ? `简介「${(qsHist.desc || '').slice(0, 24)}…」沿革 ${(qsHist.hist || '').length} 字`
            : '详情没打开');
 
+  // 18c) 历史沿革不能是境外的同名事物
+  //      维基按标题给正文，景点名与境外事物同名就串味：常德「诗墙」挂的是荷兰
+  //      莱顿的诗墙（「莱顿市」「特根-贝尔德基金会」），抚州「梦湖」挂的是月球
+  //      月海（Lacus Somniorum），烟台「长岛」挂的是纽约长岛（冰川堆积、威斯康星
+  //      冰期）。首句闸门只读 80 字、只认「位于/是 + 国名」，这类开篇全放行。
+  //      裁定表 data/long_subject_judge.json 里：诗墙/梦湖整条撤稿，长岛换成
+  //      「长岛县」。这里读**页面上的文字**守门。
+  //      撤稿的两处「没有沿革」与「分片还没到」外观相同，所以等本省长介绍分片
+  //      真的发出请求之后再读，并且给一个 2.5s 的有界静置（等到就算，等不到按
+  //      「本来就没有」处理）；长岛是换稿，直接等正文出现，不存在歧义。
+  const HIST_CASES = [
+    { path: '#/湖南/常德', name: '诗墙', bad: /莱顿|荷兰|特根|西班牙语诗歌/, good: /常德|沅江|诗墙/ },
+    { path: '#/江西/抚州', name: '梦湖', bad: /月海|月球|Lacus|陨石坑/, good: /抚州|梦湖|湖/ },
+    { path: '#/山东/烟台', name: '长岛', bad: /美洲|威斯康星|冰川堆积|纽约/, good: /长岛|烟台|山东/, mustHave: true },
+  ];
+  for (const hc of HIST_CASES) {
+    await cdp.navigate('about:blank');
+    await cdp.navigate(BASE + hc.path);
+    await waitFor(async () => (await cdp.eval(
+      "document.querySelectorAll('#spot-grid .spot-card').length")) >= 3, 20000);
+    const netFrom = cdp.net.length;
+    const hcClicked = await cdp.eval(`(() => {
+      const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+        .find(x => (((x.querySelector('h4') || {}).textContent) || '').trim() === ${JSON.stringify(hc.name)});
+      if (c) c.click();
+      return !!c;
+    })()`);
+    const hcT0 = Date.now();
+    const hcDet = hcClicked ? await waitFor(async () => {
+      const o = JSON.parse(await cdp.eval(`(() => {
+        const m = document.getElementById('intro-modal');
+        if (!m || m.hidden) return JSON.stringify({ open: false });
+        return JSON.stringify({
+          open: true,
+          hist: ((document.getElementById('hist-text') || {}).textContent || '').trim(),
+        });
+      })()`));
+      if (!o.open) return null;
+      if (o.hist) return o;
+      // 没有正文：等长介绍分片确实请求过，再给 2.5s 让渲染落地，之后按「本来就没有」算
+      const asked = cdp.net.slice(netFrom).some(u => /long-db-/.test(u));
+      return asked && Date.now() - hcT0 > 2500 ? o : null;
+    }, 20000) : null;
+    const hcHist = (hcDet && hcDet.hist) || '';
+    check(`历史沿革讲的是本地这一处，不是境外的同名事物（${hc.name}）`,
+      !!hcDet && !hc.bad.test(hcHist)
+        && (hc.mustHave ? hc.good.test(hcHist) : (!hcHist || hc.good.test(hcHist))),
+      hcDet ? `沿革 ${hcHist.length} 字：${hcHist.slice(0, 28)}` : '详情没打开');
+  }
+
   // 长城在 3D 里该走遗址模板：标签跟着类型走，名字里带长城的不许再是「山岳」。
   await cdp.navigate('about:blank');
   await cdp.navigate(BASE + '#/北京/北京');

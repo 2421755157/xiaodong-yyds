@@ -94,6 +94,11 @@ def _own_region(text, city, prov):
     return bool(pb and pb in text)
 
 
+def own_region(text, city, prov):
+    """同上，公开名字：抓取管线、清洗工具、巡检三处都要用它判「本地证据」"""
+    return _own_region(text, city, prov)
+
+
 def mismatch(text, city, prov):
     """返回错位原因；None 表示这段话没有明显地域冲突。"""
     if not text:
@@ -148,6 +153,69 @@ def rail_subject(text):
     head = text[:_RAIL_HEAD_LEN]
     if _RAIL_HINT.search(head) and _RAIL_LINE.search(head):
         return '轨道线路词条（讲的是同名的地铁/铁路线）'
+    return None
+
+
+# ═══ 全文讲的其实是境外的同名事物（人工复核信号）═══
+# mismatch() 只看首句 80 字，判据是「位于/是 + 国名」这类定位句式。长介绍偏偏
+# 不这么写：纽约长岛的开篇是「从地质学的角度看，长岛是两条冰川堆积物」，
+# 美国大峡谷的开篇是「1979 年大峡谷被列入世界遗产」，抚州「梦湖」直接配上了
+# 月球上的月海（Lacus Somniorum），常德「诗墙」配的是荷兰莱顿的诗墙，
+# 西藏「鲁朗」配的是法国杜省的同名市镇（Roulans）。这些正文一个字都不提本地，
+# 却也一个字不落地绕过了首句闸门 —— 详情页于是挂上一段异国史。
+#
+# 为什么不直接当闸门判死：合法的边境/涉外写法满地都是，而它们同样不提省名
+# （「图们江：上游是中华人民共和国与朝鲜的界河」「赤嵌楼前身为荷兰殖民时期
+# 兴建的普罗民遮城」「瑞穗牧场引入荷兰种乳牛」）。按「不提本省市 + 出现国名」
+# 一刀切，1428 条里要误杀 25 条正经正文 —— 比对错更糟。
+# 所以这里只产出**候选**（返回可疑原因），由 data/long_subject_judge.json
+# 逐条裁定（keep / refetch / drop）；巡检第 40 项规定「每个候选都必须有裁定」，
+# 新抓进来的条文一旦落进候选集又没裁定，巡检就红 —— 既不会误杀，也不会漏网。
+# 信号只取三个高置信维度：
+#   1) 天体（月海/月面坐标/陨石坑…）—— 景区不可能在月面上；
+#   2) 开头 200 字里出现境外国名（大峡谷、腾格里、康定都在这个窗口内）；
+#   3) 只属于境外的地名（伦敦/莱顿/杜省/科罗拉多/美洲…）—— 有些词条整篇
+#      不说国名，只说城市（「1851 年在伦敦举行」）。
+FOREIGN_HEAD_LEN = 200
+_ASTRONOMY = re.compile(r'月海|月面坐标|月球正面|陨石坑|月溪')
+_FOREIGN_PLACES = (
+    '伦敦', '巴黎', '纽约', '华盛顿', '洛杉矶', '旧金山', '芝加哥', '波士顿',
+    '西雅图', '拉斯维加斯', '东京', '大阪', '京都', '首尔', '莫斯科', '圣彼得堡',
+    '柏林', '罗马', '威尼斯', '佛罗伦萨', '雅典', '马德里', '巴塞罗那', '里斯本',
+    '阿姆斯特丹', '布鲁塞尔', '维也纳', '苏黎世', '日内瓦', '慕尼黑', '法兰克福',
+    '斯德哥尔摩', '哥本哈根', '奥斯陆', '赫尔辛基', '华沙', '布拉格', '布达佩斯',
+    '基辅', '悉尼', '墨尔本', '温哥华', '多伦多', '开罗', '迪拜', '新德里',
+    '孟买', '曼谷', '河内', '吉隆坡', '雅加达', '马尼拉', '莱顿', '贝桑松',
+    '杜省', '科罗拉多', '威斯康星', '加利福尼亚', '佛罗里达', '德克萨斯',
+    '曼哈顿', '夏威夷', '阿拉斯加', '美洲', '阿尔卑斯', '泰晤士', '多瑙河',
+    '莱茵河', '地中海', '尼罗河', '富士山', '好莱坞', '华尔街',
+)
+_FOREIGN_PLACE = re.compile('(' + '|'.join(_FOREIGN_PLACES) + ')')
+
+
+def foreign_signal(text, places):
+    """正文像不像在讲境外/天体的同名事物？返回可疑原因；None 表示没有信号。
+
+    这是**复核信号**，不是判决：调用方（audit_long_subject.py 与巡检第 40 项）
+    拿到原因后必须去 data/long_subject_judge.json 找对应裁定。
+
+    places  该名字对应的 [(prov, city), ...]（与 long_reject 一致：
+            重名景点只要有一处对得上就没有信号）
+    """
+    if not text or not places:
+        return None
+    if any(_own_region(text, c, p) for p, c in places):
+        return None
+    head = text[:FOREIGN_HEAD_LEN]
+    m = _ASTRONOMY.search(head)
+    if m:
+        return '像天体的同名对象（%s），全文未提本地' % m.group(0)
+    m = _FOREIGN.search(head)
+    if m:
+        return '像境外的同名事物（%s），全文未提本地' % m.group(1)
+    m = _FOREIGN_PLACE.search(head)
+    if m:
+        return '像境外的同名地名（%s），全文未提本地' % m.group(1)
     return None
 
 

@@ -1856,6 +1856,40 @@ try:
 except Exception as e:
     problems.append('卡片图变体校验失败（%s）' % e)
 
+# 40) 长介绍讲的必须是本地这一处，不是境外的同名事物
+#     维基按标题给正文，景点名与境外事物同名就串味：常德「诗墙」拿到荷兰莱顿的
+#     诗墙、抚州「梦湖」拿到月球月海、烟台「长岛」拿到纽约长岛、河池「水晶宫」
+#     拿到 1851 年伦敦的水晶宫、榆林「波浪谷」拿到美国犹他州的 The Wave。
+#     首句闸门（mismatch，只看 80 字、只认「位于/是 + 国名」）对这类开篇全放行。
+#     判定拆两层：place_guard.foreign_signal 出候选（会误报边境/涉外题材），
+#     data/long_subject_judge.json 逐条裁定。这条守三件事：
+#       ① 信号本身没被改坏（正例必须报、有本地证据的反例必须不报）；
+#       ② 候选集里没有漏审的条目（新抓的条文进来就得有人裁定）；
+#       ③ 已裁定的确实落地了（refetch 的换稿到位、drop 的撤掉了且记了拉黑理由）。
+try:
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    from place_guard import foreign_signal                        # noqa: E402
+    import audit_long_subject as _als                             # noqa: E402
+    _fs_pos = (
+        foreign_signal('1979年大峡谷被列入世界遗产。目前由美国大峡谷国家公园管理。',
+                       [('海南', '五指山')])
+        and foreign_signal('梦湖是位于月球正面东北部最大的月海，月面坐标38.0°N 29.9°E。',
+                           [('江西', '抚州')])
+        and foreign_signal('诗墙项目部分由莱顿市的基金会资助。', [('湖南', '常德')])
+    )
+    # 反例：正文里有本地证据，同一段提到日本也不算境外题材
+    _fs_neg = foreign_signal('卢沟桥位于北京市丰台区，1937年日本在此发动全面侵华战争。',
+                             [('北京', '北京')])
+    if not (_fs_pos and not _fs_neg):
+        problems.append('长介绍境外题材判定自检失败 —— 信号已失效')
+    _lg_bad = _als.violations()
+    if _lg_bad:
+        problems.append('长介绍主体裁定与数据不一致 %d 处（%s）→ python tools/fix_long_subject.py，'
+                        '或在 data/long_subject_judge.json 补裁定'
+                        % (len(_lg_bad), '；'.join(_lg_bad[:3])))
+except Exception as e:
+    problems.append('长介绍境外题材校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)
