@@ -75,7 +75,7 @@ tools/
 ├── geo_bounds.py         省级行政区外接矩形（audit_coords 与 check_integrity 共用一份）
 ├── resolve_disambig.py   消歧义词条重定向（「盘山可以指：…」→ 正确条目）
 ├── check_integrity.py    静态集成检查（DOM id / import 路径 / 导出名 / 数据闸门）
-└── e2e_check.mjs         端到端测试（CDP 直连浏览器，221 项交互断言）
+└── e2e_check.mjs         端到端测试（CDP 直连浏览器，228 项交互断言）
 
 data/                     原始缓存（断点续跑用，可直接提交进仓库）
 ├── spots_uniq.json        1891 个去重景点索引

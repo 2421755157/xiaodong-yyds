@@ -112,9 +112,14 @@
 </section>
 
 <!-- ══════════ 3D 场景屏 ══════════ -->
-<section id="stage" hidden>
+<!-- role/tabindex/aria-label：换到这一屏时把焦点交给它，读屏才会念出「3D 漫游：某处」，
+     而不是停在已被隐藏的上一个屏幕里。aria-label 由 enterSpot() 按景点名改写。 -->
+<section id="stage" hidden role="region" tabindex="-1" aria-label="3D 漫游">
   <!-- 纯视觉漫游画面：键盘/读屏用不到，旁边的锁屏提示才是给它们的信息 -->
   <canvas id="scene-canvas" aria-hidden="true"></canvas>
+  <!-- 这一屏的播报位。不能借用 #nav-status：它在 #home 里面，这一屏显示时是隐藏的，
+       hidden 子树里的 live region 不会播报。 -->
+  <p class="sr-only" id="stage-status" role="status" aria-live="polite"></p>
 
   <div id="lock-mask">
     <div class="lock-inner">

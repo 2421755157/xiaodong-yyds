@@ -1306,6 +1306,45 @@ function check(name, ok, detail = '') {
   const canvas3d = await cdp.eval("(()=>{const c=document.getElementById('scene-canvas');return c? (c.width+'x'+c.height) : 'none';})()");
   check('3D 场景画布创建', canvas3d !== 'none' && !/^0x/.test(canvas3d), canvas3d);
 
+  // 7b-1a) 换屏之后的焦点与语义
+  //       从详情弹窗进来时，「进入 3D 漫游」那颗按钮随弹窗一起被隐藏，浏览器
+  //       把焦点扔回 <body>（实测 activeElement=BODY）——键盘用户此刻按什么都
+  //       没反应，读屏也不知道换了屏，而画布本身是 aria-hidden 的。
+  const stageA11y = JSON.parse(await cdp.eval(`(() => {
+    const st = document.getElementById('stage');
+    const ae = document.activeElement;
+    const live = document.getElementById('stage-status');
+    return JSON.stringify({
+      focus: ae ? (ae.id || ae.tagName) : 'null',
+      role: st.getAttribute('role'),
+      label: st.getAttribute('aria-label') || '',
+      live: live ? (live.textContent || '') : 'MISSING',
+      spot: document.getElementById('hud-spot-name').textContent,
+    });
+  })()`));
+  check('进入 3D 后焦点落在场景屏上（不掉回 body）', stageA11y.focus === 'stage',
+    '焦点=' + stageA11y.focus);
+  check('3D 屏是可命名的区域，读屏知道到了哪一屏',
+    stageA11y.role === 'region' && stageA11y.label.indexOf(stageA11y.spot) >= 0,
+    `role=${stageA11y.role} 名称="${stageA11y.label}"`);
+  check('进入 3D 有播报（说出景点名和怎么退出）',
+    /3D 漫游/.test(stageA11y.live) && stageA11y.live.indexOf(stageA11y.spot) >= 0,
+    `播报="${stageA11y.live.slice(0, 34)}"`);
+  // 注：没有「按一次 Tab 落到 btn-back」这条断言。`#stage` 是 tabindex=-1
+  // （只能由脚本聚焦，不进 Tab 序列），焦点在 body 时第一次 Tab 同样会落到
+  // btn-back（页头在 #home 里已隐藏），量不出差别 —— 恒为真的断言比没有更糟。
+
+  // 7b-1b) 切时辰 = 同一屏拆了重建，焦点不该被抢回场景屏：
+  //        用户是按在「时辰」上连点几下看效果的，抢走焦点下一次 Enter 就落空了。
+  const tagBeforeTheme = await cdp.eval("document.getElementById('hud-spot-tag').textContent");
+  await cdp.eval("(() => { const b = document.getElementById('btn-theme'); b.focus(); b.click(); return 1; })()");
+  await waitFor(async () => {
+    const t = await cdp.eval("document.getElementById('hud-spot-tag').textContent");
+    return t && t !== tagBeforeTheme;
+  }, 8000);
+  const themeFocus = await cdp.eval("(()=>{const a=document.activeElement;return a?(a.id||a.tagName):'null'})()");
+  check('切换时辰重建同一屏时不抢焦点', themeFocus === 'btn-theme', '焦点=' + themeFocus);
+
   const threeNow = await cdp.eval(
     "performance.getEntriesByType('resource').some(r => /three\\.module(?:\\.min)?\\.js/.test(r.name))");
   check('进入 3D 后 three 已按需加载', threeNow === true, String(threeNow));
@@ -1400,9 +1439,43 @@ function check(name, ok, detail = '') {
     `封面${ac.total}个，截图覆盖${ac.bad}个`);
   await cdp.eval("document.getElementById('btn-back').click()");
   await waitFor(async () => (await cdp.eval("document.getElementById('stage').hidden")) === true, 6000);
+  const backFocus = JSON.parse(await cdp.eval(`(() => {
+    const a = document.activeElement;
+    return JSON.stringify({
+      id: a ? (a.id || a.tagName) : 'null',
+      card: !!(a && a.classList && a.classList.contains('spot-card')),
+      label: a ? (a.getAttribute('aria-label') || '') : '',
+      status: (document.getElementById('nav-status') || {}).textContent || '',
+    });
+  })()`));
+  check('离开 3D 后焦点回到列表第一张卡（不掉回 body）',
+    backFocus.card === true, `焦点=${backFocus.id} 名字="${backFocus.label.slice(0, 18)}"`);
+  check('离开 3D 时读屏有播报（回到全国列表）',
+    /全国/.test(backFocus.status), `播报="${backFocus.status}"`);
   const mem2 = await cdp.eval("window.__nsMem ? window.__nsMem() : null");
   check('离开 3D 后看板贴图已释放', !!(mem1 && mem2) && mem2.textures < mem1.textures,
     `贴图 ${mem1 && mem1.textures} → ${mem2 && mem2.textures}`);
+
+  // 7d) Esc 也能离开 3D：键盘用户没有鼠标去点「回到门口」，
+  //     底部的快捷键条也写着 Esc，那它就该真的能用。取刚才那一处重进。
+  const reSpot = JSON.parse(await cdp.eval(`(() => {
+    const t = document.getElementById('hud-spot-tag').textContent.split(' · ');
+    return JSON.stringify({ prov: t[0] || '', city: t[1] || '', name: document.getElementById('hud-spot-name').textContent });
+  })()`));
+  await cdp.navigate(BASE.replace(/\/$/, '') + '#/'
+    + [reSpot.prov, reSpot.city, reSpot.name].map(encodeURIComponent).join('/'));
+  const reOpened = await waitFor(async () => (await cdp.eval("!document.getElementById('intro-modal').hidden")) === true, 15000);
+  await cdp.eval("document.getElementById('intro-enter').click()");
+  const reInStage = await waitFor(async () => (await cdp.eval("document.getElementById('stage').hidden")) === false, 15000);
+  await cdp.key('Escape', 'Escape', 27);
+  const escLeft = await waitFor(async () => (await cdp.eval("document.getElementById('stage').hidden")) === true, 6000);
+  const escFocus = JSON.parse(await cdp.eval(`(() => {
+    const a = document.activeElement;
+    return JSON.stringify({ card: !!(a && a.classList && a.classList.contains('spot-card')), id: a ? (a.id || a.tagName) : 'null' });
+  })()`));
+  check('3D 屏里按 Esc 直接离开，焦点落在列表卡片上',
+    !!reOpened && !!reInStage && escLeft === true && escFocus.card === true,
+    `重进=${!!reOpened}/${!!reInStage} 离开=${escLeft} 焦点=${escFocus.id}`);
 
   // 8) 控制台报错
   //    分三类看：脚本异常与自有资源加载失败一律红；外域图床/接口（360 图床、

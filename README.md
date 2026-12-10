@@ -391,7 +391,7 @@
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
 node tools/unit_test.mjs          # 单元测试：纯函数 128 项（无需浏览器）
-node tools/e2e_check.mjs          # 端到端：真实浏览器跑 221 项交互断言
+node tools/e2e_check.mjs          # 端到端：真实浏览器跑 228 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
 
@@ -575,6 +575,11 @@ node server.cjs
   整份结果另有一份文字版挂在其 `aria-describedby` 上，开弹窗时焦点就落在卡上；
   纯装饰的两块画布（入场星空、3D 漫游画面）标 `aria-hidden`，不进无障碍树。
   `check_integrity.py` 会拦下"没交代角色"和"只挂空文本节点"两种写法
+- **进出 3D 屏焦点不丢**：`#stage` 是可命名区域（「3D 漫游：拙政园」），进入时焦点
+  交给它并播报一句怎么退出；离开（点「回到门口」或按 Esc）焦点落到列表第一张卡。
+  以前两条路都会掉回 `<body>`：键盘用户按什么都没反应，读屏也听不出换了一屏，
+  而这一屏的画面本身还是 `aria-hidden` 的。Esc 只在未锁指针时才算「离开」，
+  刚松手 400ms 内那一次放过 —— 否则"松手"会顺手把人踢出场景
 
 ## 免责声明
 

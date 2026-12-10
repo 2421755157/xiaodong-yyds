@@ -1775,6 +1775,8 @@ let fpMarkers = [];
 let raycaster = null;
 let coverShotAt = 0;
 let composer = null, bloomPass = null;
+// 指针锁刚被释放的时刻（Esc 解锁），用来区分「松手」与「退出这一屏」
+let lastUnlockAt = 0;
 
 // 只读诊断钩子：E2E 用它核对「进出 3D / 切换时辰」有没有累积 GPU 资源
 // （看板贴图是每次现做的，漏 dispose 时这里的 textures 只增不减）。
@@ -1810,6 +1812,9 @@ async function bootRenderer() {
   camera = new THREE.PerspectiveCamera(68, 1, 0.1, 900);
   roamer = new Roamer(camera, $('#scene-canvas'));
   roamer.onLockChange = locked => {
+    // 记下「刚松手」的时刻：Esc 先被浏览器用来退出指针锁，若紧接着又派发一次
+    // keydown，就不能顺手把人踢出整个场景（见 bind() 里的 Esc 分支）。
+    if (!locked) lastUnlockAt = performance.now();
     $('#lock-mask').hidden = locked || (isMobile && roamer.touchRunning);
     $('#crosshair').style.display = (locked || (isMobile && roamer.touchRunning)) ? 'block' : 'none';
     if (!locked && !(isMobile && roamer.touchRunning)) { $('#hotspot-tip').hidden = true; $('#fp-tip').hidden = true; }
@@ -1848,7 +1853,24 @@ function resizeStage() {
   if (composer) composer.setSize(innerWidth, innerHeight);
 }
 
-async function enterSpot(prov, city, spot) {
+// 把注意力交给 3D 屏：焦点 + 一句话播报。
+// 为什么要两样：焦点决定「接下来的 Tab 从哪开始」，播报决定「读屏用户知道
+// 自己到了哪、以及怎么退出去」—— canvas 是 aria-hidden，不播报就等于什么都没发生。
+function focusStage(spotName) {
+  const stage = $('#stage');
+  stage.setAttribute('aria-label', '3D 漫游：' + spotName);
+  stage.focus({ preventScroll: true });
+  // 兜底：从详情弹窗进来时，背景的 inert 是 MutationObserver 异步解开的，
+  // 极少数时序下这一下 focus() 会落在仍然 inert 的元素上（静默失效）。
+  // 下一帧再校一次，焦点不在这一屏就重来一遍。
+  if (document.activeElement !== stage) {
+    requestAnimationFrame(() => { if (!stage.hidden) stage.focus({ preventScroll: true }); });
+  }
+  const live = $('#stage-status');
+  if (live) live.textContent = '进入「' + spotName + '」的 3D 漫游。按 Esc 或 Tab 到「回到门口」离开。';
+}
+
+async function enterSpot(prov, city, spot, opts = {}) {
   try {
     await ensureRenderer();
   } catch (e) {
@@ -1889,6 +1911,16 @@ async function enterSpot(prov, city, spot) {
 
   show('#stage');
   $('#lock-mask').hidden = false;
+  // 换屏之后焦点必须跟着走。
+  // 从详情弹窗进来时，「进入 3D 漫游」那颗按钮随弹窗一起被隐藏了，浏览器
+  // 把焦点扔回 <body>（2026-12-10 实测 activeElement=BODY）：此刻键盘按什么
+  // 都没反应，读屏软件也不知道已经换了一屏，画面（canvas）还是 aria-hidden 的。
+  // 把焦点交给 #stage 本身（tabindex=-1 的区域，名称带景点名），读屏会先念
+  // 「3D 漫游：拙政园」，再按一次 Tab 就到「回到门口」。
+  //
+  // 切时辰走的是「拆了重建同一屏」，那条路不该抢焦点（用户正停在自己的按钮上），
+  // 由调用方传 moveFocus:false 跳过。
+  if (opts.moveFocus !== false) focusStage(spot.n);
   if (isMobile) { roamer.touchRunning = false; $('#touch-controls').hidden = true; }
   clock = new THREE.Clock();
   running = true;
@@ -1933,8 +1965,17 @@ function leaveSpot() {
   fpMarkers = [];
   closeNote();
   $('#spot-detail-modal') && ($('#spot-detail-modal').hidden = true);
-  renderHome();
+  // 这一屏的播报位清空：同一处景点二次进入时，文本若和上次一模一样，
+  // live region 不会重新播报。
+  const live = $('#stage-status');
+  if (live) live.textContent = '';
+  // 焦点要跟着回列表，否则又掉回 <body>：从 3D 出来之后 Tab 得从头走一遍页头
+  // 才碰得到卡片。回到的是「门口」（全国列表），所以落第一张省卡。
+  // 顺序不能反：焦点落点写在 renderNav 里，而 focus() 对 hidden 容器里的元素
+  // 是空操作 —— 必须先 show('#home') 再 renderHome()（同一帧内，不会闪）。
+  navFocus = { key: null };
   show('#home');
+  renderHome();
 }
 
 function loop() {
@@ -2446,7 +2487,8 @@ function bind() {
       const prov = PROVINCES.find(p => p.n === ctx.prov);
       const city = prov.cities.find(c => c.n === ctx.city);
       const spot = city.spots.find(s => s.n === ctx.spotName);
-      enterSpot(prov, city, spot);
+      // 同一屏重建，不抢焦点：用户刚点的「时辰」按钮还在原地，焦点该留在那儿
+      enterSpot(prov, city, spot, { moveFocus: false });
       toast('时辰切换 · ' + themeLabel(next));
     }
   });
@@ -2456,6 +2498,14 @@ function bind() {
     if ($('#stage').hidden || !running) return;
     if (!$('#note-modal').hidden) return;
     const active = roamer.locked || (isMobile && roamer.touchRunning);
+    // Esc = 离开这一屏。键盘用户没有鼠标去点「回到门口」，而这一屏又是全屏的，
+    // Esc 是他们唯一会先试的键（底部的快捷键提示也写着 Esc）。
+    // 但**锁着指针时 Esc 是浏览器用来「松手」的**：那一下不能再顺手把人踢出场景，
+    // 所以只在未锁定时认；刚松手 400ms 内派发的那次也放过（部分浏览器会补发）。
+    if (e.code === 'Escape') {
+      if (!active && performance.now() - lastUnlockAt > 400) { e.preventDefault(); leaveSpot(); }
+      return;
+    }
     if (e.code === 'KeyE' && active) openNote();
     if (e.code === 'KeyG' && active) openSpotDetail();
     if (e.code === 'KeyF' && active) { roamer.unlock(); openMood(); }
