@@ -3296,6 +3296,31 @@ function check(name, ok, detail = '') {
     qsHist ? `简介「${(qsHist.desc || '').slice(0, 24)}…」沿革 ${(qsHist.hist || '').length} 字`
            : '详情没打开');
 
+  // 18b2) 俗称景点也有真简介，而不是套话
+  //      百科 openapi 只认精确词条标题，「鸟巢水立方」「鸽子窝」这类俗称一律
+  //      返回空 → 卡片上只能显示 lexicon.expandDesc 的通用套话
+  //      （「…这里四季景致各异，晨昏光影不同」）。data/spot_alias.json 把俗称
+  //      换成正式词条名后补上了真简介。这里读页面上那张卡的文字：
+  //      必须提到鸟巢/国家体育场，且不再是那句套话。
+  await cdp.navigate('about:blank');
+  await cdp.navigate(BASE + '#/北京/北京');
+  await waitFor(async () => (await cdp.eval(
+    "document.querySelectorAll('#spot-grid .spot-card').length")) >= 3, 20000);
+  const aliasCard = await waitFor(async () => {
+    const o = JSON.parse(await cdp.eval(`(() => {
+      const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+        .find(x => (((x.querySelector('h4') || {}).textContent) || '').trim() === '鸟巢水立方');
+      if (!c) return JSON.stringify({ ok: false });
+      const p = c.querySelector('.spot-body p');
+      return JSON.stringify({ ok: true, text: ((p || {}).textContent || '').trim() });
+    })()`));
+    return o.ok ? o : null;
+  }, 15000);
+  check('俗称景点补上了真简介（鸟巢水立方不再显示通用套话）',
+    !!aliasCard && /鸟巢|国家体育场/.test(aliasCard.text)
+      && !/四季景致各异|晨昏光影不同/.test(aliasCard.text),
+    aliasCard ? `卡片简介="${aliasCard.text.slice(0, 40)}…"` : '鸟巢水立方卡片没出现');
+
   // 18c) 历史沿革不能是境外的同名事物
   //      维基按标题给正文，景点名与境外事物同名就串味：常德「诗墙」挂的是荷兰
   //      莱顿的诗墙（「莱顿市」「特根-贝尔德基金会」），抚州「梦湖」挂的是月球

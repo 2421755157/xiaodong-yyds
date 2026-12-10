@@ -19,9 +19,15 @@
 只出现省名不算（韶关丹霞山的词条也写着「广东省」）。
 之后照常 `fetch_descriptions.py --export-only` 导出。
 
+**俗称要走别名表**（2026-12-10 补）：百科 openapi 是「词条卡片」接口，只认精确
+标题、不做模糊搜索，`鸟巢水立方` `鸽子窝` `室韦` 这类俗称一律返回空对象 ——
+当时 253 处缺简介里一大半是这种。`data/spot_alias.json` 存「省|市|名 → 正式词条名」，
+别名只用来换检索词，**返回的词条仍然要过城市/省份闸门**（否则「文山老君山」会被
+精确命中到河南洛阳那座、「哈密鸣沙山」会命中敦煌）。表本身的完整性由巡检第 41 项守。
+
 用法：
     python tools/fill_missing_desc.py --dry-run
-    python tools/fill_missing_desc.py
+    python tools/fill_missing_desc.py --limit 40 --conc 1 --gap 0.7   # 风控期建议这样跑
 """
 import argparse
 import json
@@ -37,6 +43,24 @@ from common import DATA, dup_names, pick_keyed, spot_key, load_json, save_json
 import fetch_baike_api as F
 from fetch_descriptions import desc_ok
 
+# 俗称 → 正式词条名。百科 openapi 是「词条卡片」接口，**只认精确标题**，
+# 不做模糊搜索：`鸟巢水立方`、`鸽子窝`、`室韦` 这些俗称一律返回空对象，
+# 于是这批景点永远补不上简介（2026-12-10 实测 253 处里一大半是这种）。
+# 别名只用来换检索词，**词条返回后仍然要过下面的城市/省份闸门** ——
+# 否则「文山老君山」会被精确命中到河南洛阳那座、「哈密鸣沙山」会命中敦煌，
+# 地域闸门正是拦这个的。裁定过的别名在 data/spot_alias.json。
+ALIAS = load_json(os.path.join(DATA, 'spot_alias.json'), {}).get('items') or {}
+
+
+def alias_of(s):
+    """取这处景点的正式词条名。
+
+    别名表一律按「省|市|名」存（同名不同地的景点各是各的），所以这里
+    **不能**用 spot_key()（唯一景点会退成裸名，查不到）。先查分城键，再退裸名。
+    """
+    full = '%s|%s|%s' % (s.get('prov', ''), s.get('city', ''), s['name'])
+    return ALIAS.get(full) or ALIAS.get(s['name']) or ''
+
 # 词条讲的是「这一类」而不是「这一处」。典型：「矿山公园是以展示矿业遗迹景观为主体的
 # 特定空间地域…根据管理级别分为国家级和省级」——黄石国家矿山公园只是文末举例，
 # 挂到景点卡片上等于放了一段百科定义。
@@ -48,10 +72,14 @@ CONCEPT_RE = re.compile(r'特定空间地域|一类(?:景区|公园|建筑|景�
 MULTI_RE = re.compile(r'多地同名|多地共用|多地共有|多指')
 
 
-def fetch_best(name, city, prov, need_city=False):
-    """在候选查询串里找最匹配的一条，返回 (score, abstract, title, q)"""
+def fetch_best(name, city, prov, need_city=False, alias=''):
+    """在候选查询串里找最匹配的一条，返回 (score, abstract, title, q)
+
+    alias（人工核定的词条名）排在最前：它通常就是唯一能命中的那个查询串。
+    """
+    qs = ([alias] if alias else []) + F.candidates(name, city, prov)
     best = None
-    for q in F.candidates(name, city, prov)[:6]:
+    for q in qs[:7]:
         url = F.API + '?' + urllib.parse.urlencode({
             'scope': 103, 'format': 'json', 'appid': 379020,
             'bk_key': q, 'bk_length': 1000})
@@ -98,6 +126,9 @@ def main():
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--conc', type=int, default=4)
     ap.add_argument('--gap', type=float, default=0.12)
+    # 百科 openapi 有风控：一次几百个容易连坐限流（12-04 那批就是 errno 6）。
+    # 分批跑用 --limit，跑完再跑一次接着补（已补的会被上面的 pick_keyed 自然跳过）。
+    ap.add_argument('--limit', type=int, default=0, help='本轮最多处理多少个')
     args = ap.parse_args()
 
     spots = load_json(os.path.join(DATA, 'spots_uniq.json'), [])
@@ -114,6 +145,8 @@ def main():
     # 现在统一走 common.spot_key / pick_keyed（后者严格遵守"重名不许退到裸名"）。
     dup = dup_names(spots)
     todo = [s for s in spots if not pick_keyed(desc, s, dup)]
+    if args.limit > 0:
+        todo = todo[:args.limit]
     print('待补简介 %d 个（其中重名景点 %d 个，只认本市词条）'
           % (len(todo), sum(1 for s in todo if s['name'] in dup)))
     if args.dry_run:
@@ -123,7 +156,8 @@ def main():
     def work(s):
         try:
             r = fetch_best(s['name'], s.get('city', ''), s.get('prov', ''),
-                           need_city=s['name'] in dup)
+                           need_city=s['name'] in dup,
+                           alias=alias_of(s))
             time.sleep(args.gap)
             return s, r
         except Exception as e:

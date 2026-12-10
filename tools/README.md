@@ -55,7 +55,8 @@ tools/
 │                          按「城市块 + spots 数组」定位改名，旧键资料逐条 keep/drop
 ├── fix_dup_images.py      重名景点分城抓图（西湖/东湖这类按「省|市|名」各存一张）
 ├── build_home_stats.mjs   导出首页统计常量（省得首屏为 4 个数字拉 800KB 的库）
-├── fill_missing_desc.py   补维基通道没抓到的简介（走百科 openapi + 城市一致性校验）
+├── fill_missing_desc.py   补维基通道没抓到的简介（走百科 openapi + 城市一致性校验；
+│                          俗称景点走 data/spot_alias.json 换正式词条名，--limit 分批跑避开风控）
 ├── build_pinyin_db.py     生成拼音索引（gugong / bdlg 这类输入也能搜）
 ├── fetch_long_desc.py    抓历史沿革长介绍 → js/long-db-*.js（按省切片，见 shard_long.py）
 ├── shard_long.py         长介绍库一省一片 → js/long-db-*.js + js/long-shard-map.js

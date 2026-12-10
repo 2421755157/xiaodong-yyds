@@ -213,3 +213,17 @@ export function pickBySpotKey(read, key, name) {
 export function pickCoord(read, key, name) {
   return pickBySpotKey(read, key, name);
 }
+
+/**
+ * 卡片摘要用：只压掉中文之间的空白，**保留拉丁词之间的空格**。
+ *
+ * 以前这里是一句 `replace(/\s+/g, '')`，把整句的空格全删了：
+ * 「国家体育场（National Stadium），又名“鸟巢”（Bird's Nest）」在卡片上
+ * 变成「国家体育场（NationalStadium），又名“鸟巢”（Bird'sNest）」——
+ * 中文里夹着英文名时，两个单词被粘成一个不存在的词。
+ * 中文之间仍然不留空（排版靠字体，留空会多出一道缝）。
+ */
+export function tidySpace(text) {
+  const t = (text || '').replace(/\s+/g, ' ').trim();
+  return t.replace(/(?<=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]) | (?=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])/g, '');
+}

@@ -1890,6 +1890,61 @@ try:
 except Exception as e:
     problems.append('长介绍境外题材校验失败（%s）' % e)
 
+# 41) 别名表（data/spot_alias.json）：俗称换正式词条名的那张表
+#     百科 openapi 是「词条卡片」接口，只认精确标题、不做模糊搜索，所以
+#     「鸟巢水立方」「鸽子窝」「室韦」这类俗称永远返回空 —— 截至 2026-12-10
+#     有 253 处景点因此一直没有简介，卡片上只能显示 lexicon.expandDesc 的套话。
+#     别名只换检索词，**词条返回后照样要过城市/省份闸门**（否则「文山老君山」
+#     会被精确命中到洛阳那座、「哈密鸣沙山」会命中敦煌）。
+#     这条守的是「表本身没烂」：键必须对应真实景点、值不能空，
+#     而且同一个词条名不许发给两座不同城市的景点（那至少有一处是错的）。
+try:
+    _al_raw = json.load(io.open(os.path.join(ROOT, 'data', 'spot_alias.json'),
+                                encoding='utf-8'))
+    _al = _al_raw.get('items')
+    if not isinstance(_al, dict):
+        problems.append('data/spot_alias.json 结构不对（缺 items 字典）')
+    else:
+        _al_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'),
+                                      encoding='utf-8'))
+        # 景点清单里真实存在的键：唯一景点存裸名，重名景点存「省|市|名」
+        _al_names = {}
+        for _s in _al_spots:
+            _al_names.setdefault(_s['name'], set()).add((_s.get('prov', ''), _s.get('city', '')))
+        _al_dups = {n for n, k in _al_names.items() if len(k) > 1}
+
+        def _alias_key_ok(k):
+            p = k.split('|')
+            if len(p) == 3:
+                return (p[0], p[1]) in _al_names.get(p[2], set())
+            return k in _al_names and k not in _al_dups
+
+        _al_ghost = [k for k in _al if not _alias_key_ok(k)]
+        _al_empty = [k for k, v in _al.items() if not (isinstance(v, str) and v.strip())]
+        _al_owner = {}
+        for _k, _v in _al.items():
+            if isinstance(_v, str) and _v.strip():
+                _al_owner.setdefault(_v.strip(), []).append(_k)
+        _al_shared = ['%s ← %s' % (v, '、'.join(ks)) for v, ks in _al_owner.items()
+                      if len(ks) > 1]
+        # 自检：把一条别名改成不存在的地名，上面两条必须报出来（防空转）
+        _al_selfcheck = (
+            (not _alias_key_ok('不存在省|不存在市|不存在的景点'))
+            and (_alias_key_ok(sorted(_al)[0]) if _al else True))
+        if _al_ghost:
+            problems.append('别名表挂着列表里没有的景点 %d 个（如 %s）→ 景点改名后残留'
+                            % (len(_al_ghost), '、'.join(_al_ghost[:3])))
+        if _al_empty:
+            problems.append('别名表有空词条 %d 条（如 %s）'
+                            % (len(_al_empty), '、'.join(_al_empty[:3])))
+        if _al_shared:
+            problems.append('别名表把同一个词条名发给多处景点 %d 条（%s）—— 至少有一处会讲错'
+                            % (len(_al_shared), '；'.join(_al_shared[:2])))
+        if not _al_selfcheck:
+            problems.append('别名表自检失败 —— 键判定已失效，上面的检查是空转')
+except Exception as e:
+    problems.append('别名表校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

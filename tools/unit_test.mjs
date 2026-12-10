@@ -19,7 +19,7 @@ import * as si from '../js/spot-images.js';
 import * as meta from '../js/scenes-meta.js';
 import * as tl from '../js/three-loader.js';
 import { spotDescKey, pickSpotDesc, pickCoord, pickBySpotKey,
-         SPOT_MEMES, expandDesc } from '../js/lexicon.js';
+         SPOT_MEMES, expandDesc, tidySpace } from '../js/lexicon.js';
 import { PROVINCES, SPOT_TYPE } from '../js/china-data.js';
 import { LONG_SHARD_OF } from '../js/long-shard-map.js';
 import { analyzeToday, moodCardAlt } from '../js/mood.js';
@@ -982,9 +982,17 @@ await test('简介库: 清单页简介已清，短简介正确的没被连坐', 
   // 无锡南禅寺、福州烟台山、哈密鸣沙山的简介原文都是「X (五台)…X (无锡)…」
   // 这种各地同名景点罗列；而潮州牌坊街、廊坊自然公园的简介是对的，
   // 只是它们的长介绍配错了词条，不能连简介一起删。
+  //
+  // 2026-12-10：别名表（data/spot_alias.json）让南禅寺、烟台山拿到了**本地**
+  // 词条（无锡南禅寺 / 福州烟台山），比"没有简介"更好。所以判据从
+  // 「必须没有」改成「要么没有，要么讲的是本地这一处」——仍然是守那张清单页，
+  // 而不是守"数据必须缺"。
   const { SPOT_DESC_DB } = await import('../js/spot-desc-db.js');
-  for (const n of ['南禅寺', '烟台山', '鸣沙山']) {
-    assert.equal(SPOT_DESC_DB[n], undefined, n + ' 的简介原是各地同名景点罗列，应已剔除');
+  const LOCAL = { 南禅寺: /无锡/, 烟台山: /福州/, 鸣沙山: /哈密|新疆/ };
+  for (const [n, local] of Object.entries(LOCAL)) {
+    const t = SPOT_DESC_DB[n] || '';
+    assert.ok(!t || local.test(t),
+      n + ' 的简介仍是各地同名景点的罗列：' + t.slice(0, 30));
   }
   assert.ok((SPOT_DESC_DB['牌坊街'] || '').includes('潮州'), '潮州牌坊街的简介不该被拉黑');
   assert.ok((SPOT_DESC_DB['自然公园'] || '').includes('廊坊'), '廊坊自然公园的简介不该被连坐');
@@ -1385,6 +1393,15 @@ await test('详细解说: 类型中文名取自 SPOT_TYPE（博物馆不会再�
     .startsWith('山西博物院是博物馆类景点。'), '仍在用旧标签');
   assert.ok(expandDesc('某处', 'no-such-type', 'x。').startsWith('某处是风景类景点。'),
     '未知类型应退成「风景」而不是印出 key');
+});
+
+await test('卡片摘要: 拉丁词之间的空格要留着（National Stadium 不粘成一坨）', async () => {
+  // 卡片摘要以前整句删空格，中文里夹的英文名会被粘成不存在的词。
+  assert.equal(tidySpace('国家体育场（National  Stadium），又名“鸟巢”'),
+    '国家体育场（National Stadium），又名“鸟巢”');
+  assert.equal(tidySpace('  苏州  ·  拙政园  '), '苏州·拙政园', '中文之间的空白仍要去掉');
+  assert.equal(tidySpace(''), '');
+  assert.equal(tidySpace(null), '');
 });
 
 // ─────────────────────── 横向列表边缘渐隐 ───────────────────────

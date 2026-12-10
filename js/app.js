@@ -13,7 +13,7 @@ import { isMobile, hasWebGL } from './env.js';
 import { loadThreeRuntime, loadPanorama, warmUpThree } from './three-loader.js';
 import { analyzeToday, drawMoodCard, moodCardAlt } from './mood.js';
 import { FORTUNES, greetingFor, SPOT_MEMES, expandDesc, pickN, spotDescKey, pickSpotDesc,
-         pickCoord, pickBySpotKey } from './lexicon.js';
+         pickCoord, pickBySpotKey, tidySpace } from './lexicon.js';
 import { getSpotImages, getSpotCover, getSpotCardCover, galleryReady, ensureGallery,
          loadSpotImages, spotImagesReady } from './spot-images.js';
 import { streetViewFor, hasStreetView, POIID_DB } from './streetview.js';
@@ -69,7 +69,7 @@ function coordOf(spot) {
 }
 // 卡片摘要：取首句、限长，避免长段落撑破卡片
 function shortDesc(spot, max = 44) {
-  let t = (realDesc(spot) || '').replace(/\s+/g, '');
+  let t = tidySpace(realDesc(spot));
   const stop = t.indexOf('。');
   if (stop > 12 && stop < max) t = t.slice(0, stop + 1);
   else if (t.length > max) t = t.slice(0, max) + '…';
