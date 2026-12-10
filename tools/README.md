@@ -40,6 +40,10 @@ tools/
 │                          （卡片图只有 170px 高却吃 800px 原图：南京一层 12 张 1101→551KB；
 │                          映射只由路径决定，前端不随包下发清单；详情大图仍用原图；
 │                          幂等，--force/--dry-run）
+├── img_trim.py            裁掉图片左右「整条纯白边」（拼版图、带白框的扫描件缩到 640 宽后
+│                          会在卡片上留一条白条；判据＝近白+极平+与画面有硬边，宁漏不错；
+│                          被 card_webp / cover_webp 共用；`python tools/img_trim.py` 跑自检，
+│                          `--scan` 扫导出层变体）
 ├── shard_gallery.py      图组库一省一片 → js/gallery-shard-*.js + gallery-shard-map.js（详情页只下一片）
 ├── build_thumbs.py       详情页「同城别处」的 240px 缩略图 → img/thumb/**@240.webp（幂等；
 │                          104×78 的格子不该下 800px 原图，前端规则见 js/thumb.js）

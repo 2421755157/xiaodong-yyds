@@ -35,6 +35,8 @@ import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
+import img_trim
+
 try:
     from PIL import Image
 except ImportError:
@@ -48,6 +50,8 @@ DB = os.path.join(JS, 'cover-db.js')
 
 TARGET_W = 640          # 卡片 316 CSS px × 2x = 632 设备像素，640 刚好不留浪费
 QUALITY = 75
+SCHEME = 2              # 账本方案版本：改了取景/编码策略就 +1，重跑会重编码
+                        # 2：先裁左右纯白边再缩放（tools/img_trim.py）
 METHOD = 6              # WebP 编码强度：6 比默认 4 小 5~8%，单图约 0.3s
 
 HEADER = (
@@ -79,6 +83,9 @@ def _encode(src_abs, dest_abs=None):
     im = Image.open(src_abs)
     if im.mode != 'RGB':
         im = im.convert('RGB')
+    # 与卡片图同一套判据（tools/img_trim.py）：带白框的封面缩到 640 宽之后，
+    # 省份/城市网格上就是一条白边（实测南通那张右侧 67px）。
+    im = img_trim.apply(im)
     if im.width > TARGET_W:
         im = im.resize((TARGET_W, max(1, round(im.height * TARGET_W / im.width))),
                        Image.LANCZOS)
@@ -114,13 +121,13 @@ def ensure(rel, prefix, manifest, force=False, dry=False):
     meta = manifest.get(out_rel)
     up_to_date = (not force and meta and meta.get('src') == src_rel
                   and meta.get('w') == TARGET_W and meta.get('q') == QUALITY
-                  and os.path.exists(out_abs))
+                  and meta.get('v') == SCHEME and os.path.exists(out_abs))
     if not up_to_date:
         if dry:
             _encode(src_abs)            # 只算体积，不落盘
         else:
             n, w, h = _encode(src_abs, out_abs)
-            meta = {'src': src_rel, 'w': w, 'h': h, 'q': QUALITY, 'bytes': n}
+            meta = {'src': src_rel, 'w': w, 'h': h, 'q': QUALITY, 'v': SCHEME, 'bytes': n}
             manifest[out_rel] = meta
     return out_rel
 

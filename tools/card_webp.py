@@ -32,6 +32,8 @@ import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
+import img_trim
+
 try:
     from PIL import Image
 except ImportError:
@@ -47,7 +49,8 @@ TARGET_W = 640          # 卡片宽 280~400 CSS px，2x 屏最多 800 设备像�
 QUALITY = 70
 MAX_BYTES = 90 * 1024   # 单张上限：极少数满屏细节的照片 q70 也要 140KB，逐级降质压下来
 Q_STEPS = (QUALITY, QUALITY - 8, QUALITY - 15, QUALITY - 22)
-SCHEME = 2              # 账本方案版本：改了取景/编码策略就 +1，重跑会重编码
+SCHEME = 3              # 账本方案版本：改了取景/编码策略就 +1，重跑会重编码
+                        # 3：先裁左右纯白边再缩放（tools/img_trim.py）
 METHOD = 6              # WebP 编码强度：6 比默认 4 小 5~8%
 MIN_SRC_BYTES = 0       # 0 = 全部生成：映射必须全覆盖，否则前端要靠 404 才知道没有
 
@@ -85,7 +88,7 @@ def variant_rel(src_rel):
 
 
 def _encode(src_abs, dest_abs=None):
-    """编码一张卡片图：先按 QUALITY，超 MAX_BYTES 就逐级降质。
+    """编码一张卡片图：先裁白边、再缩到 640，超 MAX_BYTES 就逐级降质。
 
     绝大多数照片 q70 就够（中位 36KB）；少数满屏细节的（密集瓦顶、树林、岩壁）
     q70 也要 120KB+，那是这张图本身的信息量，不是参数问题。逐级降质能把它们
@@ -94,6 +97,9 @@ def _encode(src_abs, dest_abs=None):
     im = Image.open(src_abs)
     if im.mode != 'RGB':
         im = im.convert('RGB')
+    # 拼版图 / 带白框的扫描图，缩到 640 宽后白框就成了卡片两边的白条。
+    # 判定在 tools/img_trim.py，只认「近白 + 极平 + 与画面之间有硬边」的左右白边。
+    im = img_trim.apply(im)
     if im.width > TARGET_W:
         im = im.resize((TARGET_W, max(1, round(im.height * TARGET_W / im.width))),
                        Image.LANCZOS)

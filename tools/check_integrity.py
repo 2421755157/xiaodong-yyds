@@ -1945,6 +1945,53 @@ try:
 except Exception as e:
     problems.append('别名表校验失败（%s）' % e)
 
+# 42) 导出的卡片/封面变体不许带左右纯白条
+#     一批百科/图搜图是拼版或带白框的扫描件：主体居中、两侧留一圈纯白。
+#     缩到 640 宽之后那圈白就变成卡片上的一条白条（可见，且与旁边的图并排
+#     时格外突兀）。2026-12-10 实测 2271 张变体里有 9 张带 13~67px 的白边
+#     （含南通城市封面右侧 67px）。
+#     修法在生成端：tools/img_trim.py 先裁后缩，card_webp / cover_webp 都接
+#     了同一套判据。这条守的是「导出层不再出现」，顺带跑一次判据自检 ——
+#     判据被改松成「亮一点就算白边」时，自检的渐变天空反例会立刻报红。
+try:
+    try:
+        from PIL import Image as _PILImage                        # noqa: F401
+        sys.path.insert(0, os.path.join(ROOT, 'tools'))
+        import img_trim as _trim                                   # noqa: E402
+    except ImportError:
+        _trim = None
+    if _trim is not None:
+        # 判据自检：合成正反例（渐变天空 / 纯黑粗边不能被当成白边）
+        _bad_dirs = []
+        _buf = bytearray()
+        for _y in range(200):
+            _v = 200 + int(55 * _y / 199)
+            _buf += bytes((_v, _v, _v)) * 640
+        _sky = _PILImage.frombytes('RGB', (640, 200), bytes(_buf))
+        if any(_trim.trim_uniform_white(_sky)):
+            problems.append('裁白边判据把「渐变天空」当成白边了（%s）—— 会砍掉照片的天'
+                            % (_trim.trim_uniform_white(_sky),))
+        for _dir in ('img/card', 'img/cover'):
+            _abs_dir = os.path.join(ROOT, _dir.replace('/', os.sep))
+            if not os.path.isdir(_abs_dir):
+                continue
+            for _f in sorted(os.listdir(_abs_dir)):
+                if not _f.endswith('.webp'):
+                    continue
+                try:
+                    _im = _PILImage.open(os.path.join(_abs_dir, _f))
+                    _box = _trim.trim_uniform_white(_im)
+                except Exception:
+                    continue
+                if _box[0] or _box[2]:
+                    _bad_dirs.append('%s/%s(L%d R%d)' % (_dir, _f, _box[0], _box[2]))
+        if _bad_dirs:
+            problems.append('卡片/封面变体带左右纯白条 %d 张（如 %s）→ python tools/card_webp.py --force'
+                            ' && python tools/cover_webp.py --force'
+                            % (len(_bad_dirs), '、'.join(_bad_dirs[:3])))
+except Exception as e:
+    problems.append('卡片/封面白边校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)
