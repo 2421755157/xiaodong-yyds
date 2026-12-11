@@ -29,6 +29,7 @@ import { enhanceDialogs, syncLayerInert } from './dialog.js';
 import { edgeState } from './scroll-edge.js';
 import { focusKeyFor } from './nav-focus.js';
 import { TL_PAGE, timelinePage } from './timeline.js';
+import { CARD_SIZES, srcsetOf, dropSrcset } from './img-srcset.js';
 
 const $ = s => document.querySelector(s);
 
@@ -89,10 +90,15 @@ function markLoading(img) {
 // 有实景照片就铺图，渐变底始终垫在下面：图片没下完、404、被网络拦掉时
 // 都只是"没换成照片"，不会出现破图或空白的卡片。
 function coverHTML(gradient, glyph, url) {
+  // 两档宽度交给浏览器挑：1x 屏取 320、1.5x 以上取 640（见 js/img-srcset.js）。
+  // 只有本地 WebP 变体才有小档；万一没有，srcset 为空就等于维持单图。
+  const set = url ? srcsetOf(url) : '';
   return '<div class="spot-cover">' +
     '<div style="position:absolute;inset:0;background:' + gradient + '"></div>' +
     // img 需要 position:relative 才能压在上面那层绝对定位的渐变底之上
-    (url ? '<img alt="" loading="lazy" decoding="async" style="position:relative" src="' + url + '">' : '') +
+    (url ? '<img alt="" loading="lazy" decoding="async" style="position:relative"' +
+      ' src="' + url + '"' +
+      (set ? ' srcset="' + set + '" sizes="' + CARD_SIZES + '"' : '') + '>' : '') +
     '<span class="cover-glyph"' + (url ? ' style="display:none"' : '') + '>' + glyph + '</span>' +
     '</div>';
 }
@@ -107,6 +113,8 @@ function wireCover(card) {
     if (glyph) glyph.style.display = 'none';
   });
   img.addEventListener('error', () => {
+    // 320 档缺失/损坏时先退回 640 再试一次（旧版 Pages 缓存里还没有小档）
+    if (dropSrcset(img)) return;
     img.remove();
     if (glyph) glyph.style.display = '';
   });
@@ -493,6 +501,12 @@ async function renderNav() {
       // 多一次请求，不会留空框。自选封面（用户自己的图）不做二次加工。
       const coverUrl = custom ? full : getSpotCardCover(s.n, nav.prov.n, s.t, SPOT_KEY.get(s));
       img.setAttribute('data-src', coverUrl);
+      // 与省/市卡同一套：1x 屏取 320 档、1.5x 以上取 640 档（js/img-srcset.js）
+      const set = custom ? '' : srcsetOf(coverUrl);
+      if (set) {
+        img.setAttribute('srcset', set);
+        img.setAttribute('sizes', CARD_SIZES);
+      }
       img.src = coverUrl;
       robustImg(img, () => { img.style.display = 'none'; }, coverUrl === full ? '' : full);
       img.addEventListener('load', () => { img.style.display = 'block'; card.querySelector('.cover-glyph').style.display = 'none'; });
@@ -1122,6 +1136,8 @@ function robustImg(img, onFail, fallback) {
   let step = 0;
   let triedFallback = false;
   img.addEventListener('error', () => {
+    // 先看是不是 320 档掉了：是就退回 640 再试一次（srcset 里两档任一失败都会走到这）
+    if (dropSrcset(img)) return;
     if (step < chain.length) { img.src = chain[step++]; return; }
     // 变体（640 宽 WebP）取不到时退回原图：卡片图不因为一张小副本缺失就消失
     if (!triedFallback && fallback && fallback !== src) {

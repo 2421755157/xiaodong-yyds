@@ -31,13 +31,17 @@ tools/
 ├── build_covers.py        生成省市卡片封面库 → js/cover-db.js（34 省地标 + 354 城本城实景，按分城键取图、优先 ≥720px；
 │                          省封面可用 data/prov_cover_override.json 指定本省自有照片，跳过图搜；
 │                          选完图后自动交给 cover_webp.py 出变体，导出的是变体地址）
-├── cover_webp.py          卡片封面 640 宽 WebP 变体 → img/cover/pv-*.webp（省）/ ct-*.webp（城），账本 data/cover_webp.json
-│                          （卡片 2x 屏只占 632 设备像素，原图 720~800 宽 JPEG 是纯浪费：省封面 2154→1115KB、
-│                          城市封面 30049→13993KB；原图不动，详情大图与缩略图还指着它们；幂等，--force/--dry-run）
+├── cover_webp.py          卡片封面 WebP 变体（640 / 320 两档）→ img/cover/pv-*.webp（省）/ ct-*.webp（城），
+│                          小档为同目录 *-320.webp，账本 data/cover_webp.json（small 字段）
+│                          （卡片 2x 屏只占 560~600 设备像素，原图 720~800 宽 JPEG 是纯浪费：省封面 2154→1115KB、
+│                          城市封面 30049→13993KB；1x 屏由前端 srcset 取 320 档，均值 33→9KB/41→12KB；
+│                          原图不动，详情大图与缩略图还指着它们；幂等，--force/--dry-run）
 ├── export_db.py           导出图片库（去重 + 敏感过滤 + 死链剔除 + CDN 缩放）→ spot-images-db.js / spot-gallery-db.js
 │                          （导出后自动重跑 shard_gallery.py 与 card_webp.py）
-├── card_webp.py           景点卡片主图 640 宽 WebP 变体 → img/card/<同名>.webp，账本 data/card_webp.json
+├── card_webp.py           景点卡片主图 WebP 变体（640 / 320 两档）→ img/card/<同名>.webp + <同名>-320.webp，
+│                          账本 data/card_webp.json（小档记在 small 字段）
 │                          （卡片图只有 170px 高却吃 800px 原图：南京一层 12 张 1101→551KB；
+│                          1x 屏由前端 srcset 取 320 档，那 12 张再降到 170KB；
 │                          映射只由路径决定，前端不随包下发清单；详情大图仍用原图；
 │                          幂等，--force/--dry-run）
 ├── img_trim.py            裁掉图片左右「整条纯白边」（拼版图、带白框的扫描件缩到 640 宽后

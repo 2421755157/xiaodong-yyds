@@ -454,29 +454,83 @@ function check(name, ok, detail = '') {
     provCov.total >= 30 && provCov.local >= 30 && provCov.decoded >= 4 && probeOk,
     `${provCov.decoded}/${provCov.total} 已解码，${provCov.local} 张本地图，请求状态 ${provCov.probe.join('/')}`);
 
-  // 2b-0) 省卡封面走 640 宽 WebP 变体，不是 720~800 宽的 JPEG 原图。
-  //       卡片在 2x 屏只占 632 设备像素；改之前第一屏 20 张省封面 1.2MB，
-  //       改之后 0.6MB。判据用「单张均值」而不是总字节：视口大小会决定
-  //       lazy 加载几张（34 张还是 8 张），均值才和窗口无关。
-  //       前值是 63KB/张，变体是 33KB/张，45KB 卡在中间；谁把 cover-db.js
-  //       换回原图（跑旧版 build_covers 就会），这条立刻红。
-  const coverBudget = JSON.parse(await cdp.eval(`(async () => {
-    const srcs = [...new Set([...document.querySelectorAll('.spot-card .spot-cover img')]
-      .map(i => i.getAttribute('src')).filter(Boolean))];
-    const sizes = await Promise.all(srcs.map(s => fetch(s).then(r => r.ok ? r.blob() : null)
-      .then(b => (b ? b.size : 0)).catch(() => 0)));
-    const total = sizes.reduce((a, b) => a + b, 0);
+  // 2b-0) 省卡封面走 WebP 变体，且按设备像素选档（srcset）。
+  //       卡片在 2x 屏只占 560~600 设备像素；改之前第一屏 20 张省封面 1.2MB。
+  //       2026-12 起每张变体有两档：640（2x 屏）与 320（1x 屏），前端只写
+  //       srcset/sizes，由浏览器挑。判据用「单张均值」而不是总字节：视口大小
+  //       会决定 lazy 加载几张（34 张还是 8 张），均值才和窗口无关。
+  //       前值是 63KB/张，640 档 33KB/张，320 档约 8KB/张。
+  //       · src（640 档）必须还是 WebP、均值 ≤45KB —— 谁把 cover-db.js 换回
+  //         原图（跑旧版 build_covers 就会），或者把大档删了，这条立刻红；
+  //       · 默认 1x 视口下浏览器必须真的选中 320 档（currentSrc），而且是
+  //         字节真的降下来，不是只写了个 srcset 却没人用。
+  const coverStats = () => cdp.eval(`(async () => {
+    const imgs = [...document.querySelectorAll('.spot-card .spot-cover img')];
+    const srcs = [...new Set(imgs.map(i => i.getAttribute('src')).filter(Boolean))];
+    const cur = imgs.map(i => i.currentSrc || '').filter(Boolean);
+    const size = u => fetch(u).then(r => r.ok ? r.blob() : null)
+      .then(b => (b ? b.size : 0)).catch(() => 0);
+    const bigSizes = await Promise.all(srcs.map(size));
+    const curSizes = await Promise.all([...new Set(cur)].map(size));
+    const sum = a => a.reduce((x, y) => x + y, 0);
     return JSON.stringify({
       n: srcs.length,
       webp: srcs.filter(s => /\\.webp$/.test(s)).length,
-      avg: srcs.length ? Math.round(total / srcs.length / 1024) : 0,
-      max: Math.round(Math.max(0, ...sizes) / 1024),
+      avg: srcs.length ? Math.round(sum(bigSizes) / srcs.length / 1024) : 0,
+      max: Math.round(Math.max(0, ...bigSizes) / 1024),
+      curN: cur.length,
+      curSmall: cur.filter(u => /-320\\.webp$/.test(u)).length,
+      curAvg: cur.length ? Math.round(sum(curSizes) / cur.length / 1024) : 0,
+      hasBoth: imgs.filter(i => {
+        const s = i.getAttribute('srcset') || '';
+        return /320w/.test(s) && /640w/.test(s) && i.getAttribute('sizes');
+      }).length,
     });
-  })()`));
-  check('省卡封面是 640 宽 WebP 变体（首屏图片字节砍半）',
+  })()`);
+  const coverBudget = JSON.parse(await coverStats());
+  check('省卡封面是 WebP 变体（首屏图片字节砍半）',
     coverBudget.n >= 30 && coverBudget.webp === coverBudget.n
       && coverBudget.avg <= 45 && coverBudget.max <= 140,
     `${coverBudget.webp}/${coverBudget.n} 张 WebP，均值 ${coverBudget.avg}KB，最大 ${coverBudget.max}KB`);
+
+  // 2b-0a) 1x 屏必须取 320 档。无头 Edge 的默认 devicePixelRatio 跟着宿主屏幕走
+  //        （本机是 2），所以这里显式钉 1 再换一次文档 —— 实测只改 DPR 不重载，
+  //        浏览器不会重新跑 srcset 选档（currentSrc 一直是原来那张）。
+  //        钉的是"1x 屏这个场景"，不是"当前机器"，换机器跑也一样。
+  await cdp.send('Emulation.setDeviceMetricsOverride',
+    { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?dpr1=' + Date.now());
+  await waitFor(async () => (await cdp.eval(
+    "document.querySelectorAll('.spot-card .spot-cover img').length")) >= 30, 15000);
+  await sleep(1500);
+  const cover1x = JSON.parse(await coverStats());
+  check('省卡封面按设备像素选档：1x 屏取 320 档，字节降到四分之一',
+    cover1x.curN >= 4 && cover1x.hasBoth === cover1x.n
+      && cover1x.curSmall === cover1x.curN
+      && cover1x.curAvg > 0 && cover1x.curAvg <= cover1x.avg * 0.5,
+    `${cover1x.hasBoth}/${cover1x.n} 张带 srcset+sizes，1x 屏实取 320 档 `
+      + `${cover1x.curSmall}/${cover1x.curN} 张，`
+      + `实下均值 ${cover1x.curAvg}KB（640 档 ${cover1x.avg}KB）`);
+
+  // 2b-0b) 同一批卡片在 2x 屏上必须回到 640 档 —— 选档不能把高清屏也拖成 320。
+  await cdp.send('Emulation.setDeviceMetricsOverride',
+    { width: 1280, height: 900, deviceScaleFactor: 2, mobile: false });
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?dpr2=' + Date.now());
+  await waitFor(async () => (await cdp.eval(
+    "document.querySelectorAll('.spot-card .spot-cover img').length")) >= 30, 15000);
+  await sleep(1500);
+  const cover2x = JSON.parse(await coverStats());
+  check('省卡封面在 2x 屏仍取 640 档（高清屏不被降级）',
+    cover2x.curN >= 4 && cover2x.curSmall === 0 && cover2x.curAvg >= cover2x.avg * 0.7,
+    `2x 屏实取 320 档 ${cover2x.curSmall}/${cover2x.curN} 张，实下均值 ${cover2x.curAvg}KB`
+      + `（640 档 ${cover2x.avg}KB）`);
+
+  // 量完把视口交还给宿主的默认值，并重新载入一次，后面的用例照旧跑在默认 DPR 上
+  await cdp.send('Emulation.clearDeviceMetricsOverride');
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?dprx=' + Date.now());
+  await waitFor(async () => (await cdp.eval(
+    "document.querySelectorAll('.spot-card .spot-cover img').length")) >= 30, 15000);
+  await sleep(1200);
 
   // 2b-1) 省网格上不该下过景点图库（122KB）。
   //       省卡封面走 img/cover/，图库的预热点在城市层（renderNav 的 city 分支）。
@@ -646,11 +700,28 @@ function check(name, ok, detail = '') {
   // performance 条目：后者受资源时序缓冲区与缓存状态影响，线上偶发读不到某条，
   // 会让断言假红（同一份代码本地全绿、线上连红两次）。
   const netMarkAtSpot = cdp.net.length;
-  await cdp.eval("document.querySelector('.spot-card').click()");
-  // 等弹窗真的打开（要等简介库 250KB 就绪），别用固定 sleep
-  await waitFor(async () => (await cdp.eval("!document.getElementById('intro-modal').hidden")) === true, 15000);
-  const modalOpen = await cdp.eval("!document.getElementById('intro-modal').hidden");
-  check('点击景点打开详情弹窗', modalOpen === true, 'hidden=' + (await cdp.eval("document.getElementById('intro-modal').hidden")));
+  // 判「打开了」不能只看 hidden=false：上一处详情如果还没关严（或关闭事件迟到），
+  // 弹窗本来就是可见的，一次被吃掉的点击会让后面所有详情断言读到别人的内容
+  // （实测后果：焦点留在卡片上、图组 0/3 解码、同城缩略图 0/6）。
+  // 所以要等「标题换成我刚点的那一处」；等不到就再点一次，并在结果里说明是第几次生效。
+  const modalIsThis = `(() => {
+    const m = document.getElementById('intro-modal');
+    const n = document.getElementById('intro-name');
+    return (!m.hidden && n && n.textContent === ${JSON.stringify(opener)}) ? 1 : 0;
+  })()`;
+  const clickSpot = () => cdp.eval("document.querySelector('.spot-card').click()");
+  await clickSpot();
+  let modalOpen = await waitFor(async () => (await cdp.eval(modalIsThis)) === 1, 8000);
+  let clickedTwice = false;
+  if (!modalOpen) {
+    clickedTwice = true;
+    await clickSpot();
+    modalOpen = await waitFor(async () => (await cdp.eval(modalIsThis)) === 1, 8000);
+  }
+  check('点击景点打开详情弹窗', modalOpen === true,
+    'hidden=' + (await cdp.eval("document.getElementById('intro-modal').hidden"))
+      + '，标题=' + (await cdp.eval("document.getElementById('intro-name').textContent"))
+      + (clickedTwice ? '（第一次点击被上一处的迟到关闭吃掉，第二次才生效）' : ''));
 
   // 5b) 详情页的简介来自「该省那一片」，不该为了一个景点把 656KB 整库拖下来
   //     （这一句 await 就压在用户点下去到弹窗出现之间）
@@ -669,6 +740,10 @@ function check(name, ok, detail = '') {
 
   // 5a) 对话框语义 + 焦点进入
   //     没有这些，读屏软件把弹窗当普通 div，Tab 也还在背后的卡片上走
+  //     焦点迁移是弹窗 open 之后才做的（要等 inert 时序），等它落定再读，
+  //     否则量到的是"还在卡片上"这个中间态。
+  await waitFor(async () => (await cdp.eval(
+    "document.getElementById('intro-modal').contains(document.activeElement)")) === true, 4000);
   const dlgRaw = await cdp.eval(`(() => {
     const m = document.getElementById('intro-modal');
     const a = document.activeElement;
@@ -2569,19 +2644,29 @@ function check(name, ok, detail = '') {
   await sleep(4000);
   const introOpen = () => cdp.eval(
     "(() => { const m = document.getElementById('intro-modal'); return !!m && !m.hidden; })()");
-  const h0 = await cdp.eval('history.length');
+  //     只数「本站主动推了几条」而不是 history.length：Chromium 的 history.length
+  //     上限是 50，整轮用例跑下来会顶到天花板（实测 48→49→50→50），
+  //     再往上一层就永远涨不上去 —— 那是浏览器的限制，不是路由没写。
+  const pushCount = () => cdp.eval('window.__nrPushes || 0');
+  await cdp.eval(`(() => {
+    window.__nrPushes = 0;
+    const raw = history.pushState.bind(history);
+    history.pushState = function () { window.__nrPushes++; return raw.apply(null, arguments); };
+  })()`);
   await cdp.eval("document.querySelectorAll('#spot-grid .spot-card')[0].click()");
   await waitDepth(1);
-  const h1 = await cdp.eval('history.length');
+  const h1 = await pushCount();
   await cdp.eval("document.querySelectorAll('#spot-grid .spot-card')[0].click()");
   await waitDepth(2);
-  const h2 = await cdp.eval('history.length');
+  const h2 = await pushCount();
   await cdp.eval("document.querySelectorAll('#spot-grid .spot-card')[0].click()");
   const opened = await waitFor(async () => (await introOpen()) === true, 10000);
-  const h3 = await cdp.eval('history.length');
+  await sleep(200);            // 等 pushState 落定：弹窗先开、地址后写，抢在中间读会少一条
+  const h3 = await pushCount();
   check('逐层下钻会写入历史（后退有层级可退）',
-    opened === true && h1 > h0 && h2 > h1 && h3 > h2,
-    `详情已开=${opened}，历史 ${h0} → ${h1} → ${h2} → ${h3}`);
+    opened === true && h1 === 1 && h2 === 2 && h3 === 3,
+    `详情已开=${opened}，pushState 次数 0 → ${h1} → ${h2} → ${h3}`
+      + `（history.length=${await cdp.eval('history.length')}）`);
 
   // 14b) 后退一次 = 关掉详情，退回本市景点列表（不离开站点、列表不重绘成空）
   await cdp.eval('history.back()');
@@ -3729,31 +3814,43 @@ function check(name, ok, detail = '') {
         + ` 激活后=「${skipAct.label}」 地址 ${skipAct.hashBefore} → ${skipAct.hashAfter}`
       : '跳过链接不存在');
 
-  // 19b) 城市卡封面同样是 640 宽 WebP 变体。
+  // 19b) 城市卡封面同样是 WebP 变体，且按设备像素选档（1x 屏取 320 档）。
   //      城市封面直接复用景点主图（800px JPEG，单张 50~120KB），一省 13~22 座城市，
   //      进省那一屏原本要 1.1MB+，是整站最重的一屏。挑江苏（13 市）测：
   //      直辖市只有一座城，量不出量级。
-  await cdp.navigate(BASE.replace(/\/$/, '') + '#/' + encodeURIComponent('江苏'));
+  //      1x 屏的选档要显式钉 devicePixelRatio=1（无头 Edge 默认跟宿主屏幕走，
+  //      本机是 2）；改 DPR 本身不会让浏览器重选，所以紧跟一次换文档。
+  await cdp.send('Emulation.setDeviceMetricsOverride',
+    { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?city1x=' + Date.now()
+    + '#/' + encodeURIComponent('江苏'));
   const cityGridOk = await waitFor(async () => (await hashDepth()) >= 1, 12000);
   await waitFor(async () => (await cdp.eval(
     "document.querySelectorAll('.spot-card .spot-cover img').length")) >= 10, 8000);
   const cityCoverBudget = JSON.parse(await cdp.eval(`(async () => {
-    const srcs = [...new Set([...document.querySelectorAll('.spot-card .spot-cover img')]
-      .map(i => i.getAttribute('src')).filter(Boolean))];
-    const sizes = await Promise.all(srcs.map(s => fetch(s).then(r => r.ok ? r.blob() : null)
-      .then(b => (b ? b.size : 0)).catch(() => 0)));
-    const total = sizes.reduce((a, b) => a + b, 0);
+    const imgs = [...document.querySelectorAll('.spot-card .spot-cover img')];
+    const srcs = [...new Set(imgs.map(i => i.getAttribute('src')).filter(Boolean))];
+    const cur = imgs.map(i => i.currentSrc || '').filter(Boolean);
+    const size = s => fetch(s).then(r => r.ok ? r.blob() : null)
+      .then(b => (b ? b.size : 0)).catch(() => 0);
+    const sizes = await Promise.all(srcs.map(size));
+    const sum = a => a.reduce((x, y) => x + y, 0);
     return JSON.stringify({
       n: srcs.length,
       webp: srcs.filter(s => /\\.webp$/.test(s)).length,
-      total: Math.round(total / 1024),
-      avg: srcs.length ? Math.round(total / srcs.length / 1024) : 0,
+      total: Math.round(sum(sizes) / 1024),
+      avg: srcs.length ? Math.round(sum(sizes) / srcs.length / 1024) : 0,
+      curSmall: cur.filter(u => /-320\\.webp$/.test(u)).length,
+      curN: cur.length,
     });
   })()`));
-  check('城市卡封面是 640 宽 WebP 变体（进省那一屏不再整屏拉原图）',
+  check('城市卡封面是 WebP 变体（进省那一屏不再整屏拉原图）',
     cityGridOk && cityCoverBudget.n >= 10
       && cityCoverBudget.webp === cityCoverBudget.n && cityCoverBudget.avg <= 45,
     `${cityCoverBudget.webp}/${cityCoverBudget.n} 张 WebP，合计 ${cityCoverBudget.total}KB，均值 ${cityCoverBudget.avg}KB`);
+  check('城市卡封面 1x 屏取 320 档', cityCoverBudget.curN >= 10
+      && cityCoverBudget.curSmall === cityCoverBudget.curN,
+    `1x 屏实取 320 档 ${cityCoverBudget.curSmall}/${cityCoverBudget.curN} 张`);
 
 
   // 19c) 景点卡片图：同样走 640 宽 WebP 变体，详情页大图仍是原图。
@@ -3766,11 +3863,13 @@ function check(name, ok, detail = '') {
   await waitFor(async () => (await cdp.eval(
     "document.querySelectorAll('.spot-card .spot-cover img[src]').length")) >= 10, 10000);
   const spotCardBudget = JSON.parse(await cdp.eval(`(async () => {
-    const srcs = [...new Set([...document.querySelectorAll('.spot-card .spot-cover img')]
-      .map(i => i.getAttribute('src')).filter(Boolean))];
+    const imgs = [...document.querySelectorAll('.spot-card .spot-cover img')];
+    const srcs = [...new Set(imgs.map(i => i.getAttribute('src')).filter(Boolean))];
+    const cur = imgs.map(i => i.currentSrc || '').filter(Boolean);
     const size = s => fetch(s).then(r => r.ok ? r.blob() : null)
       .then(b => (b ? b.size : 0)).catch(() => 0);
     const cardSizes = await Promise.all(srcs.map(size));
+    const curSizes = await Promise.all([...new Set(cur)].map(size));
     const isCard = s => s.indexOf('img/card/') === 0 && s.slice(-5) === '.webp';
     const origs = srcs.map(s => (isCard(s)
       ? 'img/baike/' + s.slice(9).replace(/\.webp$/, '.jpg') : s));
@@ -3782,14 +3881,25 @@ function check(name, ok, detail = '') {
       total: Math.round(sum(cardSizes) / 1024),
       origTotal: Math.round(sum(origSizes) / 1024),
       avg: srcs.length ? Math.round(sum(cardSizes) / srcs.length / 1024) : 0,
+      curN: cur.length,
+      curSmall: cur.filter(u => /-320\.webp$/.test(u)).length,
+      curAvg: cur.length ? Math.round(sum(curSizes) / cur.length / 1024) : 0,
     });
   })()`));
-  check('景点卡片图是 640 宽 WebP 变体（进市那一屏不再整屏拉原图）',
+  check('景点卡片图是 WebP 变体（进市那一屏不再整屏拉原图）',
     spotCardBudget.n >= 10 && spotCardBudget.webp === spotCardBudget.n
       && spotCardBudget.avg <= 55 && spotCardBudget.total < spotCardBudget.origTotal * 0.7,
     `${spotCardBudget.webp}/${spotCardBudget.n} 张 WebP，合计 ${spotCardBudget.total}KB`
       + `（原图 ${spotCardBudget.origTotal}KB，-${Math.round((1 - spotCardBudget.total
         / Math.max(1, spotCardBudget.origTotal)) * 100)}%），均值 ${spotCardBudget.avg}KB`);
+  check('景点卡片图 1x 屏取 320 档（字节再降一半）',
+    spotCardBudget.curN >= 10 && spotCardBudget.curSmall === spotCardBudget.curN
+      && spotCardBudget.curAvg > 0 && spotCardBudget.curAvg <= spotCardBudget.avg * 0.6,
+    `1x 屏实取 320 档 ${spotCardBudget.curSmall}/${spotCardBudget.curN} 张，`
+      + `实下均值 ${spotCardBudget.curAvg}KB（640 档 ${spotCardBudget.avg}KB）`);
+
+  // 选档量完把视口交还给宿主的默认值，后面的详情弹窗用例照旧跑在默认 DPR 上
+  await cdp.send('Emulation.clearDeviceMetricsOverride');
 
   await cdp.eval("document.querySelector('.spot-card').click()");
   const openedDetail = await waitFor(() => cdp.eval(

@@ -53,6 +53,25 @@ def img_w(path):
         return w, h
     return None
 
+def _webp_w(path):
+    """读 WebP 宽度（VP8X / VP8 / VP8L 三种块），读不出返回 None。与 img_w 一样不依赖 Pillow。"""
+    try:
+        with open(path, 'rb') as f:
+            head = f.read(64)
+    except OSError:
+        return None
+    if head[:4] != b'RIFF' or head[8:12] != b'WEBP':
+        return None
+    ck = head[12:16]
+    if ck == b'VP8X' and len(head) >= 30:
+        return 1 + int.from_bytes(head[24:27], 'little')
+    if ck == b'VP8 ' and len(head) >= 28:
+        return struct.unpack('<H', head[26:28])[0] & 0x3FFF
+    if ck == b'VP8L' and len(head) >= 25:
+        return 1 + (head[21] | ((head[22] & 0x3F) << 8))
+    return None
+
+
 # 1) JS 里引用的 id
 # 注意动态拼接：$('#map-view-' + v.key) 这类的前缀 id 在 HTML 里不存在是正常的，
 # 但要验证「确实有元素以此 id 开头」，否则前缀写错也查不出来。
@@ -183,6 +202,7 @@ if os.path.exists(cover_path):
     #       build_covers 就会这样）—— 收益一夜回到解放前，还不会报任何错；
     #     · 单张变体体积异常（编码参数被人改大、或某张图源突然变大）。
     _not_webp, _fat, _no_meta = [], [], []
+    _small_missing, _small_bad = [], []
     for key, rel in list(prov_cov.items()) + list(city_cov.items()):
         if not rel.endswith('.webp'):
             _not_webp.append('%s→%s' % (key, rel.rsplit('/', 1)[-1]))
@@ -194,6 +214,16 @@ if os.path.exists(cover_path):
         p = os.path.join(ROOT, rel.replace('/', os.sep))
         if os.path.exists(p) and os.path.getsize(p) > COVER_MAX_BYTES:
             _fat.append('%s（%dKB）' % (key, os.path.getsize(p) // 1024))
+        # 320 小档（1x 屏的 srcset 选它）：路径由前端按 "-320.webp" 拼出来，
+        # 不读账本，所以文件在不在、宽度对不对，只能这里守。
+        small_rel = rel[:-len('.webp')] + '-320.webp'
+        small_abs = os.path.join(ROOT, small_rel.replace('/', os.sep))
+        if not os.path.exists(small_abs):
+            _small_missing.append('%s→%s' % (key, small_rel.rsplit('/', 1)[-1]))
+        elif (meta.get('small') or {}).get('p') != small_rel:
+            _small_bad.append('%s（账本 %s）' % (small_rel, (meta.get('small') or {}).get('p')))
+        elif _webp_w(small_abs) != 320:
+            _small_bad.append('%s（宽 %s）' % (small_rel, _webp_w(small_abs)))
     if _not_webp:
         problems.append('cover-db.js: %d 个封面直接引用了原图（不是 640 宽 WebP 变体）%s '
                         '→ 跑 python tools/cover_webp.py' % (len(_not_webp), '、'.join(_not_webp[:3])))
@@ -204,6 +234,13 @@ if os.path.exists(cover_path):
     if _fat:
         problems.append('卡片封面单张超过 %dKB：%s → 检查 tools/cover_webp.py 的 TARGET_W/QUALITY'
                         % (COVER_MAX_BYTES // 1024, '、'.join(_fat[:3])))
+    if _small_missing:
+        problems.append('封面缺 320 小档 %d 张（如 %s）→ python tools/cover_webp.py'
+                        '（1x 屏的 srcset 会选它，缺了就是 404）'
+                        % (len(_small_missing), '、'.join(_small_missing[:3])))
+    if _small_bad:
+        problems.append('封面 320 小档宽度/账本对不上 %d 张（如 %s）→ python tools/cover_webp.py --force'
+                        % (len(_small_bad), '、'.join(_small_bad[:3])))
 
     # 省封面分辨率：省卡与城市/景点卡同宽（2x 屏 632 设备像素），但省封面的
     # 图源是图搜结果，早年回来的一批是 400×265 缩略图，进站第一屏就能看出糊。
@@ -1791,25 +1828,8 @@ except Exception as e:
 #     （img/baike/x.jpg → img/card/x.webp），**不随包下发清单** —— 所以
 #     「变体是否齐全」只能在这里守：漏一张就是一次 404 + 退回原图（能看，但白回退）。
 #     变体被误删、被别的脚本按原图覆写、或编码参数被改大，都要在这里报出来。
-def _webp_w(path):
-    """读 WebP 宽度（VP8X / VP8 / VP8L 三种块），读不出返回 None。与 img_w 一样不依赖 Pillow。"""
-    try:
-        with open(path, 'rb') as f:
-            head = f.read(64)
-    except OSError:
-        return None
-    if head[:4] != b'RIFF' or head[8:12] != b'WEBP':
-        return None
-    ck = head[12:16]
-    if ck == b'VP8X' and len(head) >= 30:
-        return 1 + int.from_bytes(head[24:27], 'little')
-    if ck == b'VP8 ' and len(head) >= 28:
-        return struct.unpack('<H', head[26:28])[0] & 0x3FFF
-    if ck == b'VP8L' and len(head) >= 25:
-        return 1 + (head[21] | ((head[22] & 0x3F) << 8))
-    return None
-
-
+#     2026-12-11 起每张 640 变体还必须有 320 小档（1x 屏走 srcset 取它，
+#     见 js/img-srcset.js）：少了它 1x 屏不是"多下点字节"，而是直接 404。
 try:
     cw_imgs = js_obj(os.path.join(JS, 'spot-images-db.js'), 'SPOT_IMAGES_DB')
     cw_ledger_path = os.path.join(ROOT, 'data', 'card_webp.json')
@@ -1817,6 +1837,7 @@ try:
     if not cw_ledger:
         problems.append('data/card_webp.json 读不到（跑 python tools/card_webp.py 生成）')
     cw_missing, cw_stale, cw_fat, cw_nowebp = [], [], [], []
+    cw_small_missing, cw_small_bad = [], []
     cw_seen = set()
     for v in cw_imgs.values():
         u = v[0] if isinstance(v, list) else None
@@ -1841,6 +1862,18 @@ try:
         # 2026-12-09 实测最大 120KB（1 张）。守 130KB 是"这不是按 640/q70 编出来的"。
         if n > 130 * 1024:
             cw_fat.append('%s %dKB' % (rel, n // 1024))
+        # 320 小档：前端 srcset 会在 1x 屏上选它，缺一张就是一次 404。
+        # 账本里 small.p 必须与路径推导一致 —— 前端不读账本，只按 "-320.webp" 拼。
+        small_rel = rel[:-len('.webp')] + '-320.webp'
+        small_abs = os.path.join(ROOT, small_rel.replace('/', os.sep))
+        if not os.path.exists(small_abs):
+            cw_small_missing.append(small_rel)
+        elif (meta or {}).get('small', {}).get('p') != small_rel:
+            cw_small_bad.append('%s(账本 %s)' % (small_rel, (meta or {}).get('small', {}).get('p')))
+        else:
+            sw = _webp_w(small_abs)
+            if sw != 320:
+                cw_small_bad.append('%s 宽 %s（应 320）' % (small_rel, sw))
     if cw_missing:
         problems.append('卡片图缺 WebP 变体 %d 张（如 %s）→ python tools/card_webp.py'
                         % (len(cw_missing), '、'.join(cw_missing[:3])))
@@ -1853,6 +1886,13 @@ try:
     if cw_fat:
         problems.append('卡片变体单张超过 130KB %d 张（如 %s）→ 检查 TARGET_W/QUALITY'
                         % (len(cw_fat), '、'.join(cw_fat[:3])))
+    if cw_small_missing:
+        problems.append('卡片图缺 320 小档 %d 张（如 %s）→ python tools/card_webp.py'
+                        '（1x 屏的 srcset 会选它，缺了就是 404）'
+                        % (len(cw_small_missing), '、'.join(cw_small_missing[:3])))
+    if cw_small_bad:
+        problems.append('卡片图 320 小档宽度/账本对不上 %d 张（如 %s）→ python tools/card_webp.py --force'
+                        % (len(cw_small_bad), '、'.join(cw_small_bad[:3])))
 except Exception as e:
     problems.append('卡片图变体校验失败（%s）' % e)
 

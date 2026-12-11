@@ -26,6 +26,7 @@ import { analyzeToday, moodCardAlt } from '../js/mood.js';
 import { edgeState } from '../js/scroll-edge.js';
 import { focusKeyFor } from '../js/nav-focus.js';
 import { TL_PAGE, timelinePage } from '../js/timeline.js';
+import * as ss from '../js/img-srcset.js';
 
 let passed = 0, failed = 0;
 const skipped = 0;   // 预留：将来有条件跳过的用例
@@ -325,6 +326,51 @@ await test('卡片变体: 真实景点的卡片图确实指向已生成的变体
     assert.ok(card.startsWith('img/card/'), name + ' 的卡片图应走变体，实际：' + card);
     const abs = new URL('../' + card, import.meta.url);
     assert.ok(statSync(abs).size > 0, '变体文件应是存在且非空的：' + card);
+  }
+});
+
+// ─────────── 卡片图按设备像素选档（srcset）───────────
+// 640 档是照 2x 屏定的，1x 屏上白白多下 4 倍像素。生成端多产一档 320，
+// 前端只写 srcset 让浏览器挑 —— 这里守"路径推导"与"小档真的存在"。
+await test('按需选档: 640 档 → 320 档路径推导', () => {
+  assert.equal(ss.smallVariant('img/card/abc123.webp'), 'img/card/abc123-320.webp');
+  assert.equal(ss.smallVariant('img/cover/pv-0123456789abcdef.webp'),
+    'img/cover/pv-0123456789abcdef-320.webp');
+  const set = ss.srcsetOf('img/card/abc123.webp');
+  assert.equal(set, 'img/card/abc123-320.webp 320w, img/card/abc123.webp 640w');
+});
+
+await test('按需选档: 非 WebP 变体（自选封面/外链/空值）不出 srcset', () => {
+  for (const u of ['data:image/svg+xml;charset=utf8,%3Csvg%3E',
+    'blob:http://127.0.0.1:8765/abcd',
+    'https://p0.ssl.qhimgs1.com/dr/720_720_/t01.jpg',
+    'img/baike/abc.jpg', 'img/thumb/baike/x@240.webp', '', null, undefined]) {
+    assert.equal(ss.srcsetOf(u), '', '不该出 srcset：' + u);
+  }
+});
+
+await test('按需选档: sizes 覆盖手机/平板/桌面三档，不会只给一个固定值', () => {
+  assert.ok(/max-width: 560px/.test(ss.CARD_SIZES), '要有单列断点');
+  assert.ok(/300px/.test(ss.CARD_SIZES), '桌面要有兜底宽度');
+  assert.ok(!/^\d+px$/.test(ss.CARD_SIZES), '不能退化成单一固定宽度');
+});
+
+await test('按需选档: 真实景点的 320 档确实已生成，且比 640 档小', () => {
+  const cases = [
+    ['故宫', '北京', 'ruin', '故宫'],
+    ['西湖', '浙江', 'water', '浙江|杭州|西湖'],
+    ['拙政园', '江苏', 'garden', '江苏|苏州|拙政园'],
+  ];
+  for (const [name, prov, type, key] of cases) {
+    const big = si.getSpotCardCover(name, prov, type, key);
+    const small = ss.smallVariant(big);
+    assert.ok(small, name + ' 的卡片图应能推出小档');
+    const bigSize = statSync(new URL('../' + big, import.meta.url)).size;
+    const smallSize = statSync(new URL('../' + small, import.meta.url)).size;
+    assert.ok(smallSize > 0, '小档不能是空文件：' + small);
+    assert.ok(smallSize < bigSize * 0.6,
+      name + ' 的小档应明显更小（限：' + Math.round(bigSize / 1024) + 'KB → '
+      + Math.round(smallSize / 1024) + 'KB）');
   }
 });
 

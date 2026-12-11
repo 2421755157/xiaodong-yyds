@@ -46,6 +46,9 @@ MANIFEST = os.path.join(DATA, 'img_gc.json')
 # 代码里出现的图片路径。只认 img/ 开头（外链走 CDN，不归这里管）。
 IMG_RE = re.compile(r'img/[A-Za-z0-9_./@%\-]+\.(?:jpe?g|png|webp|svg)', re.I)
 BAIKE_RE = re.compile(r'img/baike/(.+)\.(jpe?g|png|webp)$', re.I)
+# 有两档宽度的卡片变体（tools/card_webp.py / cover_webp.py）：
+# img/card/x.webp ↔ img/card/x-320.webp、img/cover/pv-h.webp ↔ img/cover/pv-h-320.webp
+SMALL_OK = re.compile(r'^img/(card|cover)/[^/]+\.webp$')
 
 # 扫描「引用」的文本范围：前端代码与页面。js/vendor 也扫 —— 多扫只会多保留。
 CODE_GLOBS = ('js', 'index.html')
@@ -105,7 +108,7 @@ def code_files():
 
 
 def runtime_refs():
-    """导出层真正会请求的路径（含按文件名派生的 card / thumb 变体）。"""
+    """导出层真正会请求的路径（含按文件名派生的 card / thumb / 320 小档变体）。"""
     refs = set()
     for p in code_files():
         try:
@@ -120,6 +123,11 @@ def runtime_refs():
         if m:
             refs.add('img/card/%s.webp' % m.group(1))
             refs.add('img/thumb/baike/%s@240.webp' % m.group(1))
+    # 320 小档：js/img-srcset.js 只按 "-320.webp" 拼路径，不读账本 —— 1x 屏会
+    # 真的请求它，所以它跟 640 档一样必须算"有人引用"，否则会被当成孤儿删掉。
+    for r in list(refs):
+        if SMALL_OK.match(r) and not r.endswith('-320.webp'):
+            refs.add(r[:-len('.webp')] + '-320.webp')
     return refs
 
 
@@ -242,6 +250,9 @@ def selftest():
         if 'img/card/%s.webp' % m.group(1) not in keep:
             return False
         if 'img/thumb/baike/%s@240.webp' % m.group(1) not in keep:
+            return False
+        # 320 小档（1x 屏 srcset 选的），由 640 档路径派生
+        if 'img/card/%s-320.webp' % m.group(1) not in keep:
             return False
     # 凭空造一条引用不存在的路径，必须判为孤儿
     fake = 'img/baike/__gc_probe_not_exist__.jpg'

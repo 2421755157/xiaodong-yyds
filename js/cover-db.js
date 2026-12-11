@@ -1,6 +1,7 @@
 // ═══ 省市卡片封面（省份为手工指定的地标实景，城市取本城景点里够清晰的一张）═══
-// 生成：tools/build_covers.py（选图）→ tools/cover_webp.py（640 宽 WebP 变体）
+// 生成：tools/build_covers.py（选图）→ tools/cover_webp.py（640/320 宽 WebP 变体）
 // 原图留在 img/cover/ 与 img/baike/ 下，这里指向 img/cover/*.webp 的卡片专用副本
+// 320 档是同目录下的 *-320.webp（前端按 devicePixelRatio 走 srcset 挑）
 // 缺项时前端回退到原渐变底色，不会出现破图
 export const PROV_COVER = {
 "上海": "img/cover/pv-6e42cf9fd8e5d228.webp",

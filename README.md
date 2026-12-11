@@ -352,19 +352,27 @@
 口径：欢迎页实际请求的 34 个 `js`/`css` 逐文件 `gzip -9` 求和（2026-12 实测；
 此前的 143 KB 是同一口径的旧值，之后陆续加的功能又长回 10 KB）。
 
-**卡片封面**（图片，不计入上表）：省卡与城市卡在 2x 屏只占 632 设备像素，却一直
+**卡片封面**（图片，不计入上表）：省卡与城市卡在 2x 屏只占 560~600 设备像素，却一直
 直接引用 720~800 宽的 JPEG 原图（城市封面干脆复用景点 800px 主图）。现在统一
 指向 `img/cover/*.webp` 的 640 宽变体（`tools/cover_webp.py`，q75）：单张 63 KB → 33 KB、
 城市 85 KB → 40 KB，**一屏 20 张省封面 1238 KB → 617 KB，进省后一屏 13 张城市封面
 1127 KB → 530 KB**。原图一张没动 —— 景点详情大图与 240px 缩略图生成还指着它们；
 取不到图时 `wireCover` 的 onerror 退成渐变底 + 地名，不会破版。
 
+每张变体还有一档 **320 宽**（`*-320.webp`，q72），前端只用 `srcset` + `sizes` 交给
+浏览器按 `devicePixelRatio` 挑：1x 屏（1080p 笔记本、外接显示器）取 320，1.5x 以上
+取 640。同一批卡片 1x 屏实测**均值 33 KB → 9 KB（省）、41 KB → 12 KB（市）**，
+省网格一屏 384 KB → 108 KB；2x 屏的取值与字节一个没变。小档缺失时
+`dropSrcset()` 会把 `<img>` 退回 640 再试一次，不会因为一个 404 整张图消失。
+
 **景点卡片主图**同理：卡片图只有 170px 高（宽 280~400 CSS px），原来直接吃 800px
 主图（中位 84 KB）。现在指向 `img/card/<同名>.webp` 的 640 宽变体
 （`tools/card_webp.py`，q70；极少数满屏细节的会逐级降质，目标 90 KB，实测最大 120 KB）：
-**南京一层 12 张卡 1101 KB → 551 KB（-50%）**，进市那一屏整页 1010 KB → 555 KB。
-映射只由路径决定（`img/baike/x.jpg` → `img/card/x.webp`），前端不随包下发清单；
-详情弹窗大图、图集、3D 看板仍用原图；变体取不到时 `robustImg` 退回原图，不留空框。
+**南京一层 12 张卡 1101 KB → 551 KB（-50%）**，进市那一屏整页 1010 KB → 555 KB；
+1x 屏再加 320 档，这 12 张合计 **170 KB（均值 14 KB）**。
+映射只由路径决定（`img/baike/x.jpg` → `img/card/x.webp`，小档再拼 `-320`），前端
+不随包下发清单；详情弹窗大图、图集、3D 看板仍用原图；变体取不到时 `robustImg`
+退回原图，不留空框。
 
 
 省市两级的文案都来自 `js/data/*.js` 里手写的那一句，**没有省市简介库**。
@@ -406,7 +414,7 @@
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
 node tools/unit_test.mjs          # 单元测试：纯函数 128 项（无需浏览器）
-node tools/e2e_check.mjs          # 端到端：真实浏览器跑 228 项交互断言
+node tools/e2e_check.mjs          # 端到端：真实浏览器跑 233 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
 
@@ -459,7 +467,7 @@ python tools/upgrade_small_images.py       # 早期 360 缩略图（400px）按�
 python tools/merge_baike.py                # 并入 img_db / desc_db / long_db
 python tools/fix_remote_images.py          # 修死链图源 + 把 CDN 原图换成 720px 缩放地址
 python tools/build_covers.py               # 生成省市卡片封面 → js/cover-db.js + img/cover/
-python tools/cover_webp.py                 # 卡片封面 640 宽 WebP 变体（build_covers 会自动调；幂等）
+python tools/cover_webp.py                 # 卡片封面 WebP 变体 640/320 两档（build_covers 会自动调；幂等）
 python tools/fetch_descriptions.py          # 补真实简介（景点 + 省市）
 python tools/fill_missing_desc.py            # 维基通道拿不到的，改走百科接口补
 python tools/build_pinyin_db.py              # 生成拼音搜索索引 → js/pinyin-db.js
