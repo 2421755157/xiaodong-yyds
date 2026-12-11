@@ -2033,6 +2033,38 @@ try:
 except Exception as e:
     problems.append('主图主体校验失败（%s）' % e)
 
+# 44) 资产闭合：img/ 下每个文件都得追到引用或账本
+#     抓图/换图/改名会留下三类垃圾：旧主图、被撤景点的图、按旧主图文件名派生
+#     出来的 card/thumb 变体。它们谁都不会再被请求，但会一直躺在仓库里 ——
+#     2026-12-11 实测 289 个、10.5MB。更麻烦的是巡检与审计顺着 img_db 读到的
+#     记录会比实际能上线的多，判断"这处有没有主图"时容易看走眼。
+#     判据在 tools/gc_assets.py（运行时引用 + 在用的变体源图 + img_db 原图及其
+#     缩略图 + 封面缓存，四条都认才算"有人要"）；这条守两件事：
+#       · 现在没有孤儿（新引入的抓取/换图流程漏了清理会立刻报出来）
+#       · manifest 里记着"已删"的文件不该又出现在磁盘上（从 git 恢复旧文件后
+#         忘了重新判一遍，就属于这种漂移）
+try:
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    import gc_assets as _gc                                        # noqa: E402
+    if not _gc.selftest():
+        problems.append('资产闭合判据自检失败（引用的图被判成孤儿了）—— 下面的检查是空转')
+    _gc_cand, _gc_keep = _gc.audit()
+    if _gc_cand:
+        problems.append('img/ 下有没人引用的孤儿文件 %d 个、%.2f MB（如 %s）'
+                        '→ python tools/gc_assets.py 看清单，确认后 --apply'
+                        % (len(_gc_cand), sum(s for _, s in _gc_cand) / 1048576,
+                           '、'.join(p for p, _ in _gc_cand[:3])))
+    _gc_man = os.path.join(ROOT, 'data', 'img_gc.json')
+    if os.path.exists(_gc_man):
+        _gc_back = [d['p'] for d in json.load(io.open(_gc_man, encoding='utf-8'))['deleted']
+                    if os.path.exists(os.path.join(ROOT, d['p'].replace('/', os.sep)))]
+        if _gc_back:
+            problems.append('manifest 记着已删、磁盘上又回来了 %d 个（如 %s）→ '
+                            '要么重新跑 python tools/gc_assets.py --apply，要么把它们从账本里销账'
+                            % (len(_gc_back), '、'.join(_gc_back[:3])))
+except Exception as e:
+    problems.append('资产闭合校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

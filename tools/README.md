@@ -44,6 +44,9 @@ tools/
 │                          会在卡片上留一条白条；判据＝近白+极平+与画面有硬边，宁漏不错；
 │                          被 card_webp / cover_webp 共用；`python tools/img_trim.py` 跑自检，
 │                          `--scan` 扫导出层变体）
+├── gc_assets.py           孤儿资产清理：img/ 下没人引用的旧图/旧变体，连同指向它们的账本
+│                          条目一起收掉（默认 dry-run；--check 给巡检用；--apply 才真删；
+│                          删前做反向核验：候选名若出现在「不一起清理」的文本里就停下）
 ├── shard_gallery.py      图组库一省一片 → js/gallery-shard-*.js + gallery-shard-map.js（详情页只下一片）
 ├── build_thumbs.py       详情页「同城别处」的 240px 缩略图 → img/thumb/**@240.webp（幂等；
 │                          104×78 的格子不该下 800px 原图，前端规则见 js/thumb.js）
@@ -751,3 +754,33 @@ python tools/audit_gallery_images.py --sheet "$TEMP/gal.jpg"   # 出候选 + 拼
 巡检第 38 项用 `geo_bounds.BOX`（34 个省级行政区外接矩形）守"坐标必须在自己的省里"，
 负向注入（把狼山改回内蒙古坐标）实测精确报红。同一次体检还揪出两条同城/同省偏差
 查不到的：六安万佛湖（标在河南新县，172km）、黑河中俄边境（标在朝鲜罗先）。
+
+### 换图/改名会留下孤儿：旧主图、旧变体、旧账本条目（12-11）
+
+换主图（`fix_main_subject` / `fix_bad_subject` / `upgrade_small_images`）、撤景点
+（`rename_spots --drop`、内容拉黑）之后，文件不会自己消失。留下的是三层垃圾：
+
+| 层 | 来源 | 例子 |
+|---|---|---|
+| 图本身 | 被替换掉的旧主图、被撤景点的图、旧封面的原图 | 90 张 `img/baike/*.jpg` |
+| 派生变体 | `card_webp` / `build_thumbs` 按源图**文件名**拼出来的副本 | 73 张 `img/card/*.webp` + 111 张 `img/thumb/**@240.webp` |
+| 账本条目 | `card_webp.json` / `cover_webp.json` / `baike_img_local.json` 还记着它们 | 73 + 15 + 84 条 |
+
+派生变体最容易漏：路径不是写死的，是 `img/baike/x.jpg → img/card/x.webp` 算出来的，
+源图一死，变体就永远没人再请求，但它还占着仓库。2026-12-11 实测 289 个文件、
+10.5MB（`img/` 从 6352 个/256MB 降到 6100 个/246MB）。
+
+**判据（KEEP 四条，缺一不可）**：① 运行时导出层出现过（js/ 与 index.html 里的 `img/`
+路径），以及由它派生的 card / thumb；② 是某个**仍在用**的变体的源图（重编码还要读）；
+③ 挂在 `data/img_db.json` 的 `u` 上（还没导出、或重名裸名键暂不上线的"已下载待用"原图）；
+④ `data/cover_cache.json` 记着的封面原图。其余才算孤儿。
+
+**删之前做反向核验**：候选文件名若出现在任何「不打算一起清理」的文本里（别的账本、
+tools、README、js），直接停下不删 —— 宁可漏，不可错杀。
+
+**踩过的坑（test 前的第一版）**：只按运行时引用去留，把 37 张 `img_db` 里那批
+"已下载但暂不上线"的主图的 240px 缩略图判成了孤儿（单测「每张本地主图都有缩略图」
+立刻红）。所以第 ③ 条要连缩略图一起算 —— 判据与单测口径必须一致。
+
+巡检第 44 项守两件事：现在没有孤儿；`data/img_gc.json` 里记着"已删"的文件不该又出现
+在磁盘上（从 git 恢复旧文件后忘了重新判一遍，就是这种漂移）。两条负向注入都实测报红。
