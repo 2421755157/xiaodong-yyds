@@ -13,9 +13,6 @@ export const GALLERY_SHARD_31 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04e8865e926b8cc686.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04ff4a0ef93301c397.jpg"
  ],
- "互助": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t048367b1c638f823f4.jpg"
- ],
  "倒淌河": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t034272e7d6cef4d250.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t0419a59b7abaddb6c5.jpg"

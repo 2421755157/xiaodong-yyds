@@ -59,9 +59,6 @@ export const GALLERY_SHARD_4 = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01ac5f4f9a70cc3242.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01f60e66bdf1eca0af.jpg"
  ],
- "故宫南院": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01c0bf657717cac425.jpg"
- ],
  "旗津": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01fe76b75b07bd8cc4.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t012c27ae275105f1b9.jpg"
@@ -115,10 +112,6 @@ export const GALLERY_SHARD_4 = {
  "阿里山": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01842b8a6543a79ec2.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t014abea7e577d8390b.jpg"
- ],
- "驳二特区": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0141f79ee6f4fd23aa.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01799541ca647570dd.jpg"
  ],
  "高美湿地": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01a8d97ccd55234dd8.jpg",

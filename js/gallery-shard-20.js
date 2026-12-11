@@ -158,10 +158,6 @@ export const GALLERY_SHARD_20 = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01948b031dba928292.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t04aaf0f46047cc0f85.jpg"
  ],
- "红色娘子军纪念园": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t04befdabbc92ae08ab.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t015dfdac0062a58670.jpg"
- ],
  "航天发射场": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t047f4e03a1f175bbaa.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0199d33a56a0860e3a.jpg"

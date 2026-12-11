@@ -79,10 +79,6 @@ export const GALLERY_SHARD_24 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0154795e481274030e.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01922e21a619befa42.jpg"
  ],
- "威远楼": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t017aea93451796bb26.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04e87e1df6665b665a.jpg"
- ],
  "官鹅沟": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t016b935aad57d049a3.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t016e6bfddc14da4c26.jpg"

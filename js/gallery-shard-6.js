@@ -24,10 +24,6 @@ export const GALLERY_SHARD_6 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01bdf2dd2803b1ea8a.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01d3a45b8c3a541a0b.jpg"
  ],
- "九皇山": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0494fb24db02ff4cfa.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t013820bb1d989862fa.jpg"
- ],
  "二滩": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04ec5e0691fa8816b4.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t012e1b3abc8a786002.jpg"

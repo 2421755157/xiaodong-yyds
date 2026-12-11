@@ -256,10 +256,6 @@ export const GALLERY_SHARD_21 = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t04c1f5558ce0c1e9ed.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04a9561ad144628f16.jpg"
  ],
- "雷山": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t0463aba3bc2a521327.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01f6c8139bb00a820d.jpg"
- ],
  "鹿门寺": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0171fd7e473b5e9c80.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t019a4a71da252c0869.jpg"

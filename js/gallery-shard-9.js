@@ -17,10 +17,6 @@ export const GALLERY_SHARD_9 = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04e164d24f9230943c.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0402c44a0e2a62e9d4.jpg"
  ],
- "五柳": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04ab1c18dfe7fdc43a.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01c805da97eb29902d.jpg"
- ],
  "佛子岭": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01aa3bb5c88a0cf8e0.jpg"
  ],

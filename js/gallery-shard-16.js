@@ -25,10 +25,6 @@ export const GALLERY_SHARD_16 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0400a7e8aac7850c84.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t04332cf99039d6cbf3.jpg"
  ],
- "仙女湖": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t0154117d2951597a7f.jpg",
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01b5c1aa0b805374ff.jpg"
- ],
  "仰天岗": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01853fbccbeca13067.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0498c0f34f09fea0b2.jpg"

@@ -162,10 +162,6 @@ export const GALLERY_SHARD_33 = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0463375607bd40a558.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t047a4b36120bacf45c.jpg"
  ],
- "石龙山": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t019b7a50f08d72f998.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04fa4fb3d5c62d5784.jpg"
- ],
  "绥棱农民画": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t017eab3a6aaddba1bd.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t017d3aac49d6b22709.jpg"
@@ -191,9 +187,6 @@ export const GALLERY_SHARD_33 = {
  "街津山": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t04c96a3928ddf3fd35.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t015a99b4f8231cb069.jpg"
- ],
- "西大圈": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t015c0ac7406d189794.jpg"
  ],
  "连环湖": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01db7b2dd60149c827.jpg",
@@ -221,10 +214,6 @@ export const GALLERY_SHARD_33 = {
  ],
  "青山国家森林公园": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01c204187dd769134a.jpg"
- ],
- "青松岭": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t019a061f9e749f0c96.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t0446dd0e7327131289.jpg"
  ],
  "麒麟山": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0130b2fbb0a1d275f8.jpg",

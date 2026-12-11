@@ -1992,6 +1992,47 @@ try:
 except Exception as e:
     problems.append('卡片/封面白边校验失败（%s）' % e)
 
+# 43) 主图主体：图题讲的是城市/车站/示意图的，必须逐条裁定
+#     抓主图走 360 图搜的严格档，它只校验尺寸、不校验图讲的是谁，于是
+#     「金丝峡←商洛市天际线」「五龙河←十堰火车站」「梅力更←包头市行政区图」
+#     这类图带着 conf=3 落库。地名正好是本市的，第 27 项一条都报不出来 ——
+#     只有把图题读进去才知道图里不是这处风景。
+#     摆在 tools/audit_main_subject.py 的三条判据里（非照片 / 城市设施 / 城市全景），
+#     图题里出现景点名本身的放行（「李子坝站轻轨穿楼」讲的就是李子坝）。
+#     候选必须逐条裁定在 data/img_subject_judge.json：replaced 要能在库里对上，
+#     dropped 要真的不在了 —— 否则裁定只是写在纸上。
+try:
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    import audit_main_subject as _subj                          # noqa: E402
+    if not _subj.selftest():
+        problems.append('主图主体判据自检失败（正反例判定不对）—— 闸门已失效')
+    _subj_open = [c[0] for c in _subj.candidates()]
+    if _subj_open:
+        problems.append('主图图题讲的是城市/车站/示意图、还没裁定 %d 处（如 %s）'
+                        '→ python tools/audit_main_subject.py --sheet x.jpg 看一遍，'
+                        '再 python tools/fix_main_subject.py（换图）或 --drop（撤图）'
+                        % (len(_subj_open), '、'.join(_subj_open[:3])))
+    _subj_judge = json.load(io.open(os.path.join(ROOT, 'data', 'img_subject_judge.json'),
+                                    encoding='utf-8'))
+    _subj_img = json.load(io.open(os.path.join(ROOT, 'data', 'img_db.json'), encoding='utf-8'))
+    _subj_bad = []
+    for _k, _r in _subj_judge.items():
+        _act = _r.get('action')
+        _e = _subj_img.get(_k)
+        if _act == 'replaced':
+            if not _e or _e.get('t') != _r.get('title') or _e.get('src') != 'baike-fix':
+                _subj_bad.append('%s（裁定换了图，库里对不上）' % _k)
+        elif _act == 'dropped':
+            if _e:
+                _subj_bad.append('%s（裁定撤图，库里还在）' % _k)
+        else:
+            _subj_bad.append('%s（未知裁定 %r）' % (_k, _act))
+    if _subj_bad:
+        problems.append('主图主体裁定没有落地 %d 条（%s）'
+                        % (len(_subj_bad), '、'.join(_subj_bad[:3])))
+except Exception as e:
+    problems.append('主图主体校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

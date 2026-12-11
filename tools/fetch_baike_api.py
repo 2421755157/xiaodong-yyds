@@ -272,6 +272,14 @@ def fetch_images(name, title, city='', relaxed=False, with_titles=False):
             ratio = (w / h) if h else 1.5
             if w and h and not (0.95 <= ratio <= 2.8):
                 continue
+            # 主图也要求图题里出现景点名（2026-12-11 加）。
+            # 以前严格档只校验尺寸，图搜里排在前面的城市照片就被当成景点主图落库：
+            # 「金丝峡」→ 商洛市天际线、「五龙河」→ 十堰火车站、「梅力更」→
+            # 包头市行政区图。它们的地名正好就是本市，第 27 项一条都报不出来，
+            # 只有把图题读进去才知道图里不是这处风景。title 是词条名，允许前缀命中
+            # （「金丝大峡谷国家森林公园」这类带后缀的词条）。
+            if name not in ttl and not (title and len(title) >= 3 and title[:3] in ttl):
+                continue
         ratio = (w / h) if h else 1.5
         score = 0.0
         if name and name in ttl:

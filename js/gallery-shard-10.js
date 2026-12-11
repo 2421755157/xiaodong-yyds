@@ -329,8 +329,5 @@ export const GALLERY_SHARD_10 = {
  "黑虎泉": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t044d6cbc913c988188.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04b3efc22c7f353390.jpg"
- ],
- "齐故城": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t010a6d1484d625ae4c.jpg"
  ]
 };

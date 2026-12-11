@@ -496,10 +496,6 @@ export const SPOT_GALLERY_DB = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0197be3a2f744c07d1.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04952fac18fe33f5d1.jpg"
  ],
- "九皇山": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0494fb24db02ff4cfa.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t013820bb1d989862fa.jpg"
- ],
  "九门口长城": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t046d62f81e60e3d8d7.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t048b7d134a8f37b246.jpg"
@@ -602,9 +598,6 @@ export const SPOT_GALLERY_DB = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t015489275f2365eeac.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01e13e565154d78de3.jpg"
  ],
- "互助": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t048367b1c638f823f4.jpg"
- ],
  "五公祠": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01af94e17b47859f2a.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04b6a789d6382ef0b2.jpg"
@@ -648,10 +641,6 @@ export const SPOT_GALLERY_DB = {
  "五指石": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01ab30dde48953c33c.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04c22b463b70b63b47.jpg"
- ],
- "五柳": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04ab1c18dfe7fdc43a.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01c805da97eb29902d.jpg"
  ],
  "五桂山": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t011d0c94f5eed827bd.jpg",
@@ -720,10 +709,6 @@ export const SPOT_GALLERY_DB = {
  "仙华山": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t017876dddb7e9c4a67.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t0477861d29441c55dd.jpg"
- ],
- "仙女湖": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t0154117d2951597a7f.jpg",
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01b5c1aa0b805374ff.jpg"
  ],
  "仙岛湖": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t012e1245a433c17e74.jpg",
@@ -2081,9 +2066,6 @@ export const SPOT_GALLERY_DB = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t019719f426a8694a7b.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t019fa8bd7000df1594.jpg"
  ],
- "大青沟": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01afafb1ec437ee180.jpg"
- ],
  "大鹿岛": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t042af5c17a338e7b68.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0419a085a85dd72ebc.jpg"
@@ -2294,10 +2276,6 @@ export const SPOT_GALLERY_DB = {
  "威远岛": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01f391a69d71c2ea0b.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01354ff52a346a0709.jpg"
- ],
- "威远楼": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t017aea93451796bb26.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04e87e1df6665b665a.jpg"
  ],
  "娘子关": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t016702e985356b3ddd.jpg",
@@ -3235,9 +3213,6 @@ export const SPOT_GALLERY_DB = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0418920f088c95aaea.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t042695b3a665c371a4.jpg"
  ],
- "故宫南院": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01c0bf657717cac425.jpg"
- ],
  "敬亭山": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t049b6e282000ca56b1.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01bf6220c0dadd1b36.jpg"
@@ -3725,10 +3700,6 @@ export const SPOT_GALLERY_DB = {
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01707bd9b5afb10872.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01504d72370f1c1d95.jpg"
  ],
- "梅力更": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01874d3ed343fee15a.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0132e3113ea57f2a88.jpg"
- ],
  "梅园": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04da0344125f06dda6.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t046ee512bf908dc2a6.jpg"
@@ -4044,9 +4015,6 @@ export const SPOT_GALLERY_DB = {
  "河南博物院": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01b95639bfd003951b.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01d43965434014b1f5.jpg"
- ],
- "河套酒文化博物馆": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01696224834c8bf211.jpg"
  ],
  "沿口古镇": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t0482ffdcb24fad9769.jpg",
@@ -5010,10 +4978,6 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t04615721c47e15efc9.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0478148f09546e3500.jpg"
  ],
- "石龙山": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t019b7a50f08d72f998.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t04fa4fb3d5c62d5784.jpg"
- ],
  "砀山梨园": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t012eeb5ac279438066.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t047a4cc698ab6391d0.jpg"
@@ -5212,10 +5176,6 @@ export const SPOT_GALLERY_DB = {
  "红碱淖": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01f780051b85717605.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t0445b078e8f0813529.jpg"
- ],
- "红色娘子军纪念园": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t04befdabbc92ae08ab.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t015dfdac0062a58670.jpg"
  ],
  "纳木措": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t018d14a1e18d76319a.jpg",
@@ -5782,9 +5742,6 @@ export const SPOT_GALLERY_DB = {
  "西夏王陵": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t0134e60ad373438233.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t04404529f9ad763d1f.jpg"
- ],
- "西大圈": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t015c0ac7406d189794.jpg"
  ],
  "西子湾": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t019029f07b483fdc01.jpg",
@@ -6583,10 +6540,6 @@ export const SPOT_GALLERY_DB = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0461ec253bf0d3a2e6.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04592647f9b224d4ec.jpg"
  ],
- "雷山": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t0463aba3bc2a521327.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01f6c8139bb00a820d.jpg"
- ],
  "雷峰塔": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t019f3d1425b20abdfd.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01c469cad0862e4ca9.jpg"
@@ -6645,10 +6598,6 @@ export const SPOT_GALLERY_DB = {
  "青木川": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01711b2216f95a4761.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01a10d08e53e9e0c3b.jpg"
- ],
- "青松岭": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t019a061f9e749f0c96.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t0446dd0e7327131289.jpg"
  ],
  "青海博物馆": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01af8bb5b649b7283e.jpg",
@@ -6781,10 +6730,6 @@ export const SPOT_GALLERY_DB = {
  "马鞍山": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01e2ab78e92aad7bc4.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t018f231d877084bfae.jpg"
- ],
- "驳二特区": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0141f79ee6f4fd23aa.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01799541ca647570dd.jpg"
  ],
  "骆马湖": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t049c14358fa7c34f1f.jpg",
@@ -7112,9 +7057,6 @@ export const SPOT_GALLERY_DB = {
  "齐云山": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01a76fc064fdd10757.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t0144f6e0dfceee6539.jpg"
- ],
- "齐故城": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t010a6d1484d625ae4c.jpg"
  ],
  "齐白石故居": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0413c6a12194bd894a.jpg",

@@ -55,9 +55,6 @@ export const GALLERY_SHARD_2 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0461853bb44cd92f84.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t010380ad5aeb971d19.jpg"
  ],
- "大青沟": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01afafb1ec437ee180.jpg"
- ],
  "奈曼王府": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01dc2860ea6ac7921b.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t04598b28c7452fde81.jpg"
@@ -109,13 +106,6 @@ export const GALLERY_SHARD_2 = {
  "格根塔拉": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0462d952dbb5ca98a0.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01d9cf1186d76a4949.jpg"
- ],
- "梅力更": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01874d3ed343fee15a.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t0132e3113ea57f2a88.jpg"
- ],
- "河套酒文化博物馆": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01696224834c8bf211.jpg"
  ],
  "满洲里": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t019a6f22e2056cd041.jpg",
