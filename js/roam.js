@@ -12,6 +12,11 @@ export class Roamer {
     this.vel = new THREE.Vector3();
     this.keys = new Set();
     this.locked = false;
+    // 键盘漫游：不锁指针也能走。指针锁是鼠标视角的前提，但它需要一次「点击」
+    // 授权、按 Esc 又会解锁 —— 纯键盘用户在这一屏里根本没有能点的东西，
+    // 于是他们连一步都迈不出去（画布是 aria-hidden 的，读屏也帮不上）。
+    // 打开这个开关后，方向键环视、WASD 移动，Esc 只退出漫游模式而不离开景点。
+    this.keyboardMode = false;
     this.eyeH = 1.65;
     this.boundR = 60;
     this.groundHeight = () => 0;
@@ -72,6 +77,14 @@ export class Roamer {
 
   update(dt) {
     if (!this.enabled) return;
+    // 键盘模式下的两道闸：正在输入框里打字（备注弹窗的 textarea），
+    // 或者有弹窗盖在场景上（背景被 inert）时，按键属于那个弹窗，不该带着镜头走。
+    let kbd = false;
+    if (this.keyboardMode) {
+      const a = document.activeElement;
+      const typing = !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+      kbd = !typing && !this.dom.closest('[inert]');
+    }
     const speed = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 11.5 : 5.5;
 
     // 触摸视角
@@ -86,7 +99,14 @@ export class Roamer {
     const f = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const r = new THREE.Vector3(-f.z, 0, f.x);
     const move = new THREE.Vector3();
-    const canMove = this.locked || (isMobile && this.touchRunning);
+    // 键盘环视：按住连续转（不是一格一格跳），转向与鼠标同向
+    if (kbd) {
+      if (this.keys.has('ArrowLeft')) this.yaw += 1.9 * dt;
+      if (this.keys.has('ArrowRight')) this.yaw -= 1.9 * dt;
+      if (this.keys.has('ArrowUp')) this.pitch = Math.min(1.35, this.pitch + 1.3 * dt);
+      if (this.keys.has('ArrowDown')) this.pitch = Math.max(-1.35, this.pitch - 1.3 * dt);
+    }
+    const canMove = this.locked || (isMobile && this.touchRunning) || kbd;
     if (canMove) {
       if (this.keys.has('KeyW')) move.add(f);
       if (this.keys.has('KeyS')) move.sub(f);

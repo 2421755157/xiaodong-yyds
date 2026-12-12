@@ -39,6 +39,18 @@ function isExtensionNoise(l) {
     || /Extension context invalidated/i.test(s);
 }
 
+// 浏览器扩展的内容脚本还会替自己发请求。被 CORS 拦下时控制台写的是
+//   Access to fetch at 'https://sider.ai/api/v1/...' from origin 'http://127.0.0.1:8765'
+// 这条记录的 url 是**我们的页面**（所以 isExternalAssetFailure 判不出来），
+// 但那个请求站点自己从来没发过 —— 附带的扩展侧栏首开时就会冒出来，随机把
+// 「无控制台错误」染红。判据收紧到「被拦的地址确实是外域」：同源地址、
+// 不带 Access to fetch 字样的错误照旧算站点的错。
+function isThirdPartyFetchNoise(l) {
+  const m = /Access to fetch at '(https?:\/\/[^']+)'/i.exec(l.text || '');
+  if (!m) return false;
+  try { return new URL(m[1]).host !== new URL(ORIGIN).host; } catch { return false; }
+}
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // 轮询等待条件成立。固定 sleep 会随机器负载偶发失败（搜索出结果、图片解码
@@ -1542,6 +1554,116 @@ function check(name, ok, detail = '') {
   const reOpened = await waitFor(async () => (await cdp.eval("!document.getElementById('intro-modal').hidden")) === true, 15000);
   await cdp.eval("document.getElementById('intro-enter').click()");
   const reInStage = await waitFor(async () => (await cdp.eval("document.getElementById('stage').hidden")) === false, 15000);
+
+  // 7d-1) 键盘漫游
+  //       这一屏原来只有一个入口「点击画面」——一个不可聚焦的 div。指针锁又必须由
+  //       一次真实点击授权，于是纯键盘/读屏用户进来之后：Tab 只到页头三颗按钮，
+  //       回车空格全无反应（2026-12-12 实测按完 mask 仍挡着），画布还是 aria-hidden 的。
+  //       现在锁屏层里有一颗普通按钮，回车进「键盘漫游」：不锁指针也能环视 + 走动，
+  //       Esc 只退回锁屏层而不是踢出景点。
+  const roamBtn = JSON.parse(await cdp.eval(`(() => {
+    const b = document.getElementById('roam-start');
+    if (!b) return JSON.stringify({ missing: true });
+    const r = b.getBoundingClientRect();
+    return JSON.stringify({
+      tag: b.tagName, tab: b.tabIndex, label: b.getAttribute('aria-label') || '',
+      visible: r.width > 0 && r.height > 0 && b.offsetParent !== null,
+    });
+  })()`));
+  check('锁屏层里有键盘能到的「进入漫游」按钮',
+    !roamBtn.missing && roamBtn.tag === 'BUTTON' && roamBtn.tab >= 0
+      && /漫游/.test(roamBtn.label) && roamBtn.visible === true,
+    `tag=${roamBtn.tag} tabindex=${roamBtn.tab} 名称="${roamBtn.label}" 可见=${roamBtn.visible}`);
+
+  await cdp.eval("document.getElementById('stage').focus()");
+  await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+  await sleep(150);
+  const firstTab = await cdp.eval("(()=>{const a=document.activeElement;return a?(a.id||a.tagName):'null'})()");
+  check('这一屏第一次 Tab 就落在「进入漫游」（原来只到页头按钮）',
+    firstTab === 'roam-start', '焦点=' + firstTab);
+
+  // 相机位置没有别的可观察出口（准星永远在屏幕中心），只能读只读诊断钩子
+  const camObj = async () => {
+    const raw = await cdp.eval("window.__nsCam ? JSON.stringify(window.__nsCam()) : ''");
+    return raw ? JSON.parse(raw) : null;
+  };
+  await cdp.eval("document.getElementById('roam-start').focus()");
+  await cdp.key('Enter', 'Enter', 13);
+  const kbdOn = await waitFor(async () => { const c = await camObj(); return (c && c.kbd) ? c : 0; }, 6000);
+  const kbdChrome = JSON.parse(await cdp.eval(`(() => JSON.stringify({
+    mask: document.getElementById('lock-mask').hidden,
+    arrow: document.getElementById('hud-arrow').hidden,
+    esc: document.getElementById('hud-esc-label').textContent,
+    focus: document.activeElement ? (document.activeElement.id || document.activeElement.tagName) : 'null',
+    live: (document.getElementById('stage-status') || {}).textContent || '',
+  }))()`));
+  check('回车就进了漫游（不锁指针也能走）', !!kbdOn && kbdOn.kbd === true && kbdOn.locked === false,
+    `kbd=${kbdOn && kbdOn.kbd} locked=${kbdOn && kbdOn.locked}`);
+  check('进了漫游锁屏层让开、底栏补上方向键与「退出漫游」、焦点与播报都对',
+    kbdChrome.mask === true && kbdChrome.arrow === false && kbdChrome.esc === '退出漫游'
+      && kbdChrome.focus === 'stage' && /方向键/.test(kbdChrome.live),
+    `锁屏隐藏=${kbdChrome.mask} 方向键提示=${!kbdChrome.arrow} Esc文案="${kbdChrome.esc}" `
+      + `焦点=${kbdChrome.focus} 播报="${kbdChrome.live.slice(0, 22)}"`);
+
+  const camBeforeTurn = await camObj();
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 });
+  await sleep(600);
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 });
+  await sleep(200);
+  const camAfterTurn = await camObj();
+  const dYaw = Math.abs(camAfterTurn.yaw - camBeforeTurn.yaw);
+  check('按住方向键真的在转视角（不是一格一格空转）', dYaw > 0.5,
+    `yaw ${camBeforeTurn.yaw} → ${camAfterTurn.yaw}（Δ${dYaw.toFixed(2)} rad）`);
+
+  // W 走一段，再 Shift+W 走同样时长：速度比应该接近 11.5/5.5
+  const walkOnce = async (shift) => {
+    const a = await camObj();
+    const mod = shift ? 8 : 0;
+    if (shift) await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16, modifiers: 8 });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87, modifiers: mod });
+    await sleep(700);
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87, modifiers: mod });
+    if (shift) await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16 });
+    await sleep(250);
+    const b = await camObj();
+    return Math.hypot(b.x - a.x, b.z - a.z);
+  };
+  const walkDist = await walkOnce(false);
+  const runDist = await walkOnce(true);
+  check('W 真的往前走（键盘用户不再原地站着）', walkDist > 1,
+    `0.7s 位移 ${walkDist.toFixed(2)} m`);
+  check('按住 Shift 是疾走（同样时长走得更远）', runDist > walkDist * 1.4,
+    `普通 ${walkDist.toFixed(2)} m vs 疾走 ${runDist.toFixed(2)} m`);
+
+  const scrolled = JSON.parse(await cdp.eval("JSON.stringify({x:scrollX,y:scrollY})"));
+  check('漫游键不会顺手滚动整页（方向键被拦下了）', scrolled.x === 0 && scrolled.y === 0,
+    `scroll=${scrolled.x},${scrolled.y}`);
+
+  // Esc 只退到锁屏层：和指针锁的「松手」一个语义，不该一口气把人踢出景点
+  await cdp.key('Escape', 'Escape', 27);
+  const exitRoam = await waitFor(async () => {
+    const c = await camObj();
+    return (c && !c.kbd) ? c : 0;
+  }, 6000);
+  const exitChrome = JSON.parse(await cdp.eval(`(() => JSON.stringify({
+    stage: !document.getElementById('stage').hidden,
+    mask: document.getElementById('lock-mask').hidden,
+    arrow: document.getElementById('hud-arrow').hidden,
+    esc: document.getElementById('hud-esc-label').textContent,
+    focus: document.activeElement ? (document.activeElement.id || document.activeElement.tagName) : 'null',
+  }))()`));
+  check('Esc 只退出漫游（退回锁屏层），不把人踢出景点',
+    !!exitRoam && exitChrome.stage === true && exitChrome.mask === false
+      && exitChrome.arrow === true && exitChrome.esc === '松手',
+    `kbd=${exitRoam && exitRoam.kbd} 还在这一屏=${exitChrome.stage} 锁屏层=${!exitChrome.mask} `
+      + `底栏方向键已收起=${exitChrome.arrow === true} Esc文案="${exitChrome.esc}"`);
+  check('退出漫游后焦点回到那颗按钮（不掉回 body）', exitChrome.focus === 'roam-start',
+    '焦点=' + exitChrome.focus);
+
+  // 上面那次 Esc 已经用掉了「松手」的 400ms 宽限（退出漫游与解锁指针同一套时序），
+  // 让它先过期，下面这条才能验到「再按一次真的离开这一屏」。
+  await sleep(550);
   await cdp.key('Escape', 'Escape', 27);
   const escLeft = await waitFor(async () => (await cdp.eval("document.getElementById('stage').hidden")) === true, 6000);
   const escFocus = JSON.parse(await cdp.eval(`(() => {
@@ -1560,10 +1682,12 @@ function check(name, ok, detail = '') {
   const allErrs = cdp.logs.filter(l => /error|exception/i.test(l.type));
   const extErrs = allErrs.filter(isExternalAssetFailure);
   const extNoise = allErrs.filter(l => !isExternalAssetFailure(l) && isExtensionNoise(l));
-  const errs = allErrs.filter(l => !isExternalAssetFailure(l) && !isExtensionNoise(l));
+  const fetchNoise = allErrs.filter(l => !isExternalAssetFailure(l) && !isExtensionNoise(l) && isThirdPartyFetchNoise(l));
+  const errs = allErrs.filter(l => !isExternalAssetFailure(l) && !isExtensionNoise(l) && !isThirdPartyFetchNoise(l));
   const aside = [
     extErrs.length ? `${extErrs.length} 条外域资源不可达` : '',
     extNoise.length ? `${extNoise.length} 条浏览器扩展噪声` : '',
+    fetchNoise.length ? `${fetchNoise.length} 条扩展侧栏的跨域请求` : '',
   ].filter(Boolean).join('、');
   check('无控制台错误（外域资源与扩展噪声不计）', errs.length === 0, errs.length
     ? errs.slice(0, 3).map(e => (e.text || '').slice(0, 60) + ' @' + (e.url || '').slice(-60)).join(' | ')

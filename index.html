@@ -121,14 +121,22 @@
        hidden 子树里的 live region 不会播报。 -->
   <p class="sr-only" id="stage-status" role="status" aria-live="polite"></p>
 
+  <!-- 锁屏层整块只是「点击进入」的鼠标热区，不可聚焦：真正的键盘入口是里面那颗
+       #roam-start 按钮。早期这一层是纯 div，键盘/读屏用户进到这一屏后既点不动画面
+       也去不了别处，读屏又只能听到 aria-hidden 的画布 —— 等于这一屏对他们不存在。 -->
   <div id="lock-mask">
     <div class="lock-inner">
       <b id="lock-title">点击画面，进入这里</b>
       <span class="lock-hint-desktop">W A S D 移动 · 鼠标环视 · Shift 疾走 · E 留下足迹</span>
       <span class="lock-hint-mobile">左侧摇杆移动 · 右侧滑动环视 · 点击按钮互动</span>
+      <button type="button" id="roam-start" class="roam-start" aria-label="进入漫游">进入漫游</button>
+      <span class="lock-hint-kbd">不用鼠标：选中此按钮按回车，方向键环视、W A S D 走、Esc 退出漫游</span>
       <p class="lock-disclaimer">场景由程序实时生成，仅供娱乐参考，不代表实景</p>
     </div>
   </div>
+
+  <!-- 键盘漫游时的按键提示并入底部那条常驻快捷键条（#hud-arrow / #hud-esc-label 随态切换），
+       不另起一条浮层：两处都写 WASD 与 Esc 只会互相打架（"松手"在键盘模式里根本没东西可松）。 -->
 
   <!-- 移动端触摸控制 -->
   <div id="touch-controls" hidden>
@@ -160,13 +168,14 @@
   <div id="fp-tip" hidden></div>
 
   <div class="hud hud-bc hud-desktop-only">
-    <span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> 移动
-    · <span class="kbd">Shift</span> 疾走
-    · <span class="kbd">E</span> 留下足迹
-    · <span class="kbd">G</span> 看标志地点解说
-    · <span class="kbd">F</span> 心情鉴定
-    · <span class="kbd">Esc</span> 松手
-    <span class="hud-disclaimer">| 场景程序化生成，仅供参考</span>
+    <span class="bc-seg" id="hud-arrow" hidden><span class="kbd">↑↓←→</span> 环视</span>
+    <span class="bc-seg"><span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> 移动</span>
+    <span class="bc-seg"><span class="kbd">Shift</span> 疾走</span>
+    <span class="bc-seg"><span class="kbd">E</span> 留下足迹</span>
+    <span class="bc-seg"><span class="kbd">G</span> 看标志地点解说</span>
+    <span class="bc-seg"><span class="kbd">F</span> 心情鉴定</span>
+    <span class="bc-seg"><span class="kbd">Esc</span> <span id="hud-esc-label">松手</span></span>
+    <span class="hud-disclaimer bc-seg">| 场景程序化生成，仅供参考</span>
   </div>
 </section>
 

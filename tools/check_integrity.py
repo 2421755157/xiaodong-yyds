@@ -2105,6 +2105,42 @@ try:
 except Exception as e:
     problems.append('资产闭合校验失败（%s）' % e)
 
+# 45) 3D 屏必须有键盘入口
+#     这一屏原来只有一个入口「点击画面」——一个不可聚焦的 div，而指针锁必须由
+#     一次真实点击授权。纯键盘/读屏用户进来之后 Tab 只到页头三颗按钮、回车空格
+#     全无反应，画布还是 aria-hidden 的，等于整屏对他们不存在（2026-12-12 实测）。
+#     入口靠三处配合：index.html 里那颗可聚焦按钮、app.js 里拦 keydown 进键盘漫游、
+#     roam.js 里 keyboardMode 放行移动。任何一处被删掉都会表现为"按钮点了没反应"，
+#     而 DOM 还在、样式也对 —— 只读代码看不出来，所以在这里守死。
+try:
+    _idx = io.open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
+    _app = io.open(os.path.join(JS, 'app.js'), encoding='utf-8').read()
+    _roam = io.open(os.path.join(JS, 'roam.js'), encoding='utf-8').read()
+    _rb = re.search(r'<button[^>]*id="roam-start"[^>]*>(.*?)</button>', _idx, re.S)
+    if not _rb:
+        problems.append('3D 屏没有键盘入口（index.html 里找不到 #roam-start 按钮）'
+                        '—— 键盘用户进到这一屏后无路可走')
+    else:
+        if 'aria-label' not in _rb.group(0):
+            problems.append('#roam-start 没有可访问名（读屏只会念「按钮」）')
+        # 锁屏层本身不可聚焦，按钮必须是它的子节点，否则显示时点不到
+        if not re.search(r'id="lock-mask".*?id="roam-start"', _idx, re.S):
+            problems.append('#roam-start 不在 #lock-mask 里（锁屏层显示时按钮会被挡住）')
+    for _need, _body, _fname, _why in (
+            ("roam-start", _app, 'app.js', '按钮没接线'),
+            ("keyboardMode", _app, 'app.js', '没有键盘漫游这个态'),
+            ("keyboardMode", _roam, 'roam.js', '移动/环视没放行键盘模式'),
+            ("ArrowLeft", _roam, 'roam.js', '方向键不环视'),
+    ):
+        if _need not in _body:
+            problems.append('键盘漫游链路断了：%s 里没有 %s（%s）' % (_fname, _need, _why))
+    # 键盘模式下必须拦默认行为，否则方向键会把整屏顶上去、空格会"点"聚焦的按钮
+    if not re.search(r'keyboardMode\s*&&\s*/[^\n]*Arrow[^\n]*\.test\(e\.code\)'
+                     r'\)\s*\{[^}]*preventDefault\(\)', _app):
+        problems.append('键盘漫游没有拦住方向键/空格的默认行为（页面会被顶上去）')
+except Exception as e:
+    problems.append('3D 键盘入口校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

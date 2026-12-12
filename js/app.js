@@ -1800,6 +1800,17 @@ window.__nsMem = () => (renderer
   ? { textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries }
   : null);
 
+// 只读诊断钩子：E2E 用它核对「键盘漫游真的让人动了」。
+// 画布是 WebGL，而且相机位置没有别的可观察出口（DOM 上的准星永远是屏幕中心），
+// 断言「方向键改变了朝向 / W 往前走了几米」只能读这几个数。
+window.__nsCam = () => (roamer && camera
+  ? {
+    x: +camera.position.x.toFixed(3), y: +camera.position.y.toFixed(3), z: +camera.position.z.toFixed(3),
+    yaw: +roamer.yaw.toFixed(4), pitch: +roamer.pitch.toFixed(4),
+    locked: !!roamer.locked, kbd: !!roamer.keyboardMode, enabled: !!roamer.enabled,
+  }
+  : null);
+
 // 3D 运行时加载态：并发去重（连点两次不会初始化两遍），失败后清空以便重试
 let rendererPromise = null;
 
@@ -1831,11 +1842,7 @@ async function bootRenderer() {
     // 记下「刚松手」的时刻：Esc 先被浏览器用来退出指针锁，若紧接着又派发一次
     // keydown，就不能顺手把人踢出整个场景（见 bind() 里的 Esc 分支）。
     if (!locked) lastUnlockAt = performance.now();
-    $('#lock-mask').hidden = locked || (isMobile && roamer.touchRunning);
-    $('#crosshair').style.display = (locked || (isMobile && roamer.touchRunning)) ? 'block' : 'none';
-    if (!locked && !(isMobile && roamer.touchRunning)) { $('#hotspot-tip').hidden = true; $('#fp-tip').hidden = true; }
-    // 移动端显示/隐藏触摸控制
-    if (isMobile) $('#touch-controls').hidden = !(locked || roamer.touchRunning);
+    syncRoamChrome();
   };
   composer = new EffectComposer(renderer);
   bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.5, 0.82);
@@ -1886,6 +1893,60 @@ function focusStage(spotName) {
   if (live) live.textContent = '进入「' + spotName + '」的 3D 漫游。按 Esc 或 Tab 到「回到门口」离开。';
 }
 
+// ═════════ 键盘漫游 ═════════
+// 这一屏的唯一入口原来是「点击画面」——一个不可聚焦的热区。指针锁又必须由一次
+// 真实点击触发，于是纯键盘/读屏用户进来之后：Tab 只到页头三颗按钮，回车空格全无反应，
+// 画布还是 aria-hidden 的。等于这一屏对他们完全不存在。
+// 现在锁屏层里有一颗普通按钮：键盘敲它进 roam.keyboardMode（不锁指针也能走），
+// 方向键环视、WASD 移动、Esc 退回锁屏层而不是直接踢出景点。
+// 「在漫游中」的判定必须只有这一份：鼠标锁、移动端摇杆、键盘模式三种入口各自置位，
+// 判断散在多处就会彼此打架（热点提示只在鼠标下出现之类）。
+function roamActive() {
+  return !!roamer && (roamer.locked || (isMobile && roamer.touchRunning) || roamer.keyboardMode);
+}
+
+function startKeyboardRoam() {
+  if (!roamer || !running) return;
+  roamer.keyboardMode = true;
+  syncRoamChrome();
+  const stage = $('#stage');
+  if (stage && document.activeElement !== stage) stage.focus({ preventScroll: true });
+  const live = $('#stage-status');
+  if (live) {
+    live.textContent = '进入漫游。方向键环视，W A S D 移动，按住 Shift 疾走，' +
+      'E 留足迹，G 看解说，Esc 退出漫游。';
+  }
+}
+
+function exitKeyboardRoam(focusBack = true) {
+  if (!roamer || !roamer.keyboardMode) return;
+  roamer.keyboardMode = false;
+  syncRoamChrome();
+  // 和指针锁的「松手」同一套时序：按住 Esc 会连发 keydown，先记下时刻，
+  // 让紧随其后的那几次落在 400ms 宽限里，不至于一口气退出整个景点。
+  lastUnlockAt = performance.now();
+  // 退回锁屏层，而不是离开这一屏：Esc 在浏览器里本来就是「松手」的意思，
+  // 键盘用户按它是想停下脚步，不是想走出这个景点。
+  if (focusBack) $('#roam-start')?.focus({ preventScroll: true });
+  const live = $('#stage-status');
+  if (live) live.textContent = '已退出漫游，回到进入按钮。再按一次回车可以继续走，Tab 可到「回到门口」离开。';
+}
+
+// 锁屏层 / 准星 / 键盘提示三处的显隐，统一由「当前处于哪种漫游态」算出来，
+// 免得三个入口各写一遍、漏掉一处就出现「进了漫游但提示层还挡着」。
+function syncRoamChrome() {
+  const active = roamActive();
+  $('#lock-mask').hidden = active;
+  $('#crosshair').style.display = active ? 'block' : 'none';
+  const kbd = !!(roamer && roamer.keyboardMode);
+  // 「方向键环视」只在键盘漫游里出现；Esc 在指针锁下是「松手」，键盘模式里没有
+  // 指针可松，改成「退出漫游」——同一块底栏，别让两种说法同时挂在屏幕上。
+  $('#hud-arrow').hidden = !kbd;
+  $('#hud-esc-label').textContent = kbd ? '退出漫游' : '松手';
+  if (!active) { $('#hotspot-tip').hidden = true; $('#fp-tip').hidden = true; }
+  if (isMobile) $('#touch-controls').hidden = !active;
+}
+
 async function enterSpot(prov, city, spot, opts = {}) {
   try {
     await ensureRenderer();
@@ -1926,7 +1987,10 @@ async function enterSpot(prov, city, spot, opts = {}) {
   for (const f of store.footprintsOf(prov.n + '|' + city.n + '|' + spot.n)) addFpMarker(f);
 
   show('#stage');
-  $('#lock-mask').hidden = false;
+  // 每次进场都从「还没开始走」算起：上次靠键盘离开时 keyboardMode 可能还是 true，
+  // 带过来的话这一屏会一进来就处于漫游态、锁屏层不显示。
+  roamer.keyboardMode = false;
+  syncRoamChrome();
   // 换屏之后焦点必须跟着走。
   // 从详情弹窗进来时，「进入 3D 漫游」那颗按钮随弹窗一起被隐藏了，浏览器
   // 把焦点扔回 <body>（2026-12-10 实测 activeElement=BODY）：此刻键盘按什么
@@ -1975,6 +2039,7 @@ function leaveSpot() {
   running = false;
   roamer.enabled = false;
   roamer.touchRunning = false;
+  roamer.keyboardMode = false;
   roamer.unlock();
   if (isMobile) $('#touch-controls').hidden = true;
   releaseScene();
@@ -2030,7 +2095,7 @@ function shootCover() {
 
 let nearHotspot = null;
 function checkHotspot() {
-  if (!roamer.locked && !(isMobile && roamer.touchRunning)) return;
+  if (!roamActive()) return;
   const p = camera.position;
   nearHotspot = null;
   let best = 5.0;
@@ -2066,7 +2131,7 @@ function addFpMarker(f) {
 
 function checkFpAim() {
   const tip = $('#fp-tip');
-  if ((!roamer.locked && !(isMobile && roamer.touchRunning)) || !fpMarkers.length) { tip.hidden = true; return; }
+  if (!roamActive() || !fpMarkers.length) { tip.hidden = true; return; }
   raycaster.setFromCamera({ x: 0, y: 0 }, camera);
   raycaster.far = 26;
   const hits = raycaster.intersectObjects(fpMarkers.map(m => m.hit), false);
@@ -2179,7 +2244,7 @@ function setupRadioGroup(box, label, labelOf) {
 let noteMood = 4, noteScore = 8;
 let noteStarGroup = null, noteMoodGroup = null, profileMoodGroup = null;
 function openNote() {
-  if (!roamer.locked) return;
+  if (!roamActive()) return;
   roamer.unlock();
   const place = nearHotspot ? nearHotspot.name : '某处';
   $('#note-title').textContent = '此刻 · ' + activeSpot.name + ' · ' + place;
@@ -2189,6 +2254,17 @@ function openNote() {
   setTimeout(() => $('#note-text').focus(), 60);
 }
 function closeNote() { $('#note-modal').hidden = true; }
+
+// 关掉备注弹窗后回到刚才那种漫游：鼠标用户接着锁指针环视，键盘用户原地继续走。
+// 原来这里无条件 requestPointerLock，键盘模式下等于是把人家关进「已进入但动不了」的状态。
+function returnToRoam() {
+  if (roamer && roamer.keyboardMode) {
+    const stage = $('#stage');
+    if (stage) stage.focus({ preventScroll: true });
+    return;
+  }
+  $('#scene-canvas').requestPointerLock?.();
+}
 function setNoteMood(v) {
   noteMood = v;
   document.querySelectorAll('#note-moods button').forEach(b => b.classList.toggle('on', +b.dataset.mood === v));
@@ -2218,7 +2294,7 @@ function submitNote() {
   toast(store.lastSaveOk
     ? '足迹已留下 · ' + titleFor(store.data.footprints.length)
     : '本机存储已满，这条足迹没能存档', store.lastSaveOk ? 2600 : 3600);
-  $('#scene-canvas').requestPointerLock?.();
+  returnToRoam();
 }
 
 // ═════════ 心情鉴定 ═════════
@@ -2485,11 +2561,29 @@ function bind() {
   $('#lock-mask').addEventListener('click', () => {
     if (isMobile) {
       roamer.touchRunning = true;
-      roamer.onLockChange(true);
-      $('#touch-controls').hidden = false;
+      syncRoamChrome();
     } else {
       roamer.lock();
     }
+  });
+  // 锁屏层里那颗按钮：鼠标点它 = 和点画面一样（锁指针、鼠标环视）；
+  // 键盘回车/空格走键盘漫游 —— 指针锁对没有鼠标的人毫无意义，反而会把画面
+  // 变成「已进入但动不了」。这里显式拦 keydown 而不是靠 click 的 detail===0：
+  // 合成按键（包括自动化里的 Input.dispatchKeyEvent）不一定会派发那次 click，
+  // 拦 keydown 才能保证「按了就进得去」。preventDefault 顺带砍掉浏览器的重复激活。
+  $('#roam-start').addEventListener('keydown', e => {
+    if (e.code !== 'Enter' && e.code !== 'Space') return;
+    e.preventDefault();
+    if (isMobile) { roamer.touchRunning = true; syncRoamChrome(); return; }
+    startKeyboardRoam();
+  });
+  $('#roam-start').addEventListener('click', e => {
+    // 按钮在锁屏层里，冒泡上去会再触发一次「点画面」，那会把键盘用户又拽回指针锁
+    e.stopPropagation();
+    if (roamer.keyboardMode) return;      // 键盘那条路已经在 keydown 里进过了
+    if (isMobile) { roamer.touchRunning = true; syncRoamChrome(); return; }
+    if (e.detail === 0) startKeyboardRoam();   // 读屏/辅助技术直接 activate 的情况
+    else roamer.lock();
   });
   $('#btn-back').addEventListener('click', leaveSpot);
   $('#btn-theme').addEventListener('click', () => {
@@ -2513,14 +2607,21 @@ function bind() {
   document.addEventListener('keydown', e => {
     if ($('#stage').hidden || !running) return;
     if (!$('#note-modal').hidden) return;
-    const active = roamer.locked || (isMobile && roamer.touchRunning);
+    const active = roamActive();
     // Esc = 离开这一屏。键盘用户没有鼠标去点「回到门口」，而这一屏又是全屏的，
     // Esc 是他们唯一会先试的键（底部的快捷键提示也写着 Esc）。
     // 但**锁着指针时 Esc 是浏览器用来「松手」的**：那一下不能再顺手把人踢出场景，
     // 所以只在未锁定时认；刚松手 400ms 内派发的那次也放过（部分浏览器会补发）。
+    // 键盘漫游里 Esc 只退到锁屏层（和指针锁的「松手」同一个语义），再按才离开。
     if (e.code === 'Escape') {
+      if (roamer.keyboardMode) { e.preventDefault(); exitKeyboardRoam(); return; }
       if (!active && performance.now() - lastUnlockAt > 400) { e.preventDefault(); leaveSpot(); }
       return;
+    }
+    // 漫游键不能再顺带滚动页面 / 触发焦点所在按钮的默认行为：
+    // 方向键会把整屏顶上去，空格会「点」一次当前聚焦的按钮（例如后退键）。
+    if (roamer.keyboardMode && /^(Arrow(Up|Down|Left|Right)|Key[WASD]|Space)$/.test(e.code)) {
+      e.preventDefault();
     }
     if (e.code === 'KeyE' && active) openNote();
     if (e.code === 'KeyG' && active) openSpotDetail();
@@ -2543,7 +2644,7 @@ function bind() {
   // 否则「视觉上亮着第 4 个心情、语义上一个都没选」这种错位会一直躺在那儿。
   setNoteMood(4);
   setNoteScore(8);
-  $('#note-cancel').addEventListener('click', () => { closeNote(); $('#scene-canvas').requestPointerLock?.(); });
+  $('#note-cancel').addEventListener('click', () => { closeNote(); returnToRoam(); });
   $('#note-submit').addEventListener('click', submitNote);
 
   $('#mood-close').addEventListener('click', () => { $('#mood-modal').hidden = true; });
