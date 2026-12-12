@@ -876,13 +876,15 @@ except Exception as e:
 # 21) 长介绍分片：派生文件必须与源库逐条一致，且映射表指得对
 #     长介绍库 11-11 起按「首字取模」分 8 片，单片 213~411KB（gzip 68~155KB）：
 #     打开一处景点要把八分之一全国的长文拖下来（大理洱海实测 336KB）。
-#     现在一省一片（tools/shard_long.py）。分片是 data/long_db.json 的派生缓存，
-#     抓取管线更新了源库却忘了重跑分片工具，详情页就会显示旧正文 —— 只在
-#     部分省份看得出来，最难查。这条把「忘了跑工具」变成硬失败。
+#     11-23 改成一省一片（最大 136KB），仍然大一个量级：江苏 96KB 只为看
+#     南京中山陵那几百字。现在一市一片（tools/shard_long.py），单片 188B~30KB。
+#     分片是 data/long_db.json 的派生缓存，抓取管线更新了源库却忘了重跑分片工具，
+#     详情页就会显示旧正文 —— 只在部分城市看得出来，最难查。这条把「忘了跑工具」
+#     变成硬失败。
 try:
     sys.path.insert(0, os.path.join(ROOT, 'tools'))
     import shard_long                                    # noqa: E402
-    lg_files, lg_buckets, lg_map, lg_provs, lg_total = shard_long.plan()
+    lg_files, lg_buckets, lg_map, lg_cities, lg_total = shard_long.plan()
     lg_drift = []
     for _p, _text in lg_files.items():
         _cur = io.open(_p, encoding='utf-8').read() if os.path.exists(_p) else ''
@@ -895,8 +897,8 @@ try:
         problems.append('长介绍分片丢了 %d 条（源库 %d 条，分片合计 %d 条）'
                         % (lg_total - sum(len(b) for b in lg_buckets), lg_total,
                            sum(len(b) for b in lg_buckets)))
-    # 前端只信 js/long-shard-map.js 这张表：把某省指到别的片，那一省的
-    # 历史沿革就会「请求成功但一条都没有」，页面看着正常、内容静默缺失。
+    # 前端只信 js/long-shard-map.js 这张表：把某市指到别的片，那一市的历史沿革
+    # 就会「请求成功但一条都没有」，页面看着正常、内容静默缺失。
     # 所以拿**盘上的映射表**回头核每片里的每条键，而不是核刚算出来的那份。
     _lg_map_src = io.open(os.path.join(JS, 'long-shard-map.js'), encoding='utf-8').read()
     _lg_at = _lg_map_src.index('LONG_SHARD_OF')
@@ -906,17 +908,38 @@ try:
     _lg_cnt = {}
     for _s in _lg_spots:
         _lg_cnt[_s['name']] = _lg_cnt.get(_s['name'], 0) + 1
-    _lg_prov_by_name = {_s['name']: _s['prov'] for _s in _lg_spots if _lg_cnt[_s['name']] == 1}
+    _lg_city_by_name = {_s['name']: _s['prov'] + '|' + _s['city']
+                        for _s in _lg_spots if _lg_cnt[_s['name']] == 1}
     _lg_wrong = []
     for _i, _b in enumerate(lg_buckets):
         for _k in _b:
-            _prov = _k.split('|')[0] if '|' in _k else _lg_prov_by_name.get(_k)
-            if _lg_disk.get(_prov) != _i:
+            _city = '|'.join(_k.split('|')[:2]) if _k.count('|') >= 2 \
+                else _lg_city_by_name.get(_k)
+            if _lg_disk.get(_city) != _i:
                 _lg_wrong.append('%s（%s→片%s，实际在片%d）'
-                                 % (_k, _prov, _lg_disk.get(_prov), _i))
+                                 % (_k, _city, _lg_disk.get(_city), _i))
     if _lg_wrong:
         problems.append('长介绍分片与映射表对不上 %d 条（如 %s）→ python tools/shard_long.py'
                         % (len(_lg_wrong), '；'.join(_lg_wrong[:2])))
+    # 映射表里的每个键必须是「省|市」，且市名要与景点表对得上：键写成裸名或
+    # 省名（旧规则残留）时前端按「省|市」永远查不到，整市正文静默消失。
+    _lg_known = {(s['prov'], s['city']) for s in _lg_spots}
+    _lg_bad_key = [k for k in _lg_disk if k.count('|') != 1 or
+                   tuple(k.split('|')) not in _lg_known]
+    if _lg_bad_key:
+        problems.append('long-shard-map.js 里有 %d 个不是「省|市」的键（如 %s）'
+                        '→ python tools/shard_long.py'
+                        % (len(_lg_bad_key), '、'.join(_lg_bad_key[:2])))
+    # 单片体积：一市一片后最大 30KB。回到「一省一片」时江苏 96KB 会重新出现，
+    # 那是这一轮要根治的问题，用数值守住。
+    _lg_big = []
+    for _i in range(len(lg_buckets)):
+        _p = shard_long.shard_path(_i)
+        if os.path.exists(_p) and os.path.getsize(_p) > shard_long.SHARD_MAX_KB * 1024:
+            _lg_big.append('%s %dKB' % (lg_cities[_i], os.path.getsize(_p) // 1024))
+    if _lg_big:
+        problems.append('长介绍单片超过 %dKB（%s）—— 分片规则又合并回去了'
+                        % (shard_long.SHARD_MAX_KB, '、'.join(_lg_big[:3])))
 except Exception as e:
     problems.append('长介绍分片校验失败（%s）' % e)
 

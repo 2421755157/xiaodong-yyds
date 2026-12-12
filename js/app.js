@@ -1323,19 +1323,21 @@ function openPano(opts) {
     .catch(() => toast('全景组件加载失败，请检查网络后重试', 3000));
 }
 
-// ═══ 历史沿革长介绍（按省分片按需加载）═══
-// 一省一片，共 34 片，单片 8~138KB（gzip 约 4~63KB）。
-// 以前按景点名首字分 8 片：单片 213~411KB（gzip 68~155KB），为了看一处景点
-// 900 字的来历，先把八分之一全国的长文拖下来（打开洱海实测 336KB）。
+// ═══ 历史沿革长介绍（按市分片按需加载）═══
+// 一市一片，共 353 片，单片 188B~30KB（中位 4KB）。
+// 演变：最初按景点名首字分 8 片（单片 213~411KB，看一处景点先下八分之一全国），
+// 11-23 改成一省一片（最大 136KB）；但详情页只显示**眼前这一处**的正文，
+// 江苏 96KB 只为看中山陵那几百字。粒度对齐到市后，同样的正文只要 4KB。
 //
-// 片号来自生成文件 js/long-shard-map.js，前端只查表不自己算 —— 分片规则
-// （tools/shard_long.py）改了也不会和运行时对不上。
-// 省份认不出来时返回 -1，这一块就不显示：宁可没有历史沿革，也不能去猜一片。
-// 每个省份都有映射由 check_integrity 第 21 项与 unit_test 把关，不允许出现
-// 「省名对不上 → 整省正文静默消失」。
+// 片号来自生成文件 js/long-shard-map.js（键是「省|市」），前端只查表不自己算 ——
+// 分片规则（tools/shard_long.py）改了也不会和运行时对不上。
+// 城市认不出来时返回 -1，这一块就不显示：宁可没有历史沿革，也不能去猜一片。
+// 每个城市的映射由 check_integrity 第 21 项与 unit_test 把关，不允许出现
+// 「城市对不上 → 整市正文静默消失」。
 const longChunkCache = new Map();
-function longChunkIndex(prov) {
-  const i = prov == null ? -1 : LONG_SHARD_OF[prov];
+function longChunkIndex(prov, city) {
+  if (prov == null || city == null) return -1;
+  const i = LONG_SHARD_OF[prov + '|' + city];
   return Number.isInteger(i) ? i : -1;
 }
 function loadLongChunk(idx) {
@@ -1354,12 +1356,12 @@ function loadLongChunk(idx) {
   longChunkCache.set(idx, p);
   return p;
 }
-// prov 是该景点所在省的**省名**（与 LONG_SHARD_OF 的键同一口径）。
-// 不给省份时只能当作没有历史沿革：分片是按省切的，猜一片只会取到别人的正文。
+// prov / city 是这处景点所在的**省市名**（与 LONG_SHARD_OF 的键「省|市」同一口径）。
+// 不给城市时只能当作没有历史沿革：分片是按市切的，猜一片只会取到别人的正文。
 // seq：发起这次渲染时的详情页序号。分片到货时若序号已变（用户翻到别的景点
 // 或关掉了弹窗），这段正文属于上一处，一律丢弃 —— 否则「惠州西湖」的历史
 // 沿革会显示成「杭州灵隐寺」的正文。
-async function renderHistory(spot, prov, seq) {
+async function renderHistory(spot, prov, city, seq) {
   const box = $('#intro-history');
   const txt = $('#hist-text');
   const more = $('#hist-more');
@@ -1372,7 +1374,7 @@ async function renderHistory(spot, prov, seq) {
   // 取的时候先查分城键、再退到裸名（不重名的景点只有裸名）。
   // 只按裸名取会把杭州西湖的正文挂到惠州西湖的历史沿革上。
   const longKey = SPOT_KEY.get(spot) || spot.n;
-  const db = await loadLongChunk(longChunkIndex(prov));
+  const db = await loadLongChunk(longChunkIndex(prov, city));
   // 这一片是上一处景点要的：正文不是给眼前这一处看的，连"没有正文"都不能据此判
   if (seq !== introSeq) return;
   const body = db[longKey] || db[spot.n];
@@ -1592,7 +1594,7 @@ async function openSpot(prov, city, spot, pushEntry = false) {
   detailEl.hidden = false;
   detailEl.dataset.tpl = '1';
   // 历史沿革长介绍（异步补上，先显示短简介不阻塞）
-  renderHistory(spot, prov.n, seq);
+  renderHistory(spot, prov.n, city.n, seq);
   // 网友热梗评价
   const memes = SPOT_MEMES[spot.t] || SPOT_MEMES.park;
   const picked = pickN(memes, Math.min(3, memes.length), seed);
@@ -2172,7 +2174,7 @@ async function openSpotDetail() {
     try {
       // 与详情页同一套键：3D 里看的也是「这一处」，不能按裸名去取
       const key = spotDescKey(activeCtx.prov, activeCtx.city, activeSpot.name);
-      const db = await loadLongChunk(longChunkIndex(activeCtx.prov));
+      const db = await loadLongChunk(longChunkIndex(activeCtx.prov, activeCtx.city));
       const real = db[key] || db[activeSpot.name];
       if (real) {
         histText.textContent = real;

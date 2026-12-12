@@ -75,8 +75,9 @@
 - 正文在入库时抹掉维基排版标记：小节标题变「【名称】」、附录（参考资料/延伸阅读）
   整段截掉、存档标签与「[编]」清空 —— 详情页按纯文本渲染，不抹就会原样上屏
 - 有真实长文时，模板化的「详细解说」自动让位给史料（避免同一段通用文案出现两遍）
-- **一省一片**（34 片，单篇 8~138KB）：打开一处景点只加载它所在省那一片，
-  最省 4KB、中位 31KB（gzip），首屏完全不受影响
+- **一市一片**（353 片，单片 188B~30KB、中位 4KB）：打开一处景点只加载它所在市
+  那一片。粒度演变：首字 8 片（213~411KB）→ 一省一片（11-23，最大 138KB，
+  但江苏 96KB 只为看中山陵那几百字）→ 一市一片（12-12，南京 18KB），首屏不受影响
 
 ### 实景全景（线上逛景点）
 - 详情页新增 **🖐 360° 全景 / 宽幅全景** 按钮（仅对有真实全景资源的景点显示）
@@ -474,7 +475,7 @@ python tools/build_pinyin_db.py              # 生成拼音搜索索引 → js/p
 python tools/fetch_images.py --mode gallery --limit 500   # 补景点照片（Wikimedia，备用）
 python tools/export_db.py                   # 导出前端静态库（图组按省切 34 片；顺带补卡片图变体）
 node   tools/build_home_stats.mjs            # 生成首页统计常量（导出之后跑，顺序不能反）
-python tools/fetch_long_desc.py              # 导出历史沿革长介绍（按省分 34 片）
+python tools/fetch_long_desc.py              # 导出历史沿革长介绍（按市分 353 片）
 python tools/fetch_panorama.py               # 抓真实全景图（球面/宽幅）
 python tools/fetch_coords.py                 # 抓景点坐标（维基 + Wikidata，无需密钥）
 python tools/resolve_disambig.py --both      # 消歧义词条重定向到正确条目

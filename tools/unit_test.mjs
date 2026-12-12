@@ -770,10 +770,10 @@ for (const f of LONG_FILES) {
   for (const k of Object.keys(chunk)) LONG_CHUNK_OF[k] = i;
 }
 const longName = k => k.slice(k.lastIndexOf('|') + 1);
-// 景点名 → 所在省（集合：重名景点有多个省）。裸名键只有唯一一处才会用它。
-const LONG_PROV_OF_NAME = {};
+// 景点名 → 所在城市（「省|市」集合：重名景点有多个城市）。裸名键只有唯一一处才会用它。
+const LONG_CITY_OF_NAME = {};
 for (const p of PROVINCES) for (const c of p.cities) for (const s of c.spots) {
-  (LONG_PROV_OF_NAME[s.n] = LONG_PROV_OF_NAME[s.n] || new Set()).add(p.n);
+  (LONG_CITY_OF_NAME[s.n] = LONG_CITY_OF_NAME[s.n] || new Set()).add(p.n + '|' + c.n);
 }
 // 跨市重名的景点（西湖 / 南湖公园 / 太白楼 …）
 const LONG_DUP = (() => {
@@ -843,49 +843,61 @@ await test('长介绍库: 裁掉重复段后从整句开始读', () => {
     '故宫的历史沿革还从简介的结尾讲起：' + LONG_DB['故宫'].slice(0, 24));
 });
 
-await test('长介绍库: 每条键都落在自己省份那一片（导出规则与前端一致）', () => {
-  // 分片从 2026-11-23 起按**省份**切（一省一片），不再按景点名首字取模：
-  // 首字取模那版单片 213~411KB，打开一处景点要下八分之一全国的长文。
-  // 这里同时守住「键的省份」与「所在片号」的对应关系 —— 前端只查
-  // js/long-shard-map.js，两边一旦错位，那一省的历史沿革会静默消失。
-  const provOf = k => {
-    if (k.includes('|')) return k.split('|')[0];
-    const s = LONG_PROV_OF_NAME[k];
+await test('长介绍库: 每条键都落在自己城市那一片（导出规则与前端一致）', () => {
+  // 分片粒度演变：首字取模 8 片（单片 213~411KB）→ 一省一片（11-23，最大 136KB）
+  // → 一市一片（12-12，最大 30KB、中位 4KB）。详情页只显示眼前这一处的正文，
+  // 一省一片时南京中山陵仍要下整省 96KB。
+  // 这里同时守住「键的城市」与「所在片号」的对应关系 —— 前端只查
+  // js/long-shard-map.js 的「省|市」键，两边一旦错位，那一市的历史沿革会静默消失。
+  const cityOf = k => {
+    if (k.includes('|')) return k.split('|').slice(0, 2).join('|');
+    const s = LONG_CITY_OF_NAME[k];
     return s && s.size === 1 ? [...s][0] : '';
   };
   const wrong = Object.keys(LONG_DB).filter(k => {
-    const prov = provOf(k);
-    return LONG_SHARD_OF[prov] !== LONG_CHUNK_OF[k];
+    const city = cityOf(k);
+    return LONG_SHARD_OF[city] !== LONG_CHUNK_OF[k];
   });
   assert.deepEqual(wrong, [], '片号对不上：' + wrong.slice(0, 3).join('、'));
 });
 
-await test('长介绍库: 一片只装一个省（拉一片不会带出别省正文）', () => {
-  // 一省一片是这轮的唯一目的：打开一处景点只下它那一省（最大 138KB），
-  // 不是八分之一全国。片里混进第二个省，说明切分退回到了合并模式。
+await test('长介绍库: 一片只装一个市（拉一片不会带出别市正文）', () => {
+  // 一市一片是这轮的目的：打开一处景点只下它所在那一片（最大 30KB、中位 4KB），
+  // 不是整省 96KB。片里混进第二个市，说明切分退回到了合并模式。
   const byChunk = {};
   for (const k of Object.keys(LONG_DB)) {
-    const prov = k.includes('|') ? k.split('|')[0] : [...(LONG_PROV_OF_NAME[k] || [])][0];
-    (byChunk[LONG_CHUNK_OF[k]] = byChunk[LONG_CHUNK_OF[k]] || new Set()).add(prov);
+    const city = k.includes('|') ? k.split('|').slice(0, 2).join('|')
+      : [...(LONG_CITY_OF_NAME[k] || [])][0];
+    (byChunk[LONG_CHUNK_OF[k]] = byChunk[LONG_CHUNK_OF[k]] || new Set()).add(city);
   }
   const mixed = Object.entries(byChunk).filter(([, s]) => s.size > 1)
-    .map(([i, s]) => '片' + i + '含' + s.size + '省');
+    .map(([i, s]) => '片' + i + '含' + s.size + '市');
   assert.deepEqual(mixed, [], mixed.join('、'));
 });
 
-await test('长介绍库: 每个省份都有分片映射（省名对不上就整省没有正文）', () => {
-  const miss = PROVINCES.map(p => p.n).filter(n => !Number.isInteger(LONG_SHARD_OF[n]));
-  assert.deepEqual(miss, [], '有省查不到片号：' + miss.join('、'));
-  assert.ok(Object.keys(LONG_SHARD_OF).length >= PROVINCES.length,
-    '映射表只有 ' + Object.keys(LONG_SHARD_OF).length + ' 个省');
+await test('长介绍库: 每座有正文的城市都有分片映射（省|市查不到就整市没有正文）', () => {
+  // 键必须是「省|市」：旧规则留下的「省」键前端永远查不到。而映射表里必须有
+  // 每一座**库里真有正文**的城市，否则那一市的历史沿革静默消失。
+  const badKey = Object.keys(LONG_SHARD_OF).filter(k => k.split('|').length !== 2);
+  assert.deepEqual(badKey, [], '映射表的键不是「省|市」：' + badKey.slice(0, 3).join('、'));
+  const cities = new Set();
+  for (const k of Object.keys(LONG_DB)) {
+    const s = k.includes('|') ? k.split('|').slice(0, 2).join('|')
+      : [...(LONG_CITY_OF_NAME[k] || [])][0];
+    if (s) cities.add(s);
+  }
+  const miss = [...cities].filter(n => !Number.isInteger(LONG_SHARD_OF[n]));
+  assert.deepEqual(miss, [], '有城市查不到片号：' + miss.slice(0, 3).join('、'));
+  assert.ok(Object.keys(LONG_SHARD_OF).length >= cities.size,
+    '映射表只有 ' + Object.keys(LONG_SHARD_OF).length + ' 座城市，库里有正文的有 ' + cities.size + ' 座');
 });
 
-await test('长介绍库: 单片体积不回到「整库级」（回归护栏）', () => {
-  // 按首字分 8 片时单片最大 411KB。一省一片后最大 138KB（广东 96 处）。
-  // 超过 200KB 说明分片规则又被合并回去了，详情页首开会被拖慢。
+await test('长介绍库: 单片体积不回到「整省级」（回归护栏）', () => {
+  // 首字 8 片时最大 411KB；一省一片时最大 138KB。一市一片实测最大 30KB（北京 23 条）、
+  // 中位 4KB。卡在 64KB 是「粒度又退回省」的意思，详情页首开会被重新拖慢。
   const big = LONG_FILES
     .map(f => ({ f, kb: Math.round(statSync(new URL(f, LONG_DIR)).size / 1024) }))
-    .filter(x => x.kb > 200);
+    .filter(x => x.kb > 64);
   assert.deepEqual(big, [], '分片过大：' + big.map(x => x.f + ' ' + x.kb + 'KB').join('、'));
 });
 

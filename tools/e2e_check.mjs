@@ -889,23 +889,24 @@ function check(name, ok, detail = '') {
   check('历史沿革有内容', histText.length > 60, histText.length + ' 字：' + histText.slice(0, 30) + '…');
   const histTitle = await cdp.eval("(document.getElementById('hist-title')||{}).textContent || ''");
   check('区块标题正确', histTitle.includes('来历') || histTitle.includes('历史'), histTitle);
-  // 5b-1) 历史沿革只拉「本省」那一片（一省一片，最大 138KB / gzip 约 63KB）。
-  //       以前按景点名首字分 8 片：单片 213~411KB，为了看一处景点 900 字的来历，
-  //       先把八分之一全国的长文拖下来（打开大理洱海实测 336KB）。
-  //       片号来自 js/long-shard-map.js，这里顺带验证「映射表能加载且指得对」——
-  //       表错一位，那一省的历史沿革会请求成功但一条都没有。
+  // 5b-1) 历史沿革只拉「本市」那一片（一市一片，单片 188B~30KB / 中位 4KB）。
+  //       粒度演变：首字 8 片（213~411KB）→ 一省一片（最大 138KB，但江苏 96KB
+  //       只为看中山陵那几百字）→ 一市一片（南京 18KB）。
+  //       片号来自 js/long-shard-map.js 的「省|市」键，这里顺带验证「映射表能加载
+  //       且指得对」——表错一位，那一市的历史沿革会请求成功但一条都没有。
   const longShape = await cdp.eval(`(async () => {
     const rs = performance.getEntriesByType('resource').map(r => r.name)
       .filter(u => /long-db-\\d+\\.js/.test(u));
     const m = await import('./js/long-shard-map.js');
-    const prov = decodeURIComponent(location.hash).replace(/^#\\/?/, '').split('/')[0];
-    return JSON.stringify({ req: rs.map(u => u.split('/').pop()), prov,
-      want: m.LONG_SHARD_OF[prov], n: rs.length });
+    const parts = decodeURIComponent(location.hash).replace(/^#\\/?/, '').split('/');
+    const key = parts[0] + '|' + parts[1];
+    return JSON.stringify({ req: rs.map(u => u.split('/').pop()), key,
+      want: m.LONG_SHARD_OF[key], n: rs.length });
   })()`);
   const ls = JSON.parse(longShape);
-  check('历史沿革只拉本省那一片',
+  check('历史沿革只拉本市那一片',
     ls.n === 1 && ls.req[0] === 'long-db-' + ls.want + '.js',
-    `${ls.prov} → 片${ls.want}，实际请求 ${ls.req.join('、') || '无'}`);
+    `${ls.key} → 片${ls.want}，实际请求 ${ls.req.join('、') || '无'}`);
 
   // 5b-2) 有真实长文时，模板化的「详细解说」应让位给真实史料
   // （expandDesc 的模板文案对所有景点都一样，会稀释真实内容）
@@ -2099,7 +2100,7 @@ function check(name, ok, detail = '') {
   const longTextOf = async (prov, city, name) => {
     await openSpotByHash(prov, city, name, 2);
     // 6s 而不是原来的 3s：本机到 GitHub Pages 边缘实测 1.3~1.5s/请求，
-    // 一省一片 80~140KB，加上前面几处排队，3s 会把"还在路上"读成"被清空"。
+    // 一市一片 4~30KB，但前面几处仍在排队时，3s 会把"还在路上"读成"被清空"。
     // 判据没变（仍要求真的读到正文），只是不再用一个拍脑袋的短期限去卡它。
     // 12-01 线上慢到单页冷启动 15s，6s 又把拙政园读成"被清空"——窗口放到 15s。
     for (let i = 0; i < 60; i++) {
@@ -2175,12 +2176,12 @@ function check(name, ok, detail = '') {
   //     所以读到一个状态后要再确认一次稳定，别把"还没加载"当成"确实没有"。
   const longStateOf = async (prov, city, name) => {
     await openSpotByHash(prov, city, name, 2);
-    // 先等「本省那一片」真的落地，再判有/没有。
+    // 先等「本市那一片」真的落地，再判有/没有。
     // 原实现靠「连续两次读到同样的状态就定稿」，线上（1.3~1.5s/请求）会在
     // 正文还在路上时就把「空」定稿，于是杭州西湖被判成"被清空了"。
-    // 判据改成资源时间线里出现 long-db-<该省片号>.js —— 是事实，不是猜。
+    // 判据改成资源时间线里出现 long-db-<该市片号>.js —— 是事实，不是猜。
     const idx = await cdp.eval(
-      `import('./js/long-shard-map.js').then(m => m.LONG_SHARD_OF[${JSON.stringify(prov)}])`);
+      `import('./js/long-shard-map.js').then(m => m.LONG_SHARD_OF[${JSON.stringify(prov + '|' + city)}])`);
     if (Number.isInteger(idx)) {
       await waitFor(() => cdp.eval("performance.getEntriesByType('resource')"
         + ".some(r => r.name.endsWith('long-db-" + idx + ".js'))"), 9000);
@@ -2237,23 +2238,23 @@ function check(name, ok, detail = '') {
     hhh.open ? '仍显示 ' + hhh.txt.length + ' 字' : '已隐藏');
 
   // 9h) 分片没下下来，不能把整片景点永久判死
-  //     长介绍库按**省**分片（一省一片），打开景点时才 import 本省那片。以前失败
+  //     长介绍库按**市**分片（一市一片），打开景点时才 import 本市那片。以前失败
   //     分支会把**空对象**缓存进 longChunkCache：弱网下只要有一次分片请求被中断，
-  //     这一片（原先是 1/8 全国，现在是整省）的景点在本次会话里就再也看不到
+  //     这一片（原先是 1/8 全国、后来整省，现在整市）的景点在本次会话里就再也看不到
   //     历史沿革，只有刷新才恢复（本套件"杭州西湖的历史沿革被清空了"偶发失败
   //     就是"杭州西湖的历史沿革被清空了"偶发失败就是这么来的）。现在失败不入缓存，
-  //     这次先当没有正文，下次打开同省景点会重试。
+  //     这次先当没有正文，下次打开同市景点会重试。
   //     重置必须**换一个文档**：只把 hash 去掉是同文档导航，模块图（以及
   //     longChunkCache）都还在，那片根本不会再发请求，掐断/扣留就都落空
   //     （线上 12-01 实测，注入 0 次、断言假红）。带一个查询串才会真重载。
   await cdp.navigate(BASE.replace(/\/$/, '') + '/?e2e=' + Date.now());
   await sleep(3000);
   longBlockHits = 0;
-  // 片号当场从映射表取：一省一片之后「第 8 片」已经没有意义，
+  // 片号当场从映射表取：粒度改成一市一片之后「第 8 片」更没有意义，
   // 而写死一个片号会在分片规则再变时静默失效（掐的是空片，断言照样绿）。
   const zjChunk = await cdp.eval(
-    "import('./js/long-shard-map.js').then(m => m.LONG_SHARD_OF['浙江'])");
-  longReqCount[zjChunk] = 0;              // 只数这一小段里浙江那片的请求
+    "import('./js/long-shard-map.js').then(m => m.LONG_SHARD_OF['浙江|杭州'])");
+  longReqCount[zjChunk] = 0;              // 只数这一小段里杭州那片的请求
   longBlockIdx = zjChunk;
   await openSpotByHash('浙江', '杭州', '西湖');
   await sleep(1500);
@@ -2280,11 +2281,11 @@ function check(name, ok, detail = '') {
     const o = JSON.parse(raw);
     return (o.n === '灵隐寺' && o.len > 40) ? o : 0;
   }, 12000);
-  check('分片失败后打开同省景点能自动重试（不用刷新）',
+  check('分片失败后打开同市景点能自动重试（不用刷新）',
     !!recovered && (longReqCount[zjChunk] || 0) >= 2,
     (recovered ? recovered.t : '(仍然为空，分片被永久判死了)')
       + ' / 当前景点=' + (recovered ? recovered.n : retry.name || '(空)')
-      + ' / 浙江片请求 ' + (longReqCount[zjChunk] || 0) + ' 次');
+      + ' / 杭州片请求 ' + (longReqCount[zjChunk] || 0) + ' 次');
 
   // 9i) 上一处的长文迟到返回，不能贴到当前景点头上
   //     详情页换景点是同文档 hash 跳转：DOM 原地复用，只有数据是异步换的；
@@ -2292,19 +2293,19 @@ function check(name, ok, detail = '') {
   //     用户已经翻到「惠州西湖」，迟到的 905 字照样写进 #hist-text ——
   //     西湖本来没有这一块历史沿革，却整段显示成灵隐寺的来历（2026-12-01 实测）。
   //     现在 openSpot 每次换景点记一个序号，回调回来时序号不对就丢弃。
-  //     同样要用带查询串的地址换一个文档：同一个文档里浙江那片可能已经加载过
+  //     同样要用带查询串的地址换一个文档：同一个文档里杭州那片可能已经加载过
   //     （前面几条用例翻的都是浙江景点），不重新请求就无从"扣住"。
   await cdp.navigate(BASE.replace(/\/$/, '') + '/?e2e=' + Date.now());
   await sleep(2500);
   const zjIdx2 = await cdp.eval(
-    "import('./js/long-shard-map.js').then(m => m.LONG_SHARD_OF['浙江'])");
+    "import('./js/long-shard-map.js').then(m => m.LONG_SHARD_OF['浙江|杭州'])");
   longHeld.length = 0;
   longHoldIdx = zjIdx2;
   await openSpotByHash('浙江', '杭州', '灵隐寺', 2);
   // 等那片真的被扣住（弱网下请求要等详情打开后才发起），不猜时间
   await waitFor(() => Promise.resolve(longHeld.length ? 1 : 0), 10000);
   const heldCount = longHeld.length;
-  // 翻到另一省的景点：广东那片照常放行，只有浙江那片被扣着
+  // 翻到另一市的景点：惠州那片照常放行，只有杭州那片被扣着
   await cdp.navigate(BASE.replace(/\/$/, '') + '#/' + encodeURIComponent('广东') + '/'
     + encodeURIComponent('惠州') + '/' + encodeURIComponent('西湖'));
   await waitFor(() => cdp.eval(

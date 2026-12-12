@@ -69,8 +69,8 @@ tools/
 ├── fill_missing_desc.py   补维基通道没抓到的简介（走百科 openapi + 城市一致性校验；
 │                          俗称景点走 data/spot_alias.json 换正式词条名，--limit 分批跑避开风控）
 ├── build_pinyin_db.py     生成拼音索引（gugong / bdlg 这类输入也能搜）
-├── fetch_long_desc.py    抓历史沿革长介绍 → js/long-db-*.js（按省切片，见 shard_long.py）
-├── shard_long.py         长介绍库一省一片 → js/long-db-*.js + js/long-shard-map.js
+├── fetch_long_desc.py    抓历史沿革长介绍 → js/long-db-*.js（按市切片，见 shard_long.py）
+├── shard_long.py         长介绍库一市一片 → js/long-db-*.js + js/long-shard-map.js
 ├── clean_long_desc.py    清洗长介绍：剔掉整段讲别处的正文（幂等，与抓取闸门同一份判定）
 ├── trim_dup_long.py      历史沿革别把简介再说一遍：整条重复删、整句重复裁（幂等，先 --dry-run）
 ├── audit_long_subject.py 体检长介绍「是不是在讲境外的同名事物」（候选 + 裁定核对，巡检第 40 项共用）
@@ -485,8 +485,8 @@ await send('Network.clearBrowserCache');   // 关键
 
 前端 `renderHistory()` 先查分城键再退裸名。
 
-> 分片规则 11-23 起归 `tools/shard_long.py` 一份（一省一片，片号写在
-> `js/long-shard-map.js`，前端只查表），不再由 Python 与 JS 各手抄一份取模规则。
+> 分片规则归 `tools/shard_long.py` 一份（11-23 一省一片 → 12-12 一市一片，片号写在
+> `js/long-shard-map.js` 的「省|市」键上，前端只查表），不再由 Python 与 JS 各手抄一份取模规则。
 
 > 踩坑：改键之前先看 `long_db.json` 里已有的键。已经是分城键的条目要原样保留，
 > 迁移脚本重跑不能把它们再拆一次；`--dry-run` 的「键数 → 键数」就是判据。
