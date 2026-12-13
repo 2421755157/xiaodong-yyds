@@ -82,6 +82,8 @@ tools/
 ├── place_guard.py        景点文案「张冠李戴」判定：短简介 desc_reject()、长介绍 long_reject()
 ├── fetch_panorama.py     抓真实全景图 → js/panorama-db.js（sphere/wide）
 ├── fetch_coords.py       抓景点坐标 → js/coords-db.js（维基 + Wikidata + Photon，无需密钥）
+├── fill_missing_coords.py 补缺口坐标 → 同上（Nominatim，1 条/秒，五道闸门，来源记 osm-nb；
+│                          记账写 data/coords_nb_review.json，--recheck 按今天的闸门复核已入库的）
 ├── audit_coords.py       体检坐标「是不是真在本省市」（同城/同省偏差 + 省界外接矩形），
 │                          错位的按「景点名 + 城市 + 省」正查改正，查无同名的删坐标（幂等）
 ├── geo_bounds.py         省级行政区外接矩形（audit_coords 与 check_integrity 共用一份）
@@ -96,6 +98,8 @@ data/                     原始缓存（断点续跑用，可直接提交进仓
 ├── region_db.json         省市简介原始数据（前端不上屏：省/市文案都用手写句）
 ├── coords.json            景点坐标原始数据（重名景点按「省|市|名」分键）
 ├── coords_tried.json      查过但确实没有坐标的键（下轮不再重复请求）
+├── coords_nb_review.json  缺口补齐的逐条记账：采用 {d, ok, why=来历串, terms}、否决 {d, why=理由码, terms}；
+│                          理由码 bbox/prov/type/far/other-city/city/name/no-hit，巡检第 46 项要求每条 osm-nb 坐标都有采用记录
 ├── img_db.json            图片原始数据（含补充图组）
 ├── admin_desc_ledger.json 行政区划简介处置账本（kept/replaced/from-long/dropped，check #37 读它）
 ├── admin_search_cache.json 行政区划简介重查的检索缓存（重跑不再打维基）

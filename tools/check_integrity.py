@@ -449,7 +449,7 @@ except Exception as e:
 #     小地图拿到的坐标一旦出了国境，用户看到的就是"景点在哈萨克斯坦"。
 #     Photon 是 OSM 数据，同名地点遍布全球（「龙泉寺」「南山」都有境外条目），
 #     抓取时做了省份校验，这里再守一道数据出口。
-COORD_SOURCES = {'wiki', 'wikidata', 'osm', 'osm-fix'}
+COORD_SOURCES = {'wiki', 'wikidata', 'osm', 'osm-fix', 'osm-nb'}
 try:
     cd_src = io.open(os.path.join(JS, 'coords-db.js'), encoding='utf-8').read()
     cd_head = cd_src.index('export const COORD_DB')
@@ -2163,6 +2163,87 @@ try:
         problems.append('键盘漫游没有拦住方向键/空格的默认行为（页面会被顶上去）')
 except Exception as e:
     problems.append('3D 键盘入口校验失败（%s）' % e)
+
+# 46) 坐标补齐的两本账不能自相矛盾
+#     缺口坐标由 tools/fill_missing_coords.py 按 1 条/秒 慢慢补，两个账本决定
+#     下一轮还查不查：coords_tried.json（判定"这地方没有"）与
+#     coords_nb_review.json（逐条否决理由）。它们和坐标库必须互斥 ——
+#     同一个键既说"没有"又已在库里，下一轮会跳过重查、巡检也说不清谁对；
+#     review 里少了理由则无人知道当初为什么否，等于把可疑数据一起冻住。
+#     （2026-12-12 第一次批量补齐，223 条新坐标，来源记 osm-nb。）
+try:
+    _ld_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'), encoding='utf-8'))
+    _ld_dups = {n for n in {s['name'] for s in _ld_spots}
+                if sum(1 for x in _ld_spots if x['name'] == n) > 1}
+    _ld_keys = set()
+    for _s in _ld_spots:
+        _ld_keys.add('%s|%s|%s' % (_s['prov'], _s['city'], _s['name'])
+                     if _s['name'] in _ld_dups else _s['name'])
+    _ld_src = io.open(os.path.join(JS, 'coords-db.js'), encoding='utf-8').read()
+    _ld_h = _ld_src.index('export const COORD_DB')
+    _ld_coord = json.loads(_ld_src[_ld_src.index('{', _ld_h):_ld_src.rindex('}') + 1])
+    _ld_tried = json.load(io.open(os.path.join(ROOT, 'data', 'coords_tried.json'), encoding='utf-8'))
+    _ld_review = {}
+    _ld_review_path = os.path.join(ROOT, 'data', 'coords_nb_review.json')
+    if os.path.exists(_ld_review_path):
+        _ld_review = json.load(io.open(_ld_review_path, encoding='utf-8'))
+    _ld_both = sorted(set(_ld_tried) & set(_ld_coord))
+    if _ld_both:
+        problems.append('坐标账本自相矛盾：%d 个键既记着"没查到"又已有坐标（如 %s）'
+                        '→ 从数据/coords_tried.json 里删掉这些键'
+                        % (len(_ld_both), '、'.join(_ld_both[:3])))
+    _ld_ghost = sorted(k for k in _ld_tried if k not in _ld_keys)
+    if _ld_ghost:
+        problems.append('data/coords_tried.json 里有 %d 个键对不上景点表（改名/删景点后的残键，'
+                        '如 %s）→ 停用这些键，否则景点改名后会被永久跳过'
+                        % (len(_ld_ghost), '、'.join(_ld_ghost[:3])))
+    _ld_noreason = sorted(k for k, v in _ld_review.items()
+                          if not (isinstance(v, dict) and v.get('d') and v.get('why')))
+    if _ld_noreason:
+        problems.append('坐标否决记录缺"什么时候/为什么" %d 条（如 %s）'
+                        % (len(_ld_noreason), '、'.join(_ld_noreason[:3])))
+    # 理由必须是一个能看懂的理由码。旧实现只在"有个候选得分 > 0"时才记理由，
+    # 于是全体被否时一律写 no-hit —— 878 条账本全是 no-hit，等于没记账。
+    _ld_okwhy = {'bbox', 'prov', 'type', 'far', 'other-city', 'city', 'name', 'no-hit'}
+    # 只验否决记录：采用记录的 why 是来历串（结果名|省/县|距离|OSM 类别），不是理由码
+    _ld_badwhy = sorted(k for k, v in _ld_review.items()
+                        if isinstance(v, dict) and v.get('why') and not v.get('ok')
+                        and v['why'].split(':')[0].split('?')[0] not in _ld_okwhy)
+    if _ld_badwhy:
+        problems.append('坐标否决记录里有看不懂的理由码 %d 条（如 %s=%s）'
+                        % (len(_ld_badwhy), _ld_badwhy[0], _ld_review[_ld_badwhy[0]].get('why')))
+    # 每条补齐坐标都要能追到"哪天、哪个候选、凭什么进来"。没有采用记录就等于来历不明，
+    # 事后复核只能把这批请求重打一遍（192 条约 4 分钟一次）。
+    _ld_nbrec = {k: v for k, v in _ld_review.items() if isinstance(v, dict) and v.get('ok')}
+    _ld_nocoord = sorted(k for k, v in _ld_coord.items()
+                         if len(v) > 2 and v[2] == 'osm-nb' and not _ld_nbrec.get(k))
+    if _ld_nocoord:
+        problems.append('补齐坐标缺采用记录 %d 条（如 %s）→ 跑 fill_missing_coords.py --recheck '
+                        '补账，或把这些坐标撤掉' % (len(_ld_nocoord), '、'.join(_ld_nocoord[:3])))
+    _ld_okghost = sorted(k for k in _ld_nbrec if k not in _ld_coord)
+    if _ld_okghost:
+        problems.append('采用记录指向的坐标不在库里 %d 条（如 %s）→ 坐标被撤了而账本没跟着改'
+                        % (len(_ld_okghost), '、'.join(_ld_okghost[:3])))
+    # 闸门自检：理由码表在这个文件里抄了一份，新增一个码却忘了同步，账本会悄悄
+    # 回到"全是 no-hit"的老样子。这里用工具里的表反查一遍，并验 pick_reason 的取舍。
+    from fill_missing_coords import REASON_RANK, pick_reason, reason_rank   # noqa: E402
+    _ld_only_tool = sorted(set(REASON_RANK) - _ld_okwhy)
+    if _ld_only_tool:
+        problems.append('fill_missing_coords 新增了理由码 %s，本文件的 _ld_okwhy 没跟着加'
+                        % '、'.join(_ld_only_tool))
+    for _a, _b, _want, _desc in (
+            ('name:外滩', 'bbox', 'bbox', '出了省界比"没同名结果"更说明问题'),
+            ('bbox', 'name:外滩', 'bbox', '先到的强理由不能被后来的弱理由盖掉'),
+            (None, 'far:40km', 'far:40km', '没有旧理由时直接采用'),
+            ('prov:山东省', '', 'prov:山东省', '空理由不能把已有理由清掉'),
+    ):
+        if pick_reason(_a, _b) != _want:
+            problems.append('理由取舍不对（%s）：pick_reason(%r, %r)=%r，应为 %r'
+                            % (_desc, _a, _b, pick_reason(_a, _b), _want))
+    if reason_rank('city?xx') != 5 or reason_rank('no-hit') <= 5:
+        problems.append('理由序位不对：city? 应排在 name 之前，no-hit 应排在全部理由之后')
+except Exception as e:
+    problems.append('坐标账本校验失败（%s）' % e)
 
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:

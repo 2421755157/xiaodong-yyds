@@ -433,6 +433,7 @@ def export(db):
         db,
         '// ═══ 景点坐标库（WGS84，来自维基百科 / Wikidata / OpenStreetMap）═══\n'
         '// 生成：tools/fetch_coords.py（抓取）、tools/audit_coords.py（体检改正，来源记 osm-fix）\n'
+        '//       tools/fill_missing_coords.py（缺口补齐，来源记 osm-nb）\n'
         '// 格式：{ 键: [lng, lat, 来源] }\n'
         '// 键：重名景点为「省|市|名」，唯一名为裸名；前端按同样顺序回退查找\n'
         'export const COORD_DB = '))
