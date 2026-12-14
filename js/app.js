@@ -274,6 +274,8 @@ function show(id) {
 //
 // 为什么必须补键盘：卡片是 <div>，浏览器默认不给它 tabindex，
 // Tab 键会直接跳过整个网格 —— 不用鼠标就完全进不去任何一层。
+let cardDescSeq = 0;      // aria-describedby 目标的 id 序号（每张卡各自唯一）
+
 function addCard(grid, { html, label, key, onOpen, cover = false, priority = false }) {
   const card = document.createElement('div');
   card.className = 'spot-card';
@@ -281,6 +283,24 @@ function addCard(grid, { html, label, key, onOpen, cover = false, priority = fal
   card.setAttribute('role', 'button');
   card.setAttribute('tabindex', '0');
   if (label) card.setAttribute('aria-label', label);
+  // 卡片上印着的两行字（类型标签、一句话简介）原本对读屏用户**不存在**：
+  // role=button 的可访问名被 aria-label 整个顶掉，Tab 过去只念「拙政园，查看详情」，
+  // 而明眼人正是靠这行摘要决定点不点 —— 键盘/读屏用户只能逐个点开才知道是什么。
+  // 挂到 aria-describedby 上：名字保持短，屏幕上写的内容不再丢。
+  // 标签若已经出现在名字里（省卡的「省会 北京」）就不重复念。
+  const tagEl = card.querySelector('.spot-body .tag');
+  const pEl = card.querySelector('.spot-body p');
+  const descIds = [];
+  const labelText = label || '';
+  for (const el of [tagEl, pEl]) {
+    if (!el) continue;
+    const txt = el.textContent.trim();
+    if (!txt) continue;
+    if (el === tagEl && labelText.indexOf(txt) >= 0) continue;
+    el.id = 'card-desc-' + (++cardDescSeq);
+    descIds.push(el.id);
+  }
+  if (descIds.length) card.setAttribute('aria-describedby', descIds.join(' '));
   // 卡片身份（p:省 / c:市 / s:景点）。列表整块重绘后要按它把焦点还回去：
   // 简介分片到货、换完封面都会重画一次，键盘用户正在挑卡时被重画就等于丢焦点。
   if (key) card.dataset.navKey = key;

@@ -78,6 +78,26 @@ function sameDocUrl(current, target) {
   }
 }
 
+// 取元素在辅助技术里的**真实身份**（可访问名 + 描述）。
+// 不读 DOM 上的 aria-describedby，而是问浏览器最终算出来的结果：
+// id 写错、目标被删、ref 指向空节点，这些只有 AX 层才看得出来。
+let axReady = false;
+async function axOf(cdp, selector) {
+  if (!axReady) { await cdp.send('Accessibility.enable'); axReady = true; }
+  const o = await cdp.send('Runtime.evaluate',
+    { expression: 'document.querySelector(' + JSON.stringify(selector) + ')' });
+  if (!o.result || !o.result.objectId) return null;
+  const { nodes } = await cdp.send('Accessibility.getPartialAXTree',
+    { objectId: o.result.objectId, fetchRelatives: false });
+  const n = nodes && nodes[0];
+  if (!n) return null;
+  return {
+    role: (n.role && n.role.value) || '',
+    name: (n.name && n.name.value) || '',
+    desc: (n.description && n.description.value) || '',
+  };
+}
+
 async function getTarget() {
   // 显式新建一个 target，而不是复用列表里第一个 page。
   // 原因：浏览器实例里可能已有 edge:// 弹窗页、扩展页等，
@@ -4088,6 +4108,23 @@ function check(name, ok, detail = '') {
         + ` 激活后=「${skipAct.label}」 地址 ${skipAct.hashBefore} → ${skipAct.hashAfter}`
       : '跳过链接不存在');
 
+  // 19a-2) 卡片上印着的摘要，读屏用户也要能听到。
+  //      卡片是 role=button + aria-label，名字只有「北京，省会 北京，进入城市列表」——
+  //      屏幕上那行「五朝古都，皇城根下……」原本整个被名字顶掉：Tab 过去的人，
+  //      和省卡上写的简介完全绝缘。判据取浏览器算出来的 AX description，
+  //      不是"有没有挂 aria-describedby"（id 写错、目标被删都只有 AX 层看得见）。
+  const provAx = await axOf(cdp, '#spot-grid .spot-card');
+  const provShown = await cdp.eval(`(() => {
+    const c = document.querySelector('#spot-grid .spot-card');
+    return (c.querySelector('.spot-body p').textContent || '').trim();
+  })()`);
+  check('省卡的简介读屏也听得到（Tab 过去不只有一个省名）',
+    !!provAx && provAx.role === 'button' && provShown.length >= 6
+      && provAx.desc.indexOf(provShown) >= 0,
+    provAx
+      ? `AX 描述="${provAx.desc.slice(0, 30)}…"（屏上 "${provShown.slice(0, 18)}…"）`
+      : '取不到省卡的 AX 节点');
+
   // 19b) 城市卡封面同样是 WebP 变体，且按设备像素选档（1x 屏取 320 档）。
   //      城市封面直接复用景点主图（800px JPEG，单张 50~120KB），一省 13~22 座城市，
   //      进省那一屏原本要 1.1MB+，是整站最重的一屏。挑江苏（13 市）测：
@@ -4125,6 +4162,22 @@ function check(name, ok, detail = '') {
   check('城市卡封面 1x 屏取 320 档', cityCoverBudget.curN >= 10
       && cityCoverBudget.curSmall === cityCoverBudget.curN,
     `1x 屏实取 320 档 ${cityCoverBudget.curSmall}/${cityCoverBudget.curN} 张`);
+
+  // 19b-2) 城市卡同样要带上「哪个省」和一句话简介（名字里只写了城市名与处数）。
+  const cityAx = await axOf(cdp, '#spot-grid .spot-card');
+  const cityShown = JSON.parse(await cdp.eval(`(() => {
+    const c = document.querySelector('#spot-grid .spot-card');
+    return JSON.stringify({
+      tag: (c.querySelector('.tag').textContent || '').trim(),
+      p: (c.querySelector('.spot-body p').textContent || '').trim(),
+    });
+  })()`));
+  check('市卡把所属省份和简介挂进了读屏描述',
+    !!cityAx && cityShown.tag.length >= 2 && cityShown.p.length >= 6
+      && cityAx.desc.indexOf(cityShown.tag) >= 0 && cityAx.desc.indexOf(cityShown.p) >= 0,
+    cityAx
+      ? `AX 描述="${cityAx.desc.slice(0, 32)}…"（屏上「${cityShown.tag}｜${cityShown.p.slice(0, 14)}…」）`
+      : '取不到市卡的 AX 节点');
 
 
   // 19c) 景点卡片图：同样走 640 宽 WebP 变体，详情页大图仍是原图。
@@ -4171,6 +4224,23 @@ function check(name, ok, detail = '') {
       && spotCardBudget.curAvg > 0 && spotCardBudget.curAvg <= spotCardBudget.avg * 0.6,
     `1x 屏实取 320 档 ${spotCardBudget.curSmall}/${spotCardBudget.curN} 张，`
       + `实下均值 ${spotCardBudget.curAvg}KB（640 档 ${spotCardBudget.avg}KB）`);
+
+  // 19c-2) 景点卡：名字只有「中山陵，查看详情」，屏幕上写着「遗址古迹」和摘要。
+  //        没有描述的话，读屏用户只能把每张卡都点开才知道那是什么地方。
+  const spotAx = await axOf(cdp, '#spot-grid .spot-card');
+  const spotShown = JSON.parse(await cdp.eval(`(() => {
+    const c = document.querySelector('#spot-grid .spot-card');
+    return JSON.stringify({
+      tag: (c.querySelector('.tag').textContent || '').trim(),
+      p: (c.querySelector('.spot-body p').textContent || '').trim(),
+    });
+  })()`));
+  check('景点卡的类型标签与摘要读屏也听得到（不用逐个点开）',
+    !!spotAx && spotShown.tag.length >= 2 && spotShown.p.length >= 6
+      && spotAx.desc.indexOf(spotShown.tag) >= 0 && spotAx.desc.indexOf(spotShown.p) >= 0,
+    spotAx
+      ? `AX 描述="${spotAx.desc.slice(0, 34)}…"（屏上「${spotShown.tag}｜${spotShown.p.slice(0, 14)}…」）`
+      : '取不到景点卡的 AX 节点');
 
   // 选档量完把视口交还给宿主的默认值，后面的详情弹窗用例照旧跑在默认 DPR 上
   await cdp.send('Emulation.clearDeviceMetricsOverride');

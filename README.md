@@ -417,8 +417,8 @@
 
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
-node tools/unit_test.mjs          # 单元测试：纯函数 136 项（无需浏览器）
-node tools/e2e_check.mjs          # 端到端：真实浏览器跑 249 项交互断言
+node tools/unit_test.mjs          # 单元测试：纯函数 140 项（无需浏览器）
+node tools/e2e_check.mjs          # 端到端：真实浏览器跑 252 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
 
@@ -616,6 +616,11 @@ node server.cjs
   以前两条路都会掉回 `<body>`：键盘用户按什么都没反应，读屏也听不出换了一屏，
   而这一屏的画面本身还是 `aria-hidden` 的。Esc 只在未锁指针时才算「离开」，
   刚松手 400ms 内那一次放过 —— 否则"松手"会顺手把人踢出场景
+- **卡片上写的摘要，读屏也听得到**：卡片是 `role="button"`，可访问名被 `aria-label`
+  整个顶掉 —— Tab 过去只念「中山陵，查看详情」，而屏幕上明明还写着「遗址古迹」和
+  一句简介，明眼人正是靠这行字决定点不点。现在标签与简介以 `aria-describedby` 挂回
+  卡片，省/市/景点三层都有（省卡那句「省会 北京」已在名字里，不重复念）。
+  E2E 直接读浏览器算出来的 AX description，而不是查"有没有挂属性"
 
 ## 免责声明
 
