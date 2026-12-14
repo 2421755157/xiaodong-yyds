@@ -80,18 +80,50 @@ _FOREIGN_NOUN = re.compile(
 
 HEAD_LEN = 80
 
+# 「拿本地做对照」的语境：新疆昌吉的「天池」那条长介绍整篇在讲长白山的
+# 火山口湖，唯一的「新疆」出现在「水面高度及面积都要远远超过新疆的天山天池」
+# —— 本地只是被拿来比大小。旧判据把任意一次出现都当本地证据，于是这条
+# 正文满分通过闸门，用户点开天池看到的却是长白山。含比较词的这 16 个字
+# 之内出现的本地地名不算证据；只要有一处不在比较句里，就仍算真证据。
+_CMP_BEFORE = re.compile(
+    r'(超过|仅次于|次于|大于|小于|多于|少于|远胜|优于|不亚于|堪比|'
+    r'相比|相较|不同于|区别于|远远|'
+    # 「比…更大」：必须真的带比较形容词，否则「比干庙」「比利时」这类专名
+    # 里的「比」会把整句误判成比较句
+    r'比[^，。；]{0,12}(更|还|要|大|小|高|低|多|少|长|短|宽|窄|深|浅|远|近|强|弱)'
+    # 「比北戴河更幽静」：地名紧跟在「比」后面，比较词在其后
+    r'|比$)')
+
 
 def prov_base(prov):
     """『山西省』→『山西』；『内蒙古自治区』→『内蒙古』"""
     return PROV_SUFFIX.sub('', (prov or '').strip())
 
 
+def comparison_only(text, token):
+    """token 的每一次出现都在比较句里 → 它不是本地证据
+
+    只看**同一小句**内、紧挨着的 14 个字：比较词必须和地名在同一个分句里，
+    中间不能隔标点。否则「远大于此数），是甘南地区的政教中心」这种也会被
+    当成「把甘南拿来比大小」。
+    """
+    if not token:
+        return False
+    seen = False
+    for m in re.finditer(re.escape(token), text):
+        seen = True
+        clause = re.split(r'[，。；、）」』】\n]', text[max(0, m.start() - 14):m.start()])[-1]
+        if not _CMP_BEFORE.search(clause):
+            return False
+    return seen
+
+
 def _own_region(text, city, prov):
-    """全文里能不能找到本地证据（本市名或本省简称）"""
-    if city and city in text:
+    """全文里能不能找到本地证据（本市名或本省简称，且不是只被拿来比较）"""
+    if city and city in text and not comparison_only(text, city):
         return True
     pb = prov_base(prov)
-    return bool(pb and pb in text)
+    return bool(pb and pb in text and not comparison_only(text, pb))
 
 
 def own_region(text, city, prov):

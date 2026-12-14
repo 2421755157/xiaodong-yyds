@@ -64,6 +64,8 @@ tools/
 ├── drop_gallery_imgs.py  按 data/img_gallery_block.json 剔除图组里的非实景图（幂等，先 --dry-run）
 ├── rename_spots.py       景点改名（泛称裸名 → 真名）：清单 spot_renames.json，
 │                          按「城市块 + spots 数组」定位改名，旧键资料逐条 keep/drop
+├── dedupe_spots.py       同一处地方被数两遍 / 挂错城市：清单 spot_dedupe.json，
+│                          move 改挂城市（可顶替目的城市的重复条目）、drop 删重复条目并清内容键
 ├── fix_dup_images.py      重名景点分城抓图（西湖/东湖这类按「省|市|名」各存一张）
 ├── build_home_stats.mjs   导出首页统计常量（省得首屏为 4 个数字拉 800KB 的库）
 ├── fill_missing_desc.py   补维基通道没抓到的简介（走百科 openapi + 城市一致性校验；
@@ -89,10 +91,10 @@ tools/
 ├── geo_bounds.py         省级行政区外接矩形（audit_coords 与 check_integrity 共用一份）
 ├── resolve_disambig.py   消歧义词条重定向（「盘山可以指：…」→ 正确条目）
 ├── check_integrity.py    静态集成检查（DOM id / import 路径 / 导出名 / 数据闸门）
-└── e2e_check.mjs         端到端测试（CDP 直连浏览器，228 项交互断言）
+└── e2e_check.mjs         端到端测试（CDP 直连浏览器，249 项交互断言）
 
 data/                     原始缓存（断点续跑用，可直接提交进仓库）
-├── spots_uniq.json        1891 个去重景点索引
+├── spots_uniq.json        1888 个去重景点索引
 ├── regions_uniq.json      388 个省市索引
 ├── desc_db.json           景点简介原始数据
 ├── region_db.json         省市简介原始数据（前端不上屏：省/市文案都用手写句）
@@ -104,7 +106,8 @@ data/                     原始缓存（断点续跑用，可直接提交进仓
 ├── admin_desc_ledger.json 行政区划简介处置账本（kept/replaced/from-long/dropped，check #37 读它）
 ├── admin_search_cache.json 行政区划简介重查的检索缓存（重跑不再打维基）
 ├── spot_renames.json      景点改名清单（泛称裸名 → 真名；旧键资料 keep/drop 逐条写明）
-└── spot_city_owners.json  景点归属裁定表（一处景观只挂一座城市，check #17 校验）
+├── spot_city_owners.json  景点归属裁定表（一处景观只挂一座城市，check #17 校验）
+└── spot_dedupe.json       景点去重裁定表（drop 删掉的不许回来、move 的城市必须对，check #47 校验）
 ```
 
 ## 提交前自检

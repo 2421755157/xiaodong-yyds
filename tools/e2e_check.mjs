@@ -3744,6 +3744,52 @@ function check(name, ok, detail = '') {
       && !cyInfo.names.some(n => /日月潭/.test(n)),
     cyInfo ? `嘉义 ${cyInfo.names.length} 处：${cyInfo.names.join('、')}` : '嘉义景点列表没加载');
 
+  // 18f) 同一处景观不许在列表里数两遍 / 不许挂到集散地城市
+  //      「天池」与「天山天池」是博格达峰下的同一座湖，却分别挂在昌吉和乌鲁木齐；
+  //      昌吉那条的长介绍整篇在讲长白山的火山口湖（唯一的「新疆」出现在
+  //      「远远超过新疆的天山天池」这种比较句里，旧闸门把它当成了本地证据）。
+  //      「大竹海」与「安吉竹海」同是安吉的中国大竹海，湖州列表并排两张卡。
+  const cityNames = async (prov, city, min) => {
+    await cdp.navigate('about:blank');
+    await cdp.navigate(BASE + '#/' + prov + '/' + city);
+    await waitFor(async () => (await cdp.eval(
+      "document.querySelectorAll('#spot-grid .spot-card').length")) >= min, 20000);
+    return waitFor(async () => {
+      const o = JSON.parse(await cdp.eval(`(() => JSON.stringify({
+        names: [...document.querySelectorAll('#spot-grid .spot-card h4')]
+          .map(h => (h.textContent || '').trim()),
+      }))()`));
+      return o.names.length ? o.names : null;
+    }, 20000);
+  };
+  const cjNames = await cityNames('新疆', '昌吉', 4);
+  check('昌吉把「天池」并成「天山天池」，同一座湖不再两条',
+    !!cjNames && cjNames.includes('天山天池') && !cjNames.includes('天池'),
+    cjNames ? `昌吉 ${cjNames.length} 处：${cjNames.join('、')}` : '昌吉景点列表没加载');
+  const wlmqNames = await cityNames('新疆', '乌鲁木齐', 3);
+  check('天山天池不再挂在乌鲁木齐（乌鲁木齐只是集散地）',
+    !!wlmqNames && !wlmqNames.includes('天山天池'),
+    wlmqNames ? `乌鲁木齐 ${wlmqNames.length} 处：${wlmqNames.join('、')}` : '乌鲁木齐景点列表没加载');
+  const hzNames = await cityNames('浙江', '湖州', 3);
+  check('湖州同一处竹海不再数两遍（安吉竹海 / 大竹海只留一条）',
+    !!hzNames && hzNames.includes('安吉竹海') && !hzNames.includes('大竹海'),
+    hzNames ? `湖州 ${hzNames.length} 处：${hzNames.join('、')}` : '湖州景点列表没加载');
+
+  // 天山天池的历史沿革必须讲阜康那座湖，而不是长白山的火山口湖
+  await cdp.navigate('about:blank');
+  await cdp.navigate(BASE + '#/新疆/昌吉/天山天池');
+  const tsHist = await waitFor(async () => {
+    const o = JSON.parse(await cdp.eval(`(() => JSON.stringify({
+      hist: (document.getElementById('hist-text') || {}).textContent || '',
+      desc: (document.getElementById('spot-desc') || {}).textContent || '',
+    }))()`));
+    return o.hist.length > 200 ? o : null;
+  }, 20000);
+  check('天山天池的沿革讲的是阜康那座湖，不是长白山天池',
+    !!tsHist && /阜康|博格达/.test(tsHist.hist) && !/长白山/.test(tsHist.hist),
+    tsHist ? `沿革 ${tsHist.hist.length} 字：${tsHist.hist.slice(0, 40)}…`
+           : '天山天池详情没打开或沿革为空');
+
   // ── 换层的焦点管理 ──────────────────────────────────────────────
   // 列表是整块重画的，被聚焦的那张卡连同 DOM 一起没了。修复前实测：
   // 在省卡上按 Enter 进市列表，焦点掉回 <body>，要连按 5 次 Tab 才碰得到第一张卡；

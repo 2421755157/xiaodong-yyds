@@ -2245,6 +2245,113 @@ try:
 except Exception as e:
     problems.append('坐标账本校验失败（%s）' % e)
 
+# 47) 同一处地方被数两遍：去重账本必须落地，同城不许有两段一字不差的简介
+#     景点列表是手写的，同一处景观换个叫法就多一条 ——「大竹海」与「安吉竹海」
+#     都是安吉的中国大竹海，湖州列表里并排两张卡；「天池」与「天山天池」都是
+#     博格达峰下那座湖，还分属两座城市。这类重复不报错、页面也正常，只是
+#     同一处风景被数了两次、点进去各有各的资料。三道具：
+#       a) 账本里 drop 的名字不许再出现在景点列表里（也不许留着内容键）；
+#       b) move 的景点只能挂在目标城市；
+#       c) 同一城市两处不同景点不许共用同一段简介正文（≥30 字，机器判据）。
+try:
+    _dd_man = json.load(io.open(os.path.join(ROOT, 'data', 'spot_dedupe.json'),
+                                encoding='utf-8'))
+    _dd_items = [x for x in _dd_man.get('items', []) if isinstance(x, dict)]
+    _dd_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'),
+                                  encoding='utf-8'))
+    _dd_where = {}
+    for _s in _dd_spots:
+        _dd_where.setdefault(_s['name'], set()).add('%s|%s' % (_s['prov'], _s['city']))
+    _dd_desc = json.load(io.open(os.path.join(ROOT, 'data', 'desc_db.json'), encoding='utf-8'))
+    _dd_long = json.load(io.open(os.path.join(ROOT, 'data', 'long_db.json'), encoding='utf-8'))
+    _dd_img = json.load(io.open(os.path.join(ROOT, 'data', 'img_db.json'), encoding='utf-8'))
+
+    _dd_back, _dd_wrong, _dd_left = {}, [], []
+    # 被「顶替」掉的那条与 drop 同等对待：列表和内容键都不该留下
+    _dd_gone = set()
+    for _x in _dd_items:
+        if _x.get('action') == 'drop' and _x.get('name'):
+            _dd_gone.add(_x['name'])
+        if _x.get('replace'):
+            _dd_gone.add(_x['replace'])
+    for _x in _dd_items:
+        _n = _x.get('name')
+        if not _n:
+            continue
+        if _x.get('action') == 'drop':
+            if _n in _dd_where:
+                _dd_back[_n] = '%s（仍挂在 %s）' % (_n, '、'.join(sorted(_dd_where[_n])))
+        elif _x.get('action') == 'move':
+            _want = {_x['to']}
+            _have = _dd_where.get(_n, set())
+            if _have != _want:
+                _dd_wrong.append('%s（应在 %s，实际 %s）'
+                                 % (_n, _x['to'], '、'.join(sorted(_have)) or '不在列表里'))
+    for _n in sorted(_dd_gone):
+        if _n in _dd_where:
+            _dd_back[_n] = '%s（仍挂在 %s）' % (_n, '、'.join(sorted(_dd_where[_n])))
+        if _n in _dd_desc or _n in _dd_long or _n in _dd_img:
+            _dd_left.append('%s（简介/长介绍/主图还留着）' % _n)
+    if _dd_back:
+        problems.append('去重账本里删掉的景点又回到列表 %d 个（%s）→ 同一处地方会被数两遍'
+                        % (len(_dd_back), '；'.join(list(_dd_back.values())[:3])))
+    if _dd_left:
+        problems.append('删掉的景点还留着内容键 %d 个（%s）→ python tools/dedupe_spots.py'
+                        % (len(_dd_left), '、'.join(_dd_left[:3])))
+    if _dd_wrong:
+        problems.append('去重账本里挪过城市的景点没挪到位 %d 个（%s）→ python tools/dedupe_spots.py'
+                        % (len(_dd_wrong), '；'.join(_dd_wrong[:3])))
+
+    # c) 同城两处不同景点共用同一段简介（>30 字）：机器能判的「同一处地方换个叫法」
+    #    裸名键先按景点索引落到唯一的城市；重名景点走分城键，第一段就是省|市。
+    _dd_city = {n: next(iter(v)) for n, v in _dd_where.items() if len(v) == 1}
+    _dd_text = {}
+    for _k, _v in _dd_desc.items():
+        _t = (_v[0] if isinstance(_v, (list, tuple)) else _v) or ''
+        _t = _t.strip()
+        if len(_t) < 30:
+            continue
+        _p = _k.split('|')
+        if len(_p) == 3:
+            _ck, _nm = _p[0] + '|' + _p[1], _p[2]
+        else:
+            _ck, _nm = _dd_city.get(_k), _k
+        if not _ck:
+            continue
+        _dd_text.setdefault((_ck, _t), set()).add(_nm)
+    _dd_dup = []
+    for (_ck, _t), _names in _dd_text.items():
+        if len(_names) < 2:
+            continue
+        _dd_dup.append('%s：%s' % (_ck, '、'.join(sorted(_names))))
+    if _dd_dup:
+        problems.append('同一城市里两处景点共用同一段简介 %d 组（%s）—— 多半是同一处地方'
+                        '换了个叫法，收进 data/spot_dedupe.json'
+                        % (len(_dd_dup), '；'.join(_dd_dup[:3])))
+
+    # d) 闸门自检：比较句里的本地地名不算本地证据（place_guard.comparison_only）
+    #    「远远超过新疆的天山天池」曾让整篇长白山正文通过闸门；收紧后要保证
+    #    真的定位句（「位于河南省卫辉市」「是甘南地区的政教中心」）不受影响。
+    from place_guard import comparison_only, own_region       # noqa: E402
+    for _t, _tok, _want, _d in (
+            ('水面高度及面积都要远远超过新疆的天山天池。', '新疆', True,
+             '比较句里的省份不算本地证据'),
+            ('拉卜楞寺是甘南地区的政教中心，僧侣众多。', '甘南', False,
+             '定位句不能被当成比较句'),
+            ('比干庙位于中国河南省卫辉市西北。', '河南', False,
+             '「比」开头的专名不能被当成比较词'),
+            ('莫干山素有清凉世界之美誉，比北戴河更幽静。', '北戴河', True,
+             '「比…更」仍是比较句'),
+    ):
+        if comparison_only(_t, _tok) is not _want:
+            problems.append('比较句判定不对（%s）：comparison_only(%s) 应为 %s'
+                            % (_d, _tok, _want))
+    if own_region('天池是长白山的火山口湖，水面远远超过新疆的天山天池。', '昌吉', '新疆'):
+        problems.append('闸门自检：只被拿来比较的省份仍被当成本地证据 → '
+                        'tools/place_guard.py 的 comparison_only 没接进 own_region')
+except Exception as e:
+    problems.append('景点去重账本校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

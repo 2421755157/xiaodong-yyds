@@ -2111,10 +2111,6 @@ export const SPOT_IMAGES_DB = {
   "img/baike/d1def744175c8385.jpg",
   3
  ],
- "大竹海": [
-  "img/baike/d31443d46347c57f.jpg",
-  3
- ],
  "大藤峡": [
   "img/baike/48dc0d45bd30bbf3.jpg",
   3
@@ -2206,10 +2202,6 @@ export const SPOT_IMAGES_DB = {
  "天柱峰": [
   "img/baike/e2b27a9a4d929d2a.jpg",
   3
- ],
- "天池": [
-  "img/baike/2b5107cccc081088.jpg",
-  2
  ],
  "天河山": [
   "img/baike/470ae9ab574a9be0.jpg",

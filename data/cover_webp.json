@@ -3583,6 +3583,22 @@
 "v": 2,
 "w": 640
 },
+"img/cover/ct-b7eb2d6a7a4e3389.webp": {
+"bytes": 41108,
+"h": 426,
+"q": 75,
+"small": {
+"bytes": 12190,
+"h": 213,
+"p": "img/cover/ct-b7eb2d6a7a4e3389-320.webp",
+"q": 72,
+"v": 1,
+"w": 320
+},
+"src": "img/baike/5f4ae41408caea3a.jpg",
+"v": 2,
+"w": 640
+},
 "img/cover/ct-b8132bec9fd526b3.webp": {
 "bytes": 35460,
 "h": 427,
@@ -5372,22 +5388,6 @@
 "w": 320
 },
 "src": "img/baike/2863c443e516c660.jpg",
-"v": 2,
-"w": 640
-},
-"img/cover/ct-f5016afa12138687.webp": {
-"bytes": 26162,
-"h": 426,
-"q": 75,
-"small": {
-"bytes": 8426,
-"h": 213,
-"p": "img/cover/ct-f5016afa12138687-320.webp",
-"q": 72,
-"v": 1,
-"w": 320
-},
-"src": "img/baike/edb96c456ce5e277.jpg",
 "v": 2,
 "w": 640
 },

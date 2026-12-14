@@ -4895,22 +4895,6 @@
 "v": 3,
 "w": 640
 },
-"img/card/2b5107cccc081088.webp": {
-"bytes": 26874,
-"h": 480,
-"q": 70,
-"small": {
-"bytes": 8900,
-"h": 240,
-"p": "img/card/2b5107cccc081088-320.webp",
-"q": 72,
-"v": 1,
-"w": 320
-},
-"src": "img/baike/2b5107cccc081088.jpg",
-"v": 3,
-"w": 640
-},
 "img/card/2b5ddef5fc62b7c9.webp": {
 "bytes": 8040,
 "h": 426,
@@ -24092,22 +24076,6 @@
 "w": 320
 },
 "src": "img/baike/d2fdb513d679cd93.jpg",
-"v": 3,
-"w": 640
-},
-"img/card/d31443d46347c57f.webp": {
-"bytes": 43306,
-"h": 426,
-"q": 70,
-"small": {
-"bytes": 11438,
-"h": 213,
-"p": "img/card/d31443d46347c57f-320.webp",
-"q": 72,
-"v": 1,
-"w": 320
-},
-"src": "img/baike/d31443d46347c57f.jpg",
 "v": 3,
 "w": 640
 },

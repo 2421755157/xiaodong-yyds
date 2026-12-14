@@ -173,7 +173,6 @@ export const HUADONG = [
           { n: '南浔古镇', t: 'town', d: '中西合璧水乡。' },
           { n: '太湖旅游度假区', t: 'water', d: '月亮酒店。' },
           { n: '安吉竹海', t: 'forest', d: '卧虎藏龙。' },
-          { n: '大竹海', t: 'forest', d: '中国大竹海。' },
         ] },
       { n: '绍兴', desc: '鲁迅故里，黄酒。', cover: 'linear-gradient(135deg,#4a3a3a,#7a5a5a)',
         spots: [

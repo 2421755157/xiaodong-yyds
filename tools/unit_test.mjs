@@ -621,6 +621,31 @@ await test('全景库: 键都能对上景点列表里的那一处（没有取不
   assert.deepEqual(bad, [], '前端永远取不到的键：' + bad.slice(0, 5).join('、'));
 });
 
+// ── 景点列表：同一处地方不许被数两遍 ──
+// 列表是手写的，换个叫法就多一条（「大竹海」/「安吉竹海」、「天池」/「天山天池」）。
+// 账本 data/spot_dedupe.json 记着人工裁定，这里守两条：删掉的没回来、挪过的只在目标城市。
+await test('景点去重账本: 删掉的没回到列表、挪过的只在目标城市', async () => {
+  const man = JSON.parse(readFileSync(
+    new URL('../data/spot_dedupe.json', import.meta.url), 'utf8'));
+  const at = new Map();
+  for (const p of PROVINCES) for (const c of p.cities) for (const s of c.spots) {
+    if (!at.has(s.n)) at.set(s.n, new Set());
+    at.get(s.n).add(p.n + '|' + c.n);
+  }
+  for (const it of man.items || []) {
+    if (it.action === 'drop') {
+      assert.ok(!at.has(it.name), `已删除的「${it.name}」又回到列表`);
+    }
+    if (it.replace) {
+      assert.ok(!at.has(it.replace), `应被顶替的「${it.replace}」还在列表里`);
+    }
+    if (it.action === 'move') {
+      assert.deepEqual([...(at.get(it.name) || [])], [it.to],
+        `「${it.name}」应只挂在 ${it.to}`);
+    }
+  }
+});
+
 // ── 简介库的数据不变量 ──
 // 重名景点一旦又出现裸名键，就说明有城市会再次捡到别人的简介。
 await test('简介库: 重名景点不得残留裸名键', async () => {

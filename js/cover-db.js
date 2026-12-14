@@ -380,7 +380,7 @@ export const CITY_COVER = {
 "宁夏|石嘴山": "img/cover/ct-3de46759e50842f9.webp",
 "宁夏|吴忠": "img/cover/ct-1a1f5cf39a06b5b4.webp",
 "宁夏|固原": "img/cover/ct-425638f979c2ba14.webp",
-"新疆|乌鲁木齐": "img/cover/ct-f5016afa12138687.webp",
+"新疆|乌鲁木齐": "img/cover/ct-b7eb2d6a7a4e3389.webp",
 "新疆|吐鲁番": "img/cover/ct-e49845f7b4b8e67b.webp",
 "新疆|哈密": "img/cover/ct-8a0c4e8473d65af2.webp",
 "新疆|喀什": "img/cover/ct-8d3ef7f2d8b7581f.webp",

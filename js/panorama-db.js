@@ -563,13 +563,6 @@ export const PANORAMA_DB = {
   "w": 2976,
   "h": 780
  },
- "天池": {
-  "url": "https://upload.wikimedia.org/wikipedia/commons/2/26/Part_Full_Sight_of_SinGuTinCi.jpg",
-  "type": "sphere",
-  "title": "File:Part Full Sight of SinGuTinCi.jpg",
-  "w": 2496,
-  "h": 1216
- },
  "维多利亚港": {
   "url": "https://upload.wikimedia.org/wikipedia/commons/e/e1/%E7%BB%B4%E5%A4%9A%E5%88%A9%E4%BA%9A%E6%B8%AF%E5%85%A8%E6%99%AF2017-06.jpg",
   "type": "wide",

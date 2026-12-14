@@ -332,7 +332,6 @@ export const XIBEI = [
     cities: [
       { n: '乌鲁木齐', desc: '迪化，亚心。', cover: 'linear-gradient(135deg,#5a3a3a,#8a5a4a)',
         spots: [
-          { n: '天山天池', t: 'water', d: '王母瑶池。' },
           { n: '大巴扎', t: 'town', d: '国际大巴扎。' },
           { n: '红山', t: 'mountain', d: '城市标志。' },
           { n: '新疆博物馆', t: 'museum', d: '楼兰美女。' },
@@ -405,7 +404,7 @@ export const XIBEI = [
       { n: '昌吉', desc: '回族自治州。', cover: 'linear-gradient(135deg,#5a4a3a,#8a7a5a)',
         spots: [
           { n: '江布拉克', t: 'mountain', d: '奇台，麦田。' },
-          { n: '天池', t: 'water', d: '博格达。' },
+          { n: '天山天池', t: 'water', d: '王母瑶池。' },
           { n: '北庭故城', t: 'ruin', d: '吉木萨尔。' },
           { n: '千佛洞', t: 'ruin', d: '唐代。' },
           { n: '回民小吃街', t: 'town', d: '美食。' },

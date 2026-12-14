@@ -64,10 +64,6 @@ export const GALLERY_SHARD_19 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t012becfa5aaefcd1d0.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01d3cd632edb7e4ac2.jpg"
  ],
- "大竹海": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01badfadb83e55697e.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04cdafa24ac6ec928d.jpg"
- ],
  "大陈岛": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01aad78886e49d3365.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0169cb0302ec8d2a34.jpg"

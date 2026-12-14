@@ -2027,10 +2027,6 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t03fdd48e6a6fd7212d.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t045c3137f59cc7e6ab.jpg"
  ],
- "大竹海": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01badfadb83e55697e.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04cdafa24ac6ec928d.jpg"
- ],
  "大藤峡": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t042e0683029037181a.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01bb7620c158cdccc1.jpg"

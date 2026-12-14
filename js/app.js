@@ -1675,7 +1675,7 @@ async function openSpot(prov, city, spot, pushEntry = false) {
   }
   // 这里原本会再向 zh.wikipedia.org 要一次摘要。该域名在国内网络不可达
   // （请求挂到 8 秒超时才失败，控制台还会留一条网络错误），而本地简介库
-  // 已覆盖 1762/1892，剩下的用 expandDesc 的模板文案就够了 —— 直接去掉。
+  // 已覆盖 1687/1888，剩下的用 expandDesc 的模板文案就够了 —— 直接去掉。
   // meta
   $('#intro-meta').innerHTML = [
     ['所在', prov.n + ' ' + city.n],
