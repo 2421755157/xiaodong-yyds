@@ -24,6 +24,7 @@ import { loadProvDesc, loadAllDesc, descGet, descHas, descTried,
 import { PROV_COVER, CITY_COVER } from './cover-db.js';
 import { thumbUrl } from './thumb.js';
 import { LONG_SHARD_OF } from './long-shard-map.js';
+import { coordShardLoad, coordShardGet, panoShardLoad, panoShardGet } from './spot-shards.js';
 import { HOME_STATS } from './home-stats.js';
 import { enhanceDialogs, syncLayerInert } from './dialog.js';
 import { edgeState } from './scroll-edge.js';
@@ -40,11 +41,9 @@ let THREE = null, EffectComposer = null, RenderPass = null, UnrealBloomPass = nu
 let buildScene = null, Roamer = null;
 
 // ═══ 静态数据库（统一懒加载，见 lazy-db.js）═══
-// 坐标库 39KB / 全景库 26KB 不阻塞首屏。
+// 坐标库（64KB）与全景库（26KB）已按省分片，走 spot-shards.js，不再整库下。
 // 简介库不走这里：它 656KB，按省切成 8 片（见 desc-shard.js），
 // 列表与详情只取当前省那 82KB，只有搜索的正文匹配才拉整库。
-const COORD_DB = lazyDB(() => import('./coords-db.js'), m => m.COORD_DB);
-const PANORAMA_DB = lazyDB(() => import('./panorama-db.js'), m => m.PANORAMA_DB);
 // 拼音索引（66KB，只在输入英文时加载），支持 gugong / bdlg 这类输入
 const PINYIN_DB = lazyDB(() => import('./pinyin-db.js'), m => m.PINYIN_DB);
 
@@ -65,8 +64,9 @@ function hasRealDesc(spot) {
   return !!pickSpotDesc(descGet, SPOT_KEY.get(spot), spot.n, '');
 }
 // 坐标：分城键优先，再退到裸名。没坐标的景点详情页不显示小地图。
-function coordOf(spot) {
-  return pickCoord(COORD_DB.get, SPOT_KEY.get(spot), spot.n);
+// 坐标库按省分片，读取前先 coordShardLoad(prov)；prov 是省份短名（与映射表同口径）。
+function coordOf(spot, prov) {
+  return pickCoord(k => coordShardGet(prov, k), SPOT_KEY.get(spot), spot.n);
 }
 // 卡片摘要：取首句、限长，避免长段落撑破卡片
 function shortDesc(spot, max = 44) {
@@ -1169,14 +1169,14 @@ function robustImg(img, onFail, fallback) {
   });
 }
 
-// ═══ 实景街景：坐标库（懒加载）+ 详情页按钮 ═══
-async function renderStreetBtn(spot, seq) {
+// ═══ 实景街景：坐标库（按省分片）+ 详情页按钮 ═══
+async function renderStreetBtn(spot, prov, seq) {
   const btn = $('#intro-street');
   if (!btn) return;
   if (!hasStreetView()) { btn.hidden = true; return; }   // 没配密钥就不显示
-  await COORD_DB.load();
+  await coordShardLoad(prov);
   if (seq !== introSeq) return;
-  const c = coordOf(spot);
+  const c = coordOf(spot, prov);
   // poiid 指向景点正门，比只传坐标准；没有 poiid 但有坐标也能取到附近街景
   await POIID_DB.load();
   if (seq !== introSeq) return;
@@ -1313,14 +1313,14 @@ function renderStaticMap(spot, coord) {
   paint();
 }
 
-// ═══ 实景全景库（按需加载）+ 详情页按钮 ═══
-async function renderPanoBtn(spot, seq) {
+// ═══ 实景全景库（按省分片加载）+ 详情页按钮 ═══
+async function renderPanoBtn(spot, prov, seq) {
   const btn = $('#intro-pano');
   if (!btn) return;
-  await PANORAMA_DB.load();
-  if (seq !== introSeq) return;   // 全景库到货时已经翻到别的景点
+  await panoShardLoad(prov);
+  if (seq !== introSeq) return;   // 全景分片到货时已经翻到别的景点
   // 与简介/坐标同一套键：重名景点各看各的（西湖在杭州和惠州是两处）
-  const p = pickBySpotKey(PANORAMA_DB.get, SPOT_KEY.get(spot), spot.n);
+  const p = pickBySpotKey(k => panoShardGet(prov, k), SPOT_KEY.get(spot), spot.n);
   if (!p || !p.url) { btn.hidden = true; return; }
   btn.hidden = false;
   btn.textContent = p.type === 'sphere' ? '🖐 360° 全景' : '🖐 宽幅全景';
@@ -1598,12 +1598,12 @@ async function openSpot(prov, city, spot, pushEntry = false) {
   $('#intro-desc').textContent = desc;
   renderSource(spot);
   bindCoverPicker(prov, city, spot);
-  renderPanoBtn(spot, seq);
-  renderStreetBtn(spot, seq);
-  // 位置小地图（静态图接口，与街景共用坐标）
-  COORD_DB.load().then(() => {
-    if (seq !== introSeq) return;      // 坐标库首载较慢，晚到不许画到别的景点下面
-    const cc = coordOf(spot);
+  renderPanoBtn(spot, prov.n, seq);
+  renderStreetBtn(spot, prov.n, seq);
+  // 位置小地图（静态图接口，与街景共用坐标）：只下本省那片坐标
+  coordShardLoad(prov.n).then(() => {
+    if (seq !== introSeq) return;      // 坐标分片首载较慢，晚到不许画到别的景点下面
+    const cc = coordOf(spot, prov.n);
     renderStaticMap(spot, cc ? [cc[0], cc[1]] : null);
   });
   setupDescExpand();
@@ -2206,9 +2206,10 @@ async function openSpotDetail() {
   const pbtn = $('#detail-pano');
   if (pbtn) {
     pbtn.hidden = true;
-    PANORAMA_DB.load().then(() => {
-      // 3D 里看的也是「这一处」，全景同样用分城键取
-      const p = pickBySpotKey(PANORAMA_DB.get, SPOT_KEY.get(activeSpot), activeSpot.name);
+    panoShardLoad(activeCtx.prov).then(() => {
+      // 3D 里看的也是「这一处」，全景同样用分城键取（只下本省那片）
+      const p = pickBySpotKey(k => panoShardGet(activeCtx.prov, k),
+        SPOT_KEY.get(activeSpot), activeSpot.name);
       if (p && p.url) {
         pbtn.hidden = false;
         pbtn.textContent = p.type === 'sphere' ? '🖐 360° 全景' : '🖐 宽幅全景';

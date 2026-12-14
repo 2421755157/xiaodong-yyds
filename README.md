@@ -103,7 +103,7 @@
 
 ### 实景街景（需在控制台申请服务）
 - 详情页会多出一个「🛣 实景街景」按钮，点开就是该景点周边的**真实街景全景**
-- **坐标库已备好**：1003 个景点的经纬度（取自维基百科词条坐标 + Wikidata P625 / OSM，
+- **坐标库已备好**：1002 个景点的经纬度（取自维基百科词条坐标 + Wikidata P625 / OSM，
   WGS84），无需任何密钥。同名地点遍布全国（「狼山」在内蒙古、「太平街」在南京），
   所以坐标另有一道体检：`python tools/audit_coords.py` 会挑出"标在别省"的点，
   按「景点名 + 城市 + 省」正查改正；宁可没有坐标，也不给错的地图。
@@ -378,6 +378,16 @@
 不随包下发清单；详情弹窗大图、图集、3D 看板仍用原图；变体取不到时 `robustImg`
 退回原图，不留空框。
 
+**详情页附带库**（坐标 / 全景）同样不再整库下：`coords-db.js`（64 KB）与
+`panorama-db.js`（26 KB）以前打开任意景点都要先下完，但详情页只用得到眼前这一处
+所在那一省的几十条。现在由 `tools/shard_detail_db.py` 按省切片（坐标 34 片、
+全景 30 片，单片 0.4~4 KB，映射表 `coords-shard-map.js` / `panorama-shard-map.js`），
+前端 `js/spot-shards.js` 只查表取本省那一片，没数据的省连请求都不发：
+**北京故宫详情页资源 2139.6 KB → 2054.9 KB（-84.7 KB，-4.0%）**，其中坐标
+64.5 KB → 1.5 KB、全景 26.5 KB → 0.7 KB（gzip 26.5 KB → 2.5 KB）。两份源文件
+仍留作导出源（巡检与单测读它），抓取/重导出入口会自动重跑分片；巡检第 48 项守
+「分片与源逐字节一致 / 映射对得上 / 前端不得再整库 import」。
+
 
 省市两级的文案都来自 `js/data/*.js` 里手写的那一句，**没有省市简介库**。
 维基省市词条曾经导出过：城市词条 348 条 / 94 KB 从来没上过屏（`cityDesc` 查的是
@@ -417,8 +427,8 @@
 
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
-node tools/unit_test.mjs          # 单元测试：纯函数 140 项（无需浏览器）
-node tools/e2e_check.mjs          # 端到端：真实浏览器跑 252 项交互断言
+node tools/unit_test.mjs          # 单元测试：纯函数 143 项（无需浏览器）
+node tools/e2e_check.mjs          # 端到端：真实浏览器跑 254 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
 
@@ -479,8 +489,9 @@ python tools/fetch_images.py --mode gallery --limit 500   # 补景点照片（Wi
 python tools/export_db.py                   # 导出前端静态库（图组按省切 34 片；顺带补卡片图变体）
 node   tools/build_home_stats.mjs            # 生成首页统计常量（导出之后跑，顺序不能反）
 python tools/fetch_long_desc.py              # 导出历史沿革长介绍（按市分 353 片）
-python tools/fetch_panorama.py               # 抓真实全景图（球面/宽幅）
-python tools/fetch_coords.py                 # 抓景点坐标（维基 + Wikidata，无需密钥）
+python tools/fetch_panorama.py               # 抓真实全景图 → js/panorama-db.js（自动按省分片）
+python tools/fetch_coords.py                 # 抓景点坐标 → js/coords-db.js（自动按省分片）
+python tools/shard_detail_db.py              # 坐标库 / 全景库按省切片 → js/{coords,panorama}-shard-*.js
 python tools/fill_missing_coords.py          # 补缺口坐标（Nominatim，1 条/秒，可断点续跑；--recheck 复核）
 python tools/resolve_disambig.py --both      # 消歧义词条重定向到正确条目
 python tools/fetch_poiid.py                  # 采集 poiid（需百度「地点检索」权限）
@@ -510,6 +521,7 @@ node   tools/fetch_baike.mjs --all           # 百科 HTML 通道（需无头浏
 │   ├── env.js          # 环境探测（isMobile / WebGL 支持）
 │   ├── three-loader.js # 3D 运行时按需加载 + 空闲预热
 │   ├── lazy-db.js      # 懒加载库统一实现（去重/失败降级）
+│   ├── spot-shards.js  # 坐标库 / 全景库按省分片加载器（映射表查本省那一片）
 │   ├── roam.js         # 第一人称控制器（WASD + 触摸）
 │   ├── scenes.js       # 程序化 3D 场景生成（按需加载）
 │   ├── china-data.js   # 全国省市景点数据
@@ -524,8 +536,8 @@ node   tools/fetch_baike.mjs --all           # 百科 HTML 通道（需无头浏
 │   ├── config.js       # 密钥 + 百度服务能力（BAIDU_CAPS）
 │   ├── spot-images-db.js   # 景点真实照片静态库（构建期抓取，372KB，按需加载）
 │   ├── spot-desc-db.js     # 景点真实简介库（1658 条，按省分 8 片懒加载）
-│   ├── coords-db.js        # 景点坐标库（1003 条，WGS84）
-│   ├── panorama-db.js      # 真实全景图库（102 条）
+│   ├── coords-db.js        # 景点坐标库导出源（1002 条，WGS84；前端读按省分片）
+│   ├── panorama-db.js      # 真实全景图库导出源（85 条；前端读按省分片）
 │   ├── poiid-db.js         # 百度 POI 检索结果（需开通地点检索后填充）
 │   ├── vendor/three/       # 自托管的 three（内核 + 3 个后期处理 addon，importmap 指向这里）
 │   └── data/           # 分区域存放的省市景点数据

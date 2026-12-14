@@ -18,6 +18,7 @@ import * as sv from '../js/streetview.js';
 import * as si from '../js/spot-images.js';
 import * as meta from '../js/scenes-meta.js';
 import * as tl from '../js/three-loader.js';
+import * as shards from '../js/spot-shards.js';
 import { spotDescKey, pickSpotDesc, pickCoord, pickBySpotKey,
          SPOT_MEMES, expandDesc, tidySpace } from '../js/lexicon.js';
 import { PROVINCES, SPOT_TYPE } from '../js/china-data.js';
@@ -1639,6 +1640,44 @@ await test('时间线分页: 空列表与非法输入不崩', () => {
   const neg = timelinePage(5, -3);
   assert.equal(neg.shown, 0, '已展开条数不会变成负数');
   assert.equal(neg.rest, 5);
+});
+
+// ── 坐标 / 全景：详情页按省分片加载器（tools/shard_detail_db.py 派生）──
+// 详情页以前整库下 coords-db.js 64KB + panorama-db.js 26KB，只为眼前这一条。
+// 分片后前端只按省查表；这里守住「所有省分片合并 == 源库」（不丢条目、不重复），
+// 以及未知省份直接空结果、不抛错。
+await test('坐标分片: 逐省加载合并后与源库逐条一致（不多不少）', async () => {
+  const { COORD_DB } = await import('../js/coords-db.js');
+  const { COORD_SHARD_OF } = await import('../js/coords-shard-map.js');
+  const got = {};
+  for (const prov of Object.keys(COORD_SHARD_OF)) {
+    const part = await shards.coordShardLoad(prov);
+    for (const k of Object.keys(part)) {
+      assert.ok(!(k in got), '同一条坐标出现在两个省分片里：' + k);
+      got[k] = part[k];
+    }
+  }
+  assert.deepEqual(got, COORD_DB);
+});
+await test('坐标分片: 未知省份立即为空、不抛错；北京分片能取到故宫', async () => {
+  assert.deepEqual(await shards.coordShardLoad('不存在'), {});
+  assert.equal(shards.coordShardGet('不存在', '故宫'), undefined);
+  const bj = await shards.coordShardLoad('北京');
+  assert.ok(bj['故宫'], '北京分片里应有故宫坐标');
+  assert.deepEqual(shards.coordShardGet('北京', '故宫'), bj['故宫']);
+});
+await test('全景分片: 逐省加载合并后与源库逐条一致（不多不少）', async () => {
+  const { PANORAMA_DB } = await import('../js/panorama-db.js');
+  const { PANORAMA_SHARD_OF } = await import('../js/panorama-shard-map.js');
+  const got = {};
+  for (const prov of Object.keys(PANORAMA_SHARD_OF)) {
+    const part = await shards.panoShardLoad(prov);
+    for (const k of Object.keys(part)) {
+      assert.ok(!(k in got), '同一条全景出现在两个省分片里：' + k);
+      got[k] = part[k];
+    }
+  }
+  assert.deepEqual(got, PANORAMA_DB);
 });
 
 // ─────────────────────────── 汇总 ───────────────────────────

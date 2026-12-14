@@ -82,8 +82,10 @@ tools/
 ├── clean_wiki_markup.py  清掉长介绍里的维基小节标记 / 存档标签 / 书目尾巴（幂等，先 --dry-run）
 ├── rekey_long_desc.py    长介绍分城键迁移：重名景点按「省|市|名」各存一条（幂等，先 --dry-run）
 ├── place_guard.py        景点文案「张冠李戴」判定：短简介 desc_reject()、长介绍 long_reject()
-├── fetch_panorama.py     抓真实全景图 → js/panorama-db.js（sphere/wide）
-├── fetch_coords.py       抓景点坐标 → js/coords-db.js（维基 + Wikidata + Photon，无需密钥）
+├── fetch_panorama.py     抓真实全景图 → js/panorama-db.js（sphere/wide；导出后自动按省分片）
+├── fetch_coords.py       抓景点坐标 → js/coords-db.js（维基 + Wikidata + Photon，无需密钥；导出后自动按省分片）
+├── shard_detail_db.py    坐标库 / 全景库一省一片 → js/{coords,panorama}-shard-*.js + 映射表
+│                          （详情页只下本省那一片，不再整库 64KB + 26KB；巡检第 48 项守）
 ├── fill_missing_coords.py 补缺口坐标 → 同上（Nominatim，1 条/秒，五道闸门，来源记 osm-nb；
 │                          记账写 data/coords_nb_review.json，--recheck 按今天的闸门复核已入库的）
 ├── audit_coords.py       体检坐标「是不是真在本省市」（同城/同省偏差 + 省界外接矩形），
@@ -91,7 +93,7 @@ tools/
 ├── geo_bounds.py         省级行政区外接矩形（audit_coords 与 check_integrity 共用一份）
 ├── resolve_disambig.py   消歧义词条重定向（「盘山可以指：…」→ 正确条目）
 ├── check_integrity.py    静态集成检查（DOM id / import 路径 / 导出名 / 数据闸门）
-└── e2e_check.mjs         端到端测试（CDP 直连浏览器，249 项交互断言）
+└── e2e_check.mjs         端到端测试（CDP 直连浏览器，254 项交互断言）
 
 data/                     原始缓存（断点续跑用，可直接提交进仓库）
 ├── spots_uniq.json        1888 个去重景点索引
@@ -265,11 +267,11 @@ await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*api.map.baidu.com*',
 
 **17b. 「失败一次就记死」等于把整个会话判死。**
 原先失败分支把 `failed` 置真，此后 `load()` 直接返回 `{}`。12-14 实测：
-4G 上 `coords-db.js`（51KB）被掐断一次，这一趟会话里**每一处景点**都没有小地图、
+4G 上 `coords-db.js`（当时还是整库 51KB）被掐断一次，这一趟会话里**每一处景点**都没有小地图、
 也没有街景按钮（`coordReqs` 恒为 1，页面依旧不报错，看起来像"这些景点本来就没坐标"）。
 长介绍分片 11-12 踩过同一个坑。判据要连着看两层：**失败可以降级，但不能不可逆**；
 重试要有退避，否则断网时每开一处景点都白发一次请求。
-E2E 的「坐标库退避后换一处景点自动重试」用 Fetch 掐一次 chunk 请求 + 同文档 hash
+E2E 的「坐标分片退避后换一处景点自动重试」用 Fetch 掐一次 chunk 请求 + 同文档 hash
 跳转来守这条——换文档会重置模块图，测不出"重试"。
 
 **18. 静态 import 会把它「顺带需要」的东西全拖进首屏——包括 CDN 上的 257KB。**

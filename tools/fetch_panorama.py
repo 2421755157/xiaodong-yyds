@@ -275,7 +275,12 @@ def export():
         '// 生成：tools/fetch_panorama.py。格式：{ 键: {url, type, title, w, h} }\n'
         '// 键规则同简介库：重名景点用「省|市|名」，唯一景点用裸名。\n'
         '// type: sphere=等距柱状(可360°环视) / wide=宽幅拼接(可横向环视)\n'
+        '// 前端读的是按省切片的 js/panorama-shard-*.js（tools/shard_detail_db.py 派生），\n'
+        '// 本文件保留为导出源：巡检与单测读它做校验。\n'
         'export const PANORAMA_DB = '))
+    # 导出后立刻重分片，免得详情页继续用旧全景（同 fetch_coords.export）
+    import shard_detail_db
+    shard_detail_db.write()
     print('导出 %d 条（球面 %d / 宽幅 %d）→ js/panorama-db.js'
           % (len(db), sph, len(db) - sph))
 

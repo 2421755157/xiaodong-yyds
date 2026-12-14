@@ -302,8 +302,8 @@ function check(name, ok, detail = '') {
       { urlPattern: '*spot-desc-shard-*', requestStage: 'Request' },
       // 景点卡片图变体（640 宽 WebP）：只在「变体取不到要退回原图」那条用例里掐断。
       { urlPattern: '*img/card/*', requestStage: 'Request' },
-      // 坐标库（51KB）：只在「一次没下到、退避后能重试」那条用例里掐断。
-      { urlPattern: '*coords-db.js*', requestStage: 'Request' },
+      // 坐标分片（一省一片）：只在「一次没下到、退避后能重试」那条用例里掐断。
+      { urlPattern: '*coords-shard-*', requestStage: 'Request' },
     ],
   });
   let longBlockIdx = null;   // 要掐断的分片号（掐一次后自动清空）
@@ -325,7 +325,7 @@ function check(name, ok, detail = '') {
   // 卡片图变体：cardBlock 期间全部判失败，用来验证"变体取不到时退回原图"。
   let cardBlock = false;
   let cardFailHits = 0;
-  // 坐标库：coordBlockOnce 掐断一次，用来验证"没下到不写死，退避后自动重试"。
+  // 坐标分片：coordBlockOnce 掐断一次，用来验证"没下到不写死，退避后自动重试"。
   let coordBlockOnce = false;
   let coordReqs = 0;
   cdp.onFetch = async (params) => {
@@ -349,7 +349,7 @@ function check(name, ok, detail = '') {
         await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
         return;
       }
-      if (/coords-db\.js/.test(url)) {
+      if (/coords-shard-\d+\.js/.test(url)) {
         coordReqs++;
         if (coordBlockOnce) {
           coordBlockOnce = false;      // 只掐这一次：后面必须能自己恢复
@@ -856,6 +856,43 @@ function check(name, ok, detail = '') {
   check('图组只拉本省那一片（没为 3 张缩略图下整库）',
     netFull === false && netShards.length === 1 && netShards[0] === 'gallery-shard-' + gs.want + '.js',
     `${gs.prov} → 片${gs.want}，请求 ${netShards.join('、') || '无'}，整库已拉=${netFull}`);
+
+  // 5c-2) 坐标 / 全景也只拉本省那一片。
+  //       以前详情页要整库下 coords-db.js 64KB + panorama-db.js 26KB（gzip 19+7KB），
+  //       只为了眼前这一处的一条坐标、一条全景按钮。现在按省分片（tools/shard_detail_db.py），
+  //       一省一片 0.4~4KB；同样守「整库文件一个字节都不再请求」。
+  const wantShard = JSON.parse(await cdp.eval(`(async () => {
+    const a = await import('./js/coords-shard-map.js');
+    const b = await import('./js/panorama-shard-map.js');
+    const prov = decodeURIComponent(location.hash).replace(/^#\\/?/, '').split('/')[0];
+    return JSON.stringify({ prov, c: a.COORD_SHARD_OF[prov], p: b.PANORAMA_SHARD_OF[prov] });
+  })()`));
+  const shardHits = re => cdp.net.slice(netMarkAtSpot)
+    .filter(u => re.test(u)).map(u => u.split('/').pop());
+  await waitFor(() => {
+    const c = shardHits(/coords-shard-\d+\.js/);
+    const p = shardHits(/panorama-shard-\d+\.js/);
+    return (!Number.isInteger(wantShard.c) || c.length >= 1)
+      && (!Number.isInteger(wantShard.p) || p.length >= 1);
+  }, 8000);
+  await sleep(150);   // 留出暴露"重复请求"的时间
+  const coordHits = shardHits(/coords-shard-\d+\.js/);
+  const panoHits = shardHits(/panorama-shard-\d+\.js/);
+  const detailNet = cdp.net.slice(netMarkAtSpot);
+  const coordFullHit = detailNet.some(u => /coords-db\.js/.test(u));
+  const panoFullHit = detailNet.some(u => /panorama-db\.js/.test(u));
+  const wantCoord = Number.isInteger(wantShard.c) ? ['coords-shard-' + wantShard.c + '.js'] : [];
+  const wantPano = Number.isInteger(wantShard.p) ? ['panorama-shard-' + wantShard.p + '.js'] : [];
+  check('坐标只拉本省那一片（没为小地图下整库 64KB）',
+    coordFullHit === false
+      && coordHits.length === wantCoord.length
+      && coordHits.every((x, i) => x === wantCoord[i]),
+    `${wantShard.prov} → 片${wantShard.c}，请求 ${coordHits.join('、') || '无'}，整库已拉=${coordFullHit}`);
+  check('全景只拉本省那一片（没为全景按钮下整库 26KB）',
+    panoFullHit === false
+      && panoHits.length === wantPano.length
+      && panoHits.every((x, i) => x === wantPano[i]),
+    `${wantShard.prov} → 片${wantShard.p}，请求 ${panoHits.join('、') || '无'}，整库已拉=${panoFullHit}`);
 
   // 上一处 / 下一处：详情页里直接翻同城景点
   const beforeName = await cdp.eval("document.getElementById('intro-name').textContent");
@@ -4278,8 +4315,8 @@ function check(name, ok, detail = '') {
       : `掐断 ${cardFailHits - hitsBefore} 次后仍未退回原图`);
   cardBlock = false;
 
-  // 19e) 坐标库一次没下到，不许把整个会话的小地图判死
-  //      坐标库 coords-db.js（51KB）只在打开景点详情时 import()，小地图和街景按钮
+  // 19e) 坐标分片一次没下到，不许把整个会话的小地图判死
+  //      坐标库按省分片（coords-shard-N.js），只在打开景点详情时 import()，小地图和街景按钮
   //      都靠它。以前 lazyDB 的失败分支把「失败」记成终局（failed=true 后 load()
   //      直接返回 {}）：4G 上这一次 chunk 被掐断（切后台 / 进电梯 / CDN 抖一下），
   //      这一趟会话里**每一处景点**都没有小地图、也没有街景按钮，只有刷新才回来。
@@ -4300,7 +4337,7 @@ function check(name, ok, detail = '') {
   const opened1 = await openByHashInDoc('北京', '北京', '故宫');
   await sleep(1500);
   const deadMap = await mapLocationOf();
-  check('坐标库没下到时小地图只是不显示（页面不报错）',
+  check('坐标分片没下到时小地图只是不显示（页面不报错）',
     opened1 === true && coordReqs > coordReqsBefore && deadMap.hidden === true,
     `掐断 ${coordReqs - coordReqsBefore} 次，小地图 hidden=${deadMap.hidden}`);
   const coordReqAfterFail = coordReqs;
@@ -4312,7 +4349,7 @@ function check(name, ok, detail = '') {
   }, 12000);
   const tiantanNear = backMap && Math.abs(backMap.loc[0] - 116.406) < 0.3
     && Math.abs(backMap.loc[1] - 39.882) < 0.3;
-  check('坐标库退避后换一处景点自动重试（不用刷新）',
+  check('坐标分片退避后换一处景点自动重试（不用刷新）',
     opened2 === true && coordReqs > coordReqAfterFail && !!tiantanNear,
     `重发 ${coordReqs - coordReqAfterFail} 次，坐标=${backMap ? String(backMap.loc) : '未显示'}`);
 

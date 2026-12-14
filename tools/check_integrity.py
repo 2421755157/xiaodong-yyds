@@ -406,9 +406,10 @@ except Exception as e:
 #    只检查 `export const/function/class` 声明式导出；`export { x } from './y'`
 #    这类再导出要看调用链，误报多，不纳入。
 DEAD_EXPORT_SKIP = ('long-db-', 'spot-desc-shard-')   # 数据块：导出名是按 '<前缀>_' + i 拼出来的
-# 图组数据块 gallery-shard-<i>.js 同理；但加载器 gallery-shard.js 要照常查，
+# 图组/坐标/全景数据块 <prefix>-shard-<i>.js 同理（导出名由加载器按前缀 + 片号拼出）；
+# 但加载器 gallery-shard.js / spot-shards.js 要照常查，
 # 所以这里用「数字结尾」精确匹配，不能用前缀（前缀会把加载器一起放过）。
-DEAD_EXPORT_SKIP_RE = re.compile(r'^gallery-shard-\d+\.js$')
+DEAD_EXPORT_SKIP_RE = re.compile(r'^(?:gallery|coords|panorama)-shard-\d+\.js$')
 try:
     consumers = {}
     for root, _dirs, files in os.walk(JS):
@@ -2351,6 +2352,73 @@ try:
                         'tools/place_guard.py 的 comparison_only 没接进 own_region')
 except Exception as e:
     problems.append('景点去重账本校验失败（%s）' % e)
+
+# 48) 详情页附带库（坐标 / 全景）按省分片：派生一致、映射对得上、别再整库下
+#     以前打开任意景点都要先整库下 coords-db.js 64KB + panorama-db.js 26KB，
+#     而眼前这一处只用得到本省那几十条（tools/shard_detail_db.py，一省一片）。
+#     三道与第 21/24 项相同：分片与源逐字节一致 / 一条不少 / 映射表与片内键对得上；
+#     外加单片体积上限与「前端不得再整库 import」。
+try:
+    import shard_detail_db                                 # noqa: E402
+    _sd_plans = shard_detail_db.plan()
+    _sd_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'),
+                                  encoding='utf-8'))
+    _sd_cnt = {}
+    for _s in _sd_spots:
+        _sd_cnt[_s['name']] = _sd_cnt.get(_s['name'], 0) + 1
+    _sd_prov_by_name = {_s['name']: _s['prov'] for _s in _sd_spots if _sd_cnt[_s['name']] == 1}
+    _sd_known_prov = {_s['prov'] for _s in _sd_spots}
+    _sd_app = io.open(os.path.join(JS, 'app.js'), encoding='utf-8').read()
+    for _key, _r in _sd_plans.items():
+        _spec = _r['spec']
+        _label = _spec['label']
+        _files, _buckets, _provs, _total = _r['files'], _r['buckets'], _r['provs'], _r['total']
+        _drift = []
+        for _p, _text in _files.items():
+            _cur = io.open(_p, encoding='utf-8').read() if os.path.exists(_p) else ''
+            if _cur != _text:
+                _drift.append(os.path.basename(_p))
+        if _drift:
+            problems.append('%s分片与源库不一致 %d 个（%s）→ python tools/shard_detail_db.py'
+                            % (_label, len(_drift), '、'.join(_drift[:3])))
+        if _total != sum(len(b) for b in _buckets):
+            problems.append('%s分片丢了 %d 条（源库 %d 条，分片合计 %d 条）→ python tools/shard_detail_db.py'
+                            % (_label, _total - sum(len(b) for b in _buckets), _total,
+                               sum(len(b) for b in _buckets)))
+        # 映射表必须与实际片内键逐条对得上（指错片 = 这一省永远没有坐标 / 全景）
+        _map_src = io.open(_spec['map_file'], encoding='utf-8').read()
+        _at = _map_src.index(_spec['map_var'])
+        _disk = json.loads(_map_src[_map_src.index('{', _at):_map_src.rindex('}') + 1])
+        _wrong = []
+        for _i, _b in enumerate(_buckets):
+            for _k in _b:
+                _pk = _k.split('|')[0] if '|' in _k else _sd_prov_by_name.get(_k)
+                if _disk.get(_pk) != _i:
+                    _wrong.append('%s（%s→片%s，实际在片%d）' % (_k, _pk, _disk.get(_pk), _i))
+        if _wrong:
+            problems.append('%s分片与映射表对不上 %d 条（如 %s）→ python tools/shard_detail_db.py'
+                            % (_label, len(_wrong), '；'.join(_wrong[:2])))
+        _bad_key = [k for k in _disk if k not in _sd_known_prov]
+        if _bad_key:
+            problems.append('%s分片映射表里有 %d 个不认识的省名（如 %s）→ python tools/shard_detail_db.py'
+                            % (_label, len(_bad_key), '、'.join(_bad_key[:2])))
+        if len(_disk) != len(_buckets):
+            problems.append('%s分片映射表里的省份数（%d）与实际片数（%d）对不上'
+                            % (_label, len(_disk), len(_buckets)))
+        _big = []
+        for _i in range(len(_buckets)):
+            _p = shard_detail_db.shard_path(_spec, _i)
+            if os.path.exists(_p) and os.path.getsize(_p) > _spec['max_kb'] * 1024:
+                _big.append('%s %dKB' % (_provs[_i], os.path.getsize(_p) // 1024))
+        if _big:
+            problems.append('%s单片超过 %dKB（%s）—— 分片规则又合并回去了'
+                            % (_label, _spec['max_kb'], '、'.join(_big[:3])))
+    # 前端不得再整库 import（改回去时详情页又白下 90KB，而且页面看不出来）
+    for _db in ('coords-db.js', 'panorama-db.js'):
+        if re.search(r"import\(\s*['\"]\./" + re.escape(_db) + r"['\"]\s*\)", _sd_app):
+            problems.append('app.js 又在整库加载 %s —— 详情页只该下本省分片（js/spot-shards.js）' % _db)
+except Exception as e:
+    problems.append('详情页附带库分片校验失败（%s）' % e)
 
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:

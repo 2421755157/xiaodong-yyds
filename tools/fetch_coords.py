@@ -436,7 +436,12 @@ def export(db):
         '//       tools/fill_missing_coords.py（缺口补齐，来源记 osm-nb）\n'
         '// 格式：{ 键: [lng, lat, 来源] }\n'
         '// 键：重名景点为「省|市|名」，唯一名为裸名；前端按同样顺序回退查找\n'
+        '// 前端读的是按省切片的 js/coords-shard-*.js（tools/shard_detail_db.py 派生），\n'
+        '// 本文件保留为导出源：巡检与单测读它做校验。\n'
         'export const COORD_DB = '))
+    # 导出后立刻重分片：只更新源库却忘了重分片，详情页会一直用旧坐标（同 export_db）
+    import shard_detail_db
+    shard_detail_db.write()
     print('导出 %d 条 → js/coords-db.js' % len(db))
 
 

@@ -3,6 +3,8 @@
 //       tools/fill_missing_coords.py（缺口补齐，来源记 osm-nb）
 // 格式：{ 键: [lng, lat, 来源] }
 // 键：重名景点为「省|市|名」，唯一名为裸名；前端按同样顺序回退查找
+// 前端读的是按省切片的 js/coords-shard-*.js（tools/shard_detail_db.py 派生），
+// 本文件保留为导出源：巡检与单测读它做校验。
 export const COORD_DB = {
  "五大道": [
   117.1967,
@@ -1743,11 +1745,6 @@ export const COORD_DB = {
   85.78333333,
   45.91666667,
   "wiki"
- ],
- "天池": [
-  88.13197,
-  43.88475,
-  "osm-fix"
  ],
  "大澳": [
   113.862855,
