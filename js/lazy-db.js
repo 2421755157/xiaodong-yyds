@@ -17,31 +17,51 @@
 //   const db = await COORD.load();      // 始终 resolve（失败时为 {}）
 //   COORD.get('北京故宫');               // 同步读，未加载完返回 undefined
 //
-// 【对外行为保持不变】
-//   · 加载失败 → resolve({})，调用方无需处理异常
-//   · 重复调用 load() → 复用同一个 Promise
-//   · 加载成功后 get() 立即可用
-export function lazyDB(importer, pick) {
-  let db = null;          // 已加载的数据（null = 还没加载完）
-  let promise = null;     // 加载中的 Promise
-  let failed = false;     // 是否加载失败过
+// 【失败语义】失败**不写死**，退避之后允许重试。
+//
+// 早先这里是「失败一次就记死，整个会话 load() 直接返回 {}」。实际后果是：
+// 4G 上 coords-db.js（51KB）被掐断一次（切后台、进电梯、CDN 抖一下），
+// 这一趟会话里**每一处景点都没有小地图、也没有街景按钮**，用户只能刷新页面
+// 才能回来 —— 与 11-12 修过的「长介绍分片失败被永久缓存」是同一个坑。
+//
+// 现在：失败只记时间戳，下一次 load() 距失败超过退避时长就重新 import()；
+// 退避按失败次数翻倍（2s → 4s → 8s …，封顶 60s），断网时不会每开一处
+// 景点就白发一次请求，网一通下一次打开就自动恢复。
+// 并发调用共用同一个 Promise，不会因为重试而并发发起多次请求。
+export function lazyDB(importer, pick, opts = {}) {
+  const baseDelay = opts.retryDelay != null ? opts.retryDelay : 2000;
+  const maxDelay = opts.maxRetryDelay != null ? opts.maxRetryDelay : 60000;
+  const clock = opts.now || (() => Date.now());
+
+  let db = null;          // 已加载的数据（null = 还没成功加载过）
+  let promise = null;     // 加载中的 Promise（并发去重）
+  let fails = 0;          // 连续失败次数（成功即清零）
+  let failedAt = 0;       // 最后一次失败的时刻
+
+  // 第 n 次失败后的冷却时长：2s、4s、8s …… 封顶 maxDelay
+  const cooldown = () => (fails ? Math.min(baseDelay * Math.pow(2, fails - 1), maxDelay) : 0);
 
   function load() {
     if (db) return Promise.resolve(db);
-    if (failed) return Promise.resolve({});
-    if (!promise) {
-      promise = importer()
-        .then(m => {
-          db = (pick ? pick(m) : m) || {};
-          return db;
-        })
-        .catch(() => {
-          // 静默降级：库缺失不应影响页面其余部分
-          failed = true;
-          db = {};
-          return db;
-        });
-    }
+    if (promise) return promise;
+    if (fails && clock() - failedAt < cooldown()) return Promise.resolve({});
+    promise = importer()
+      .then(m => {
+        db = (pick ? pick(m) : m) || {};
+        fails = 0;
+        failedAt = 0;
+        return db;
+      })
+      .catch(() => {
+        // 静默降级：库缺失不应影响页面其余部分。失败结果**不进缓存**。
+        fails++;
+        failedAt = clock();
+        return {};
+      })
+      .finally(() => {
+        // 无论成败都松开 promise：成功时由 db 短路，失败时由退避判断是否重试
+        promise = null;
+      });
     return promise;
   }
 
@@ -59,10 +79,16 @@ export function lazyDB(importer, pick) {
     return !!(db && Object.prototype.hasOwnProperty.call(db, key));
   }
 
-  // 已加载完成（无论成功失败）
+  // 已成功加载（失败时为 false —— 与旧版不同：旧版失败也返回 true，
+  // 调用方据此把「没下到」当成了「库里没有」）
   function ready() {
     return !!db;
   }
 
-  return { load, get, data, has, ready };
+  // 试过但没成功（用于把占位文案从「加载中」改成「暂时取不到」）
+  function failed() {
+    return !db && fails > 0;
+  }
+
+  return { load, get, data, has, ready, failed };
 }

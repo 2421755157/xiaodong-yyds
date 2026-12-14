@@ -170,12 +170,15 @@ export function getSpotImages(spotName, provName, count = 3, type, key) {
   // 占位图：同一景点的多张占位图内容完全相同（只有渐变+名字），
   // 全部走 push 会被去重掉 → 补位时直接 push，保留"每格一张"的视觉
   //
-  // 两个库都就绪还凑不满，说明这处景点确实没有更多实景了（9 处只有主图、
-  // 136 处只有主图+1 张图组）。这时候再写「加载中」是骗人：图集库早就到了，
+  // 两个库都到齐（或明确没下到）还凑不满，说明这处景点确实没有更多实景了
+  // （9 处只有主图、136 处只有主图+1 张图组）。这时候再写「加载中」是骗人：
   // 那几个格子永远不会变。改成「暂无更多实景」，把"还在等"和"就这些"分开。
+  // 失败也算"不用等了"——图库没下到就只剩占位图，重试是下一次打开景点的事，
+  // 这一屏不该挂着「加载中」骗用户。
   // 注意判的是**这一省**的分片：判全局的话，换到另一个省时会把别人那片
   // 的到货状态当成自己的，占位文案又说错。
-  const exhausted = IMAGES_DB.ready() && galleryReady(provName);
+  const noMore = IMAGES_DB.ready() || IMAGES_DB.failed();
+  const exhausted = noMore && galleryReady(provName);
   while (out.length < count) {
     out.push(placeholder(spotName, type, exhausted ? '暂无更多实景' : undefined));
   }

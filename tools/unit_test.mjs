@@ -67,15 +67,71 @@ await test('lazyDB: 加载失败降级为空对象（不抛异常）', async () 
   const db = lazyDB(() => Promise.reject(new Error('boom')), m => m);
   const data = await db.load();
   assert.deepEqual(data, {}, '失败时应返回 {}');
-  assert.equal(db.ready(), true, '失败后也应 ready（避免反复重试）');
+  assert.equal(db.ready(), false, '失败不算 ready（没下到 ≠ 库里是空的）');
+  assert.equal(db.failed(), true, '失败后 failed() 应为真');
 });
 
-await test('lazyDB: 失败后再 load 不重复触发 importer', async () => {
+await test('lazyDB: 冷却期内不重复触发 importer', async () => {
   let calls = 0;
-  const db = lazyDB(() => { calls++; return Promise.reject(new Error('x')); }, m => m);
+  const t = { now: 1000 };
+  const db = lazyDB(() => { calls++; return Promise.reject(new Error('x')); }, m => m,
+    { retryDelay: 2000, now: () => t.now });
   await db.load();
+  t.now += 1000;                 // 还没到 2s 退避
   await db.load();
-  assert.equal(calls, 1, '失败后不应反复重试');
+  assert.equal(calls, 1, '退避期内不应重新发请求（弱网下别每开一处景点就再赌一次）');
+});
+
+await test('lazyDB: 退避过后自动重试，网回来就恢复', async () => {
+  let calls = 0;
+  const t = { now: 1000 };
+  const db = lazyDB(() => {
+    calls++;
+    return calls === 1 ? Promise.reject(new Error('一次掐断')) : Promise.resolve({ 故宫: [116.4, 39.9] });
+  }, m => m, { retryDelay: 2000, now: () => t.now });
+  assert.deepEqual(await db.load(), {}, '第一次失败应静默降级');
+  t.now += 2001;
+  const second = await db.load();
+  assert.equal(calls, 2, '退避过后应重新 import()');
+  assert.deepEqual(second, { 故宫: [116.4, 39.9] }, '第二次应真拿到数据');
+  assert.equal(db.ready(), true);
+  assert.equal(db.failed(), false, '恢复后不再算失败');
+});
+
+await test('lazyDB: 连续失败按次数翻倍退避，且封顶', async () => {
+  let calls = 0;
+  const t = { now: 0 };
+  const db = lazyDB(() => { calls++; return Promise.reject(new Error('x')); }, m => m,
+    { retryDelay: 1000, maxRetryDelay: 3000, now: () => t.now });
+  await db.load();                       // 第 1 次失败 → 冷却 1s
+  t.now += 1001; await db.load();        // 第 2 次 → 冷却 2s
+  t.now += 1500; await db.load();        // 2s 未到，应被挡住
+  assert.equal(calls, 2, '第二次退避是 2s，1.5s 不该重试');
+  t.now += 600; await db.load();         // 累计 2100ms > 2s → 第 3 次
+  assert.equal(calls, 3);
+  t.now += 3001; await db.load();        // 第 3 次后冷却 4s，但要封顶 3s
+  assert.equal(calls, 4, '第三次退避应被 maxRetryDelay 封到 3s');
+  t.now += 100; const again = await db.load();
+  assert.deepEqual(again, {}, '失败仍应返回 {}');
+  assert.equal(db.ready(), false);
+});
+
+await test('lazyDB: 失败后的重试不并发（多点几次只发一次请求）', async () => {
+  let calls = 0;
+  const t = { now: 0 };
+  let boom = true;
+  const db = lazyDB(() => {
+    calls++;
+    return boom ? Promise.reject(new Error('x')) : new Promise(r => setTimeout(() => r({ a: 1 }), 30));
+  }, m => m, { retryDelay: 1000, now: () => t.now });
+  await db.load();
+  t.now += 1001;
+  boom = false;
+  const [p1, p2, p3] = [db.load(), db.load(), db.load()];
+  assert.strictEqual(p1, p2, '同一轮重试应共用 Promise');
+  assert.strictEqual(p2, p3);
+  await Promise.all([p1, p2, p3]);
+  assert.equal(calls, 2, '三个并发调用只该产生一次请求');
 });
 
 await test('lazyDB: get/has/data 的语义', async () => {

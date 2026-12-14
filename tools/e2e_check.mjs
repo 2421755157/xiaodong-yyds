@@ -282,6 +282,8 @@ function check(name, ok, detail = '') {
       { urlPattern: '*spot-desc-shard-*', requestStage: 'Request' },
       // 景点卡片图变体（640 宽 WebP）：只在「变体取不到要退回原图」那条用例里掐断。
       { urlPattern: '*img/card/*', requestStage: 'Request' },
+      // 坐标库（51KB）：只在「一次没下到、退避后能重试」那条用例里掐断。
+      { urlPattern: '*coords-db.js*', requestStage: 'Request' },
     ],
   });
   let longBlockIdx = null;   // 要掐断的分片号（掐一次后自动清空）
@@ -303,6 +305,9 @@ function check(name, ok, detail = '') {
   // 卡片图变体：cardBlock 期间全部判失败，用来验证"变体取不到时退回原图"。
   let cardBlock = false;
   let cardFailHits = 0;
+  // 坐标库：coordBlockOnce 掐断一次，用来验证"没下到不写死，退避后自动重试"。
+  let coordBlockOnce = false;
+  let coordReqs = 0;
   cdp.onFetch = async (params) => {
     try {
       const url = params.request.url || '';
@@ -316,6 +321,18 @@ function check(name, ok, detail = '') {
       if (/\/img\/card\//.test(url)) {
         if (cardBlock) {
           cardFailHits++;
+          await cdp.send('Fetch.failRequest', {
+            requestId: params.requestId, errorReason: 'ConnectionReset',
+          });
+          return;
+        }
+        await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
+        return;
+      }
+      if (/coords-db\.js/.test(url)) {
+        coordReqs++;
+        if (coordBlockOnce) {
+          coordBlockOnce = false;      // 只掐这一次：后面必须能自己恢复
           await cdp.send('Fetch.failRequest', {
             requestId: params.requestId, errorReason: 'ConnectionReset',
           });
@@ -1607,6 +1624,22 @@ function check(name, ok, detail = '') {
     `锁屏隐藏=${kbdChrome.mask} 方向键提示=${!kbdChrome.arrow} Esc文案="${kbdChrome.esc}" `
       + `焦点=${kbdChrome.focus} 播报="${kbdChrome.live.slice(0, 22)}"`);
 
+  // 首进 3D 的前几秒在编译着色器 / 建场景，rAF 会掉到个位数：这段时间里
+  // 「按住方向键 600ms 应该转 1.1 rad」「走 0.45s 应该前进 2.3m」都会因为帧数不够
+  // 而偏小（12-13 首跑 240/243，红的正是这一段三条）。
+  // 还有更狠的一种：新建 profile 的 Edge 首启动弹窗会把被测页挤到后台，
+  // rAF 被节流到 1 帧/300ms（12-13 实测 0.00m 位移），这时只能把它拽回前台。
+  // 所以这里循环「采样 → 不在前台就 bringToFront」，直到帧率正常再开始量。
+  let warmFrames = 0;
+  let warmVis = '';
+  for (let i = 0; i < 10; i++) {
+    warmFrames = await measureRaf(300);
+    warmVis = await cdp.eval("document.visibilityState + '/hasFocus=' + document.hasFocus()");
+    if (warmFrames >= 12) break;
+    await cdp.send('Page.bringToFront').catch(() => {});
+    await sleep(400);
+  }
+
   const camBeforeTurn = await camObj();
   await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 });
   await sleep(600);
@@ -1615,27 +1648,97 @@ function check(name, ok, detail = '') {
   const camAfterTurn = await camObj();
   const dYaw = Math.abs(camAfterTurn.yaw - camBeforeTurn.yaw);
   check('按住方向键真的在转视角（不是一格一格空转）', dYaw > 0.5,
-    `yaw ${camBeforeTurn.yaw} → ${camAfterTurn.yaw}（Δ${dYaw.toFixed(2)} rad）`);
+    `yaw ${camBeforeTurn.yaw} → ${camAfterTurn.yaw}（Δ${dYaw.toFixed(2)} rad，`
+    + `场景帧率 ${warmFrames} 帧/300ms，${warmVis}）`);
 
-  // W 走一段，再 Shift+W 走同样时长：速度比应该接近 11.5/5.5
-  const walkOnce = async (shift) => {
+  // W 走一段，再 Shift+W 走同样时长：速度比应该接近 11.5/5.5。
+  //
+  // 这里的位移**不是**只由速度决定，还得先有跑道。12-13 实测：
+  //   · 相机被 50m 圆形边界夹着（`roam.js` 里 boundR），撞上去以后本帧位移被夹成 0；
+  //   · 场心半径约 13m 内是主建筑，走不进去。
+  // 原来随手按 W 一路往外：第 1 轮 3.9m / 8.0m（比值 2.05），第 2 轮 3.9m / 6.2m（1.59），
+  // 第 3 轮 0m / 0m —— 比值随相机离边界的远近变化，于是这条断言随机红，
+  // 而产品里的 `speed = 11.5 : 5.5` 一次都没错。
+  // 现在每测一组都先「对齐跑道」：朝向拧到背对场心（W 走出去是空地）、
+  // 离场心压回 30m 以内、每段只走 0.45s；更重要的是两段**从同一个起点出发**
+  // （走完普通档就按 S 退回起点），这样两段面对的跑道完全一样。
+  // 再加一层兜底：视线可能正对着一栋建筑，撞上只能走 2~3m（12-13 实测比值 1.24），
+  // 于是换朝向量 3 次取最好的一组。产品若没有加速，任何朝向都救不回 1.4 这个门槛。
+  const keyHold = async (k, code, vk, ms, modifiers = 0) => {
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk, modifiers });
+    await sleep(ms);
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk, modifiers });
+    await sleep(70);
+  };
+  // 朝向与场心的关系：f=(-sin yaw, -cos yaw)，f·p/|p| > 0 表示正对着场外
+  const outwardness = (c) => {
+    const r = Math.hypot(c.x, c.z) || 1;
+    return (-Math.sin(c.yaw) * c.x - Math.cos(c.yaw) * c.z) / r;
+  };
+  const faceOutward = async () => {
+    for (let i = 0; i < 26; i++) {
+      const c = await camObj();
+      if (outwardness(c) > 0.9) return c;
+      await keyHold('ArrowLeft', 'ArrowLeft', 37, 110);   // 1.9 rad/s × 0.11s ≈ 0.21 rad
+    }
+    return camObj();
+  };
+  const leg = async (shift, ms = 450) => {
     const a = await camObj();
     const mod = shift ? 8 : 0;
     if (shift) await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16, modifiers: 8 });
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87, modifiers: mod });
-    await sleep(700);
+    await sleep(ms / 2);
+    const mid = await camObj();     // 前半程走完，用来判这一腿有没有半路撞墙
+    await sleep(ms / 2);
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87, modifiers: mod });
     if (shift) await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16 });
-    await sleep(250);
+    await sleep(200);
     const b = await camObj();
-    return Math.hypot(b.x - a.x, b.z - a.z);
+    const d1 = Math.hypot(mid.x - a.x, mid.z - a.z);
+    const d2 = Math.hypot(b.x - mid.x, b.z - mid.z);
+    // 匀速走的话前后半程位移相等；撞上建筑/边界就会半路停住，后半程≈0。
+    // 这种腿的位移不能拿来算速度比（12-13 实测：普通腿撞墙 1.63m、疾走腿畅通 5.51m，
+    // 比值 3.38 —— 断言绿得漂亮，其实什么也没证明）。
+    const clean = d2 > d1 * 0.7;
+    return { d: d1 + d2, d1, d2, clean, a, b };
   };
-  const walkDist = await walkOnce(false);
-  const runDist = await walkOnce(true);
+  const measurePair = async () => {
+    await faceOutward();
+    for (let i = 0; i < 5; i++) {
+      const c = await camObj();
+      if (Math.hypot(c.x, c.z) < 30) break;
+      await keyHold('s', 'KeyS', 83, 700);      // 背对场心时 S 就是往场心退
+      await faceOutward();
+    }
+    await faceOutward();
+    const walk = await leg(false);
+    await keyHold('s', 'KeyS', 83, 450);        // 退回起点，让疾走那段跑道一样
+    const run = await leg(true);
+    return { walk, run };
+  };
+  // 换「车道」重测：正前方撞上建筑时侧移两三米，找一条畅通的路。
+  // 只采信两腿都畅通的样本；产品若真没加速，畅通样本的比值仍是 1 左右，救不回来。
+  let best = null;
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    const p = await measurePair();
+    const ratio = p.run.d / p.walk.d;
+    const clean = p.walk.clean && p.run.clean;
+    if (!best || (clean && !best.clean) || (clean === best.clean && ratio > best.ratio)) {
+      best = { ...p, ratio, attempt, clean };
+    }
+    if (clean && ratio >= 1.8) break;
+    await keyHold('a', 'KeyA', 65, 420);        // 侧移一条车道再量
+    await faceOutward();
+  }
+  const walkDist = best.walk.d, runDist = best.run.d;
   check('W 真的往前走（键盘用户不再原地站着）', walkDist > 1,
-    `0.7s 位移 ${walkDist.toFixed(2)} m`);
-  check('按住 Shift 是疾走（同样时长走得更远）', runDist > walkDist * 1.4,
-    `普通 ${walkDist.toFixed(2)} m vs 疾走 ${runDist.toFixed(2)} m`);
+    `0.45s 位移 ${walkDist.toFixed(2)} m（${Math.hypot(best.walk.a.x, best.walk.a.z).toFixed(1)}m → `
+    + `${Math.hypot(best.walk.b.x, best.walk.b.z).toFixed(1)}m，离场心）`);
+  check('按住 Shift 是疾走（同样时长走得更远）', best.clean === true && runDist > walkDist * 1.4,
+    `普通 ${walkDist.toFixed(2)} m vs 疾走 ${runDist.toFixed(2)} m`
+    + `（比值 ${best.ratio.toFixed(2)}，第 ${best.attempt} 条车道，`
+    + `两腿都畅通=${best.clean}）`);
 
   const scrolled = JSON.parse(await cdp.eval("JSON.stringify({x:scrollX,y:scrollY})"));
   check('漫游键不会顺手滚动整页（方向键被拦下了）', scrolled.x === 0 && scrolled.y === 0,
@@ -4058,6 +4161,44 @@ function check(name, ok, detail = '') {
     fb ? `退回原图 ${fb.back}/${fb.n} 张，解出 ${fb.decoded} 张，掐断 ${cardFailHits - hitsBefore} 次`
       : `掐断 ${cardFailHits - hitsBefore} 次后仍未退回原图`);
   cardBlock = false;
+
+  // 19e) 坐标库一次没下到，不许把整个会话的小地图判死
+  //      坐标库 coords-db.js（51KB）只在打开景点详情时 import()，小地图和街景按钮
+  //      都靠它。以前 lazyDB 的失败分支把「失败」记成终局（failed=true 后 load()
+  //      直接返回 {}）：4G 上这一次 chunk 被掐断（切后台 / 进电梯 / CDN 抖一下），
+  //      这一趟会话里**每一处景点**都没有小地图、也没有街景按钮，只有刷新才回来。
+  //      单测覆盖不到这条（模块图与网络都在浏览器里），所以在这里真掐一次请求，
+  //      再换一处景点，要求它退避后自己重新 import() 并恢复。
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?e2e=' + Date.now());
+  await sleep(2500);
+  coordBlockOnce = true;
+  const coordReqsBefore = coordReqs;
+  // 同文档 hash 跳转：换文档会重置模块图，坐标库又会重新从头加载，测不出"重试"。
+  const openByHashInDoc = async (prov, city, name) => {
+    await cdp.eval("location.hash = '#/' + encodeURIComponent(" + JSON.stringify(prov) + ")"
+      + " + '/' + encodeURIComponent(" + JSON.stringify(city) + ")"
+      + " + '/' + encodeURIComponent(" + JSON.stringify(name) + ")");
+    return waitFor(() => cdp.eval(
+      "((document.getElementById('intro-name')||{}).textContent) === " + JSON.stringify(name)), 15000);
+  };
+  const opened1 = await openByHashInDoc('北京', '北京', '故宫');
+  await sleep(1500);
+  const deadMap = await mapLocationOf();
+  check('坐标库没下到时小地图只是不显示（页面不报错）',
+    opened1 === true && coordReqs > coordReqsBefore && deadMap.hidden === true,
+    `掐断 ${coordReqs - coordReqsBefore} 次，小地图 hidden=${deadMap.hidden}`);
+  const coordReqAfterFail = coordReqs;
+  await sleep(2300);          // 等过 lazyDB 的 2s 退避
+  const opened2 = await openByHashInDoc('北京', '北京', '天坛');
+  const backMap = await waitFor(async () => {
+    const s = await mapLocationOf();
+    return s && !s.hidden && s.loc ? s : 0;
+  }, 12000);
+  const tiantanNear = backMap && Math.abs(backMap.loc[0] - 116.406) < 0.3
+    && Math.abs(backMap.loc[1] - 39.882) < 0.3;
+  check('坐标库退避后换一处景点自动重试（不用刷新）',
+    opened2 === true && coordReqs > coordReqAfterFail && !!tiantanNear,
+    `重发 ${coordReqs - coordReqAfterFail} 次，坐标=${backMap ? String(backMap.loc) : '未显示'}`);
 
   console.log('\n通过 ' + results.filter(r => r.ok).length + '/' + results.length);
   const failed = results.filter(r => !r.ok);
