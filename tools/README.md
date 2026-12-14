@@ -19,7 +19,7 @@ tools/
 ├── build-spot-index.mjs   从 js/china-data.js 生成景点/省市索引
 ├── fetch_descriptions.py  抓简介（景点 + 省市）→ spot-desc-db.js（省市词条只留缓存）
 │                          （导出后自动重跑 shard_desc.py；region 只导出省份条目）
-├── shard_desc.py         简介库按省切 8 片 → js/spot-desc-shard-*.js（列表/详情只下一片）
+├── shard_desc.py         简介库一省一片（34 片）→ js/spot-desc-shard-*.js（列表/详情只下本省那一片）
 ├── fetch_images.py        抓照片（主图 / 补充图组）→ data/img_db.json
 ├── fetch_baike_api.py     ★ 主通道：百科 openapi 摘要 + 360 图搜照片（无需浏览器）
 ├── download_baike_img.py  下载图片到 img/baike/ 并压到 800px（同源托管）

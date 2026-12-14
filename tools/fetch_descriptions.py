@@ -488,7 +488,7 @@ if __name__ == '__main__':
     #   抓取结果完整留在 data/region_db.json，将来真要按省切片再导出随时可取。
     print('导出：景点 %d 条（市/省词条留在 data/region_db.json 不上屏），用时 %.0fs'
           % (len(spot_out), time.time() - t0))
-    # 前端读的是按省切好的 8 个分片（js/spot-desc-shard-*.js），不是整库：
+    # 前端读的是按省切好的 34 个分片（一省一片，js/spot-desc-shard-*.js），不是整库：
     # 这里顺手重算一遍，否则页面会继续显示上一版的简介。
     # （忘了跑也不会悄悄错 —— check_integrity 第 16 项会硬失败）
     import subprocess

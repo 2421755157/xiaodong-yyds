@@ -688,15 +688,17 @@ function check(name, ok, detail = '') {
   const spotCards = await cdp.eval("document.querySelectorAll('.spot-card').length");
   check('点击市卡进入景点列表', spotCards > 0, spotCards + ' 张');
 
-  // 4a) 到了景点层才该拉简介，而且只拉「当前这一省」那一片（约 82KB），
-  //     不是整库 656KB。整库只有搜索的正文匹配才用得上。
+  // 4a) 到了景点层才该拉简介，而且只拉「当前这一省」那一片（一省一片，6~40KB），
+  //     不是整库 680KB。整库只有搜索的正文匹配才用得上。
   //     卡片摘要判据用长度：手写兜底简介全部 ≤29 字（1891 处里只有 1 处到 30 字），
   //     词条首段截到 44 字，所以 ≥30 字基本只可能来自库里。
   const descShape = `(() => {
-    const rs = performance.getEntriesByType('resource').map(r => r.name);
+    const all = performance.getEntriesByType('resource');
+    const rs = all.filter(r => /spot-desc-shard-\\d+\\.js/.test(r.name));
     return JSON.stringify({
-      shards: rs.filter(u => /spot-desc-shard-\\d+\\.js/.test(u)).length,
-      full: rs.some(u => /spot-desc-db\\.js/.test(u)),
+      shards: rs.length,
+      bytes: rs.reduce((s, r) => s + (r.transferSize || r.encodedBodySize || 0), 0),
+      full: all.some(u => /spot-desc-db\\.js/.test(u.name)),
     });
   })()`;
   const descAtSpotRaw = await waitFor(async () => {
@@ -716,9 +718,10 @@ function check(name, ok, detail = '') {
     `${dsp.ge30}/${dsp.n} 条为词条原文，首条：${dsp.first.slice(0, 20)}`);
 
   const shardNow = JSON.parse(await cdp.eval(descShape));
-  check('景点层只拉当前省那一片简介（不下整库）',
-    shardNow.shards === 1 && shardNow.full === false,
-    `分片请求 ${shardNow.shards} 个，整库已拉=${shardNow.full}`);
+  check('景点层只拉当前省那一片简介（不下整库，单片 ≤48KB）',
+    shardNow.shards === 1 && shardNow.full === false
+      && shardNow.bytes > 0 && shardNow.bytes <= 48 * 1024,
+    `分片请求 ${shardNow.shards} 个，${(shardNow.bytes / 1024).toFixed(1)}KB，整库已拉=${shardNow.full}`);
 
   const imgDbLoaded = await cdp.eval(
     "performance.getEntriesByType('resource').some(r => /spot-images-db\\.js/.test(r.name))");
@@ -772,7 +775,7 @@ function check(name, ok, detail = '') {
       + '，标题=' + (await cdp.eval("document.getElementById('intro-name').textContent"))
       + (clickedTwice ? '（第一次点击被上一处的迟到关闭吃掉，第二次才生效）' : ''));
 
-  // 5b) 详情页的简介来自「该省那一片」，不该为了一个景点把 656KB 整库拖下来
+  // 5b) 详情页的简介来自「该省那一片」，不该为了一个景点把 680KB 整库拖下来
   //     （这一句 await 就压在用户点下去到弹窗出现之间）
   const detailShape = await cdp.eval(`(() => {
     const rs = performance.getEntriesByType('resource').map(r => r.name);
@@ -1260,8 +1263,8 @@ function check(name, ok, detail = '') {
   //
   // 7-0) 首条结果不能等整库简介。
   //      名称/城市/省份都在本地 china-data 里（进站就绪），只有"正文提到"
-  //      的命中要 8 片简介（约 570KB）。以前的实现把「有没有结果」压在整库
-  //      到货上：第一次搜索必须先下完 570KB 才渲染，1Mbps 实测首条结果 5.8s。
+  //      的命中要 34 片简介（整库约 680KB）。以前的实现把「有没有结果」压在整库
+  //      到货上：第一次搜索必须先下完整库才渲染，1Mbps 实测首条结果 5.8s。
   //      这里把分片请求扣在 Fetch 拦截里不放行，首条结果照样得出来；
   //      顺带证明「出结果时整库请求一个都没发」。
   //

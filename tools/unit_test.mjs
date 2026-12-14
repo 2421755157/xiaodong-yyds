@@ -1141,10 +1141,11 @@ await test('简介库: 清单页简介已清，短简介正确的没被连坐', 
   assert.ok((SPOT_DESC_DB['自然公园'] || '').includes('廊坊'), '廊坊自然公园的简介不该被连坐');
 });
 
-// ─────────────────────────── 简介分片 ───────────────────────────// 简介库按省切成 8 片：列表与详情只下当前省那一片（约 82KB），搜索才拉整库。
-// 分片是派生物，最容易出的错是「源库更新了但分片没重跑」和「省份归错片」——
-// 前者由 check_integrity 第 16 项挡，后者只能在这里逐条比对。
-await test('简介分片: 每个省都查得到片号，且片内条目都属于本省', async () => {
+// ─────────────────────────── 简介分片 ───────────────────────────
+// 简介库按省切成 34 片（一省一片）：列表与详情只下当前省那一片（北京 12KB、江苏 33KB），
+// 搜索才拉整库。分片是派生物，最容易出的错是「源库更新了但分片没重跑」和
+// 「省份归错片」——前者由 check_integrity 第 16 项挡，后者只能在这里逐条比对。
+await test('简介分片: 一省一片，每个省都查得到互不相同的片号，片内条目都属于本省', async () => {
   const { DESC_SHARD_OF, DESC_SHARD_COUNT } = await import('../js/spot-desc-shard-map.js');
   const spots = JSON.parse(readFileSync(new URL('../data/spots_uniq.json', import.meta.url), 'utf8'));
   const provByName = new Map();
@@ -1152,6 +1153,11 @@ await test('简介分片: 每个省都查得到片号，且片内条目都属于
 
   const missing = PROVINCES.map(p => p.n).filter(n => !Number.isInteger(DESC_SHARD_OF[n]));
   assert.deepEqual(missing, [], '这些省没有分片号，前端会拿不到简介：' + missing.join('、'));
+  // 一省一片：片号不能有两个省共用（否则又退回「一桶多省、只为一条简介下整桶」）
+  assert.equal(new Set(Object.values(DESC_SHARD_OF)).size, Object.keys(DESC_SHARD_OF).length,
+    '有省份共用了同一个分片号');
+  assert.equal(DESC_SHARD_COUNT, Object.keys(DESC_SHARD_OF).length,
+    '分片数与省份数对不上（有空片或漏片）');
 
   const wrong = [];
   for (let i = 0; i < DESC_SHARD_COUNT; i++) {
@@ -1166,7 +1172,7 @@ await test('简介分片: 每个省都查得到片号，且片内条目都属于
   assert.deepEqual(wrong.slice(0, 5), [], '这些条目装错了片：' + wrong.slice(0, 5).join('、'));
 });
 
-await test('简介分片: 8 片合起来与源库逐条一致（不多不少不改字）', async () => {
+await test('简介分片: 34 片合起来与源库逐条一致（不多不少不改字）', async () => {
   const { DESC_SHARD_COUNT } = await import('../js/spot-desc-shard-map.js');
   const { SPOT_DESC_DB } = await import('../js/spot-desc-db.js');
   const merged = {};
@@ -1450,8 +1456,9 @@ await test('改名景点: 旧泛称名已从景点索引消失，新名都在', 
 });
 
 await test('改名景点: 每处都有简介与主图（改名后必须补资料）', async () => {
+  const { DESC_SHARD_COUNT } = await import('../js/spot-desc-shard-map.js');
   const desc = {};
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < DESC_SHARD_COUNT; i++) {
     const m = await import('../js/spot-desc-shard-' + i + '.js');
     Object.assign(desc, m['DESC_SHARD_' + i]);
   }

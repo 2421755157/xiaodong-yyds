@@ -690,7 +690,9 @@ except Exception as e:
     problems.append('简介库键规则校验失败（%s）' % e)
 
 # 16) 简介分片：派生文件必须和源库逐条一致
-#     前端列表层与详情页只下「当前省」那一片（约 82KB），搜索才拉整库。
+#     前端列表层与详情页只下「当前省」那一片（一省一片：北京 12KB、江苏 33KB、
+#     最大四川 40KB），搜索才拉整库。粒度退回「8 个平衡桶」时北京也要下 85KB，
+#     所以这里同时守：每省独占一个片号（不许两个省共用）、单片不超过 48KB。
 #     分片是 js/spot-desc-db.js 的派生缓存：抓取管线更新了源库却忘了重新分片，
 #     页面就会继续显示旧简介，而且只在部分省份看得出来 —— 最难查的一类问题。
 #     这条校验把「忘了跑工具」变成硬失败。分片规则见 tools/shard_desc.py。
@@ -731,6 +733,20 @@ try:
     _empty = [i for i, b in enumerate(sd_buckets) if not b]
     if _empty:
         problems.append('简介分片有空片 %s（前端会白拉一趟）' % _empty)
+    # 一省一片：两个省共用一个片号 = 某一省还是得为别省的内容买单
+    _shared = [p for p in set(_disk_map.values())
+               if list(_disk_map.values()).count(p) > 1]
+    if _shared:
+        problems.append('简介分片有 %d 个片号被多个省份共用（应一省一片）' % len(_shared))
+    _big = []
+    for _path, _text in sd_files.items():
+        if _path == os.path.join(JS, 'spot-desc-shard-map.js'):
+            continue
+        _kb = len(_text.encode('utf-8'))
+        if _kb > 48 * 1024:
+            _big.append('%s=%dKB' % (os.path.basename(_path), _kb // 1024))
+    if _big:
+        problems.append('简介单片超过 48KB（粒度退化了）：%s' % '、'.join(_big[:3]))
     _lost = sd_total - sum(len(b) for b in sd_buckets)
     if _lost:
         problems.append('简介分片丢了 %d 条（源库 %d 条，分片合计 %d 条）'
