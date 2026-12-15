@@ -1687,6 +1687,38 @@ await test('全景分片: 逐省加载合并后与源库逐条一致（不多不
   assert.deepEqual(got, PANORAMA_DB);
 });
 
+// ── 简介 / 长介绍：维基残留（HTML 实体、行首经纬度）──
+// 卡片与详情页都是 textContent 输出，&#34; 与「28°22′N 121°04′E」会原样印在用户眼前。
+// 清洗在 tools/clean_text_residue.py（导出源库 + 长介绍源库），巡检第 49 项再守一遍。
+await test('简介/长介绍里没有 HTML 实体与行首经纬度残留', async () => {
+  const { SPOT_DESC_DB } = await import('../js/spot-desc-db.js');
+  const long = JSON.parse(readFileSync(new URL('../data/long_db.json', import.meta.url), 'utf8'));
+  const ent = /&(?:#\d+|#x[0-9a-fA-F]{1,6}|[a-zA-Z][a-zA-Z0-9]{1,10});/;
+  const coord = /^\s*\d{1,3}°[0-9′″'’。.\s]{0,20}[NS][,，]?\s*\d{1,3}°[0-9′″'’。.\s]{0,20}[EW]\s*/;
+  const bad = [];
+  for (const [label, lib] of [['简介', SPOT_DESC_DB], ['长介绍', long]]) {
+    for (const [k, v] of Object.entries(lib)) {
+      if (ent.test(v)) bad.push(label + ' ' + k + ' 含实体');
+      else if (coord.test(v)) bad.push(label + ' ' + k + ' 以坐标开头');
+    }
+  }
+  assert.deepEqual(bad, [], bad.slice(0, 5).join('；'));
+  assert.ok(SPOT_DESC_DB['雁荡山'].startsWith('雁荡山，'), '雁荡山简介应以景点名开头');
+  assert.ok(SPOT_DESC_DB['古北水镇'].includes('"燕京门户"'), '古北水镇的引号应还原为真引号');
+});
+
+await test('分句版同名清单页已从长介绍剔除，本地那一处的简介还在', async () => {
+  const long = JSON.parse(readFileSync(new URL('../data/long_db.json', import.meta.url), 'utf8'));
+  const { SPOT_DESC_DB } = await import('../js/spot-desc-db.js');
+  assert.ok(!('碑林' in long), '西安碑林的沿革是全国各地碑林清单，应已剔除');
+  assert.ok(!('河南|南阳|武侯祠' in long) && !('四川|成都|武侯祠' in long),
+    '南阳/成都武侯祠的沿革是全国武侯祠清单，应已剔除');
+  assert.ok(!('八宝' in long), '文山八宝镇的长介绍是植物八宝，应已剔除');
+  // 短简介本身是对的，不能被连坐
+  assert.ok(SPOT_DESC_DB['河南|南阳|武侯祠'].includes('南阳武侯祠'));
+  assert.ok(SPOT_DESC_DB['四川|成都|武侯祠'].includes('成都武侯祠'));
+});
+
 // ─────────────────────────── 汇总 ───────────────────────────
 // 注意：不要写 '\n通过 %d，失败 %d' % (...) ——
 // 全角逗号会让 util.format 把 %d 当字面量，整行输出成 NaN。

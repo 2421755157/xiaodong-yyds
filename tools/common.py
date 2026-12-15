@@ -8,7 +8,7 @@
 urllib 报 WinError 10061（目标计算机积极拒绝），而 get_json 把异常吞掉返回 None，
 表现成"维基接口不可达""这条景点查不到"——数据不更新，日志里却看不出原因。
 """
-import json, os, re, time, urllib.parse, urllib.request
+import html, json, os, re, time, urllib.parse, urllib.request
 
 # ── 路径 ──
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -37,6 +37,28 @@ NOISE_PAREN = re.compile(r'（[^）]{0,80}?(满语|蒙古语|穆麟德|转写|�
 PINYIN_PAREN = re.compile(r'（[a-zA-Zāáǎàēéěèīíǐìōóǒòūúǔùüńňǹ\s]{1,12}）')
 CJK = re.compile(r'[\u4e00-\u9fff]')
 
+# ── 维基正文里会原样上屏的残留 ──
+# 1) HTML 数字实体：词条正文来源里带 &#34; / &#39;，页面对简介用 textContent，
+#    于是卡片上直接印出「素有&#34;燕京门户&#34;」这种字面量（4 条简介、5 条长介绍）。
+# 2) 行首经纬度：extracts 偶尔把信息框的坐标塞进首段开头，
+#    「28°22′N 121°04′E雁荡山，是…」——8 条简介把坐标当成了第一句话。
+HTML_ENTITY = re.compile(r'&(?:#\d+|#x[0-9a-fA-F]{1,6}|[a-zA-Z][a-zA-Z0-9]{1,10});')
+LEAD_COORD = re.compile(
+    r'^\s*\d{1,3}°[0-9′″\'’。.\s]{0,20}[NS][,，]?\s*'
+    r'\d{1,3}°[0-9′″\'’。.\s]{0,20}[EW]\s*')
+
+
+def clean_text_residue(text):
+    """抹掉维基文本里不该上屏的残留（HTML 实体、行首经纬度）。幂等。
+
+    抓取清洗（clean_text / clean_wiki_sections）与存量清洗工具
+    tools/clean_text_residue.py 共用这一份。
+    """
+    if not text:
+        return ''
+    t = HTML_ENTITY.sub(lambda m: html.unescape(m.group(0)), text)
+    return LEAD_COORD.sub('', t)
+
 
 def get_json(url, retries=5, timeout=25):
     """带重试的 JSON 请求；失败返回 None（不抛异常）"""
@@ -56,6 +78,7 @@ def clean_text(text, name=''):
     if not text:
         return ''
     t = text.replace('\n', '').replace('\r', '').strip()
+    t = clean_text_residue(t)
     t = NOISE_PAREN.sub('', t)
     t = PINYIN_PAREN.sub('', t)
     t = re.sub(r'\s{2,}', '', t)
@@ -115,7 +138,7 @@ def clean_wiki_sections(text):
     """
     if not text:
         return ''
-    t = text.replace('\u200b', '').replace('\r', '')
+    t = clean_text_residue(text.replace('\u200b', '').replace('\r', ''))
     # 1) 附录小节及其后的一切（书目、外链、编辑链接）全部不要
     m = INLINE_META_HEAD.search(t)
     if m:
@@ -441,10 +464,36 @@ def name_qualifiers(text, name, limit=240):
 
 
 def is_list_page(text, name):
-    """这段正文是不是「同名异地清单页」（各地同名景点的罗列）"""
+    """这段正文是不是「同名异地清单页」（各地同名景点的罗列）
+
+    两种排版：
+      ① 括号版：「万佛山 (东安)，位于湖南…万佛山 (舒城)…」——同一名字后面跟 ≥2 个
+         不同的括号地名（判据见 name_qualifiers）；
+      ② 分句版：「西安碑林，位于陕西西安市…。孔庙碑林，位于山东曲阜。…
+         武侯祠，位于四川省成都市…」——没有括号，靠反复用「名字，位于<省市县>」
+         点名全国各地的同名景点。西安碑林、南阳/成都武侯祠的长介绍都是这一种，
+         开头甚至从「其中勉县武侯祠…」断起。判据：名字在正文里出现 ≥4 次、
+         跨 ≥4 个省份、带 ≥3 处「位于…省/市/县/区」，三条同时成立才判
+         （单提名字多或单提省份多都不够，实测全库只命中这三条清单页，无误伤）。
+    """
     if not text or not name:
         return False
-    return len(name_qualifiers(text, name)) >= 2
+    if len(name_qualifiers(text, name)) >= 2:
+        return True
+    if text.count(name) >= 4:
+        provs = {p for p in _PROVINCES if p in text}
+        if len(provs) >= 4 and len(_LOC_CLAUSE.findall(text)) >= 3:
+            return True
+    return False
+
+
+_PROVINCES = (
+    '北京', '天津', '上海', '重庆', '河北', '山西', '辽宁', '吉林', '黑龙江',
+    '江苏', '浙江', '安徽', '福建', '江西', '山东', '河南', '湖北', '湖南',
+    '广东', '海南', '四川', '贵州', '云南', '陕西', '甘肃', '青海', '内蒙古',
+    '广西', '西藏', '宁夏', '新疆', '香港', '澳门', '台湾',
+)
+_LOC_CLAUSE = re.compile(r'位于[^。；]{1,40}(?:省|市|县|区|自治区)')
 
 
 

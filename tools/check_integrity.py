@@ -2436,6 +2436,48 @@ try:
 except Exception as e:
     problems.append('详情页附带库分片校验失败（%s）' % e)
 
+# 49) 简介 / 长介绍不许带维基残留上屏
+#     两类肉眼可见的脏字，既不报错也不触发地域闸门：
+#       · HTML 数字实体：卡片上印「素有&#34;燕京门户&#34;」（4 条简介、5 条长介绍）；
+#       · 行首经纬度：extracts 把信息框坐标塞进首段，「28°22′N 121°04′E雁荡山…」
+#         （8 条简介）。
+#     清洗入口 common.clean_text_residue 已接进 clean_text / clean_wiki_sections，
+#     存量走 tools/clean_text_residue.py。这里守导出层的简介库与长介绍源库，
+#     并自检清洗函数与「分句版清单页」判据本身没被改坏。
+try:
+    from common import HTML_ENTITY, LEAD_COORD, clean_text_residue, is_list_page  # noqa: E402
+    if (clean_text_residue('28°22′N 121°04′E雁荡山，是山峰。') != '雁荡山，是山峰。'
+            or clean_text_residue('素有&#34;燕京门户&#34;之称') != '素有"燕京门户"之称'
+            or clean_text_residue('故宫，旧称紫禁城。') != '故宫，旧称紫禁城。'):
+        problems.append('文本残留清洗自检失败（common.clean_text_residue 已失效）')
+    _list_pos = is_list_page(
+        '西安碑林，位于陕西西安市三学街文庙旧址。孔庙碑林，位于山东曲阜。'
+        '邯郸碑林，位于河北省邯郸市丛台区丛台公园。桂海碑林，位于广西桂林市小东江畔。'
+        '杭州碑林，位于浙江杭州孔庙内。明州碑林，位于浙江宁波天一阁博物馆内。', '碑林')
+    _list_neg = is_list_page(
+        '南阳武侯祠，又名“诸葛亮庵”，位于河南南阳市卧龙区卧龙岗，'
+        '是为纪念三国时期著名的思想家、军事家诸葛亮而建的祠庙。', '武侯祠')
+    _list_old = is_list_page(
+        '万佛山 (东安)，位于湖南…万佛山 (舒城)，位于安徽…万佛山 (凤冈)…', '万佛山')
+    if not (_list_pos and not _list_neg and _list_old):
+        problems.append('清单页判定自检失败（common.is_list_page 的分句版规则已失效）')
+    _d_src = io.open(os.path.join(JS, 'spot-desc-db.js'), encoding='utf-8').read()
+    _d_at = _d_src.index('export const SPOT_DESC_DB')
+    _d_db = json.loads(_d_src[_d_src.index('{', _d_at):_d_src.rindex('}') + 1])
+    _l_db = json.load(io.open(os.path.join(ROOT, 'data', 'long_db.json'), encoding='utf-8'))
+    _residue = []
+    for _label, _lib in (('简介', _d_db), ('长介绍', _l_db)):
+        for _k, _v in _lib.items():
+            if HTML_ENTITY.search(_v):
+                _residue.append('%s %s（HTML 实体）' % (_label, _k))
+            elif LEAD_COORD.match(_v):
+                _residue.append('%s %s（行首经纬度）' % (_label, _k))
+    if _residue:
+        problems.append('简介/长介绍残留 %d 条（如 %s）→ python tools/clean_text_residue.py'
+                        % (len(_residue), '；'.join(_residue[:3])))
+except Exception as e:
+    problems.append('文本残留校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)
