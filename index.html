@@ -237,8 +237,7 @@
 <!-- ══════════ 弹窗：场景内标志地点解说 ══════════ -->
 <div class="modal" id="spot-detail-modal" hidden>
   <div class="modal-card intro-card">
-    <button class="intro-close" aria-label="关闭解说"
-            onclick="document.getElementById('spot-detail-modal').hidden=true">×</button>
+    <button class="intro-close" id="detail-x" type="button" aria-label="关闭解说">×</button>
     <div class="intro-cover"><img id="detail-img" alt="" referrerpolicy="no-referrer"></div>
     <div class="intro-body">
       <h3 id="detail-title"></h3>
@@ -250,7 +249,7 @@
       <p class="intro-desc" id="detail-long" style="color:var(--ink-dim);font-size:13px;line-height:2"></p>
       <div class="intro-actions">
         <button class="btn-ghost pano-btn" id="detail-pano" hidden>🖐 实景全景</button>
-        <button class="btn-ghost" onclick="document.getElementById('spot-detail-modal').hidden=true;document.getElementById('scene-canvas').requestPointerLock&&document.getElementById('scene-canvas').requestPointerLock()">继续漫游</button>
+        <button class="btn-ghost" id="detail-continue" type="button">继续漫游</button>
       </div>
     </div>
   </div>

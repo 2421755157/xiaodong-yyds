@@ -2067,7 +2067,7 @@ function leaveSpot() {
   releaseScene();
   fpMarkers = [];
   closeNote();
-  $('#spot-detail-modal') && ($('#spot-detail-modal').hidden = true);
+  closeSpotDetail(false);
   // 这一屏的播报位清空：同一处景点二次进入时，文本若和上次一模一样，
   // live region 不会重新播报。
   const live = $('#stage-status');
@@ -2171,31 +2171,48 @@ function checkFpAim() {
 }
 
 // 场景内标志地点图文解说（按 G）
+// 和备注弹窗一样，关掉后要回到「刚才那种漫游」：鼠标用户锁指针，键盘用户把焦点
+// 还给 3D 屏继续走。原来「继续漫游」按钮写死 requestPointerLock，键盘用户按下去
+// 就被塞进指针锁（没有鼠标 = 动不了），和 returnToRoam 注释里修过的是同一个毛病。
+// 另加一道序号闸：历史沿革/全景是异步取的，关掉弹窗或换了热点后迟到的回调不能再写进 DOM。
+let detailSeq = 0;
+function closeSpotDetail(resume = true) {
+  const m = $('#spot-detail-modal');
+  if (!m || m.hidden) return;
+  detailSeq++;                 // 取消尚未返回的历史/全景回调
+  m.hidden = true;
+  if (resume) returnToRoam();
+}
+
 async function openSpotDetail() {
-  if (!nearHotspot) return;
+  const detailModal = $('#spot-detail-modal');
+  if (!nearHotspot || !detailModal || !detailModal.hidden) return;
+  const openProv = activeCtx.prov, openCity = activeCtx.city, openSpot = activeSpot;
+  const seq = ++detailSeq;
   roamer.unlock();
-  $('#detail-title').textContent = nearHotspot.name + ' · ' + activeSpot.name;
+  $('#detail-title').textContent = nearHotspot.name + ' · ' + openSpot.name;
   $('#detail-desc').textContent = nearHotspot.desc;
   // 通用解说扩写
-  const extra = '这是「' + activeSpot.name + '」里一处值得停下来的地方。' + nearHotspot.desc +
+  const extra = '这是「' + openSpot.name + '」里一处值得停下来的地方。' + nearHotspot.desc +
     '走近它，感受当下——风、光、声音，和你自己。在这里按 E 可以留下一枚专属足迹。';
   $('#detail-long').textContent = extra;
-  $('#detail-img').src = getSpotCover(activeSpot.name, activeCtx.prov, activeSpot.t,
-    SPOT_KEY.get(activeSpot));
+  $('#detail-img').src = getSpotCover(openSpot.name, openProv, openSpot.t,
+    SPOT_KEY.get(openSpot));
   $('#detail-img').onerror = () => { $('#detail-img').style.display = 'none'; };
   $('#detail-img').style.display = 'block';
-  $('#spot-detail-modal').hidden = false;
-
-  // 真实历史来历（来自维基正文长介绍）
   const histBox = $('#detail-history');
   const histText = $('#detail-history-text');
+  if (histBox) histBox.hidden = true;
+  detailModal.hidden = false;
+
+  // 真实历史来历（来自维基正文长介绍）
   if (histBox && histText) {
-    histBox.hidden = true;
     try {
       // 与详情页同一套键：3D 里看的也是「这一处」，不能按裸名去取
-      const key = spotDescKey(activeCtx.prov, activeCtx.city, activeSpot.name);
-      const db = await loadLongChunk(longChunkIndex(activeCtx.prov, activeCtx.city));
-      const real = db[key] || db[activeSpot.name];
+      const key = spotDescKey(openProv, openCity, openSpot.name);
+      const db = await loadLongChunk(longChunkIndex(openProv, openCity));
+      if (seq !== detailSeq || detailModal.hidden) return;
+      const real = db[key] || db[openSpot.name];
       if (real) {
         histText.textContent = real;
         histBox.hidden = false;
@@ -2206,14 +2223,15 @@ async function openSpotDetail() {
   const pbtn = $('#detail-pano');
   if (pbtn) {
     pbtn.hidden = true;
-    panoShardLoad(activeCtx.prov).then(() => {
+    panoShardLoad(openProv).then(() => {
+      if (seq !== detailSeq || detailModal.hidden) return;
       // 3D 里看的也是「这一处」，全景同样用分城键取（只下本省那片）
-      const p = pickBySpotKey(k => panoShardGet(activeCtx.prov, k),
-        SPOT_KEY.get(activeSpot), activeSpot.name);
+      const p = pickBySpotKey(k => panoShardGet(openProv, k),
+        SPOT_KEY.get(openSpot), openSpot.name);
       if (p && p.url) {
         pbtn.hidden = false;
         pbtn.textContent = p.type === 'sphere' ? '🖐 360° 全景' : '🖐 宽幅全景';
-        pbtn.onclick = () => openPano({ url: p.url, type: p.type, title: activeSpot.name, w: p.w, h: p.h });
+        pbtn.onclick = () => openPano({ url: p.url, type: p.type, title: openSpot.name, w: p.w, h: p.h });
       }
     });
   }
@@ -2630,6 +2648,9 @@ function bind() {
   document.addEventListener('keydown', e => {
     if ($('#stage').hidden || !running) return;
     if (!$('#note-modal').hidden) return;
+    // 解说等弹窗盖在 3D 屏上时，整屏被 dialog.js 设为 inert：这时按键属于弹窗，
+    // 不能再触发漫游热键（否则按 E 会在解说之上再叠一个足迹弹窗）。
+    if ($('#stage').inert) return;
     const active = roamActive();
     // Esc = 离开这一屏。键盘用户没有鼠标去点「回到门口」，而这一屏又是全屏的，
     // Esc 是他们唯一会先试的键（底部的快捷键提示也写着 Esc）。
@@ -2668,6 +2689,9 @@ function bind() {
   setNoteMood(4);
   setNoteScore(8);
   $('#note-cancel').addEventListener('click', () => { closeNote(); returnToRoam(); });
+  // 解说弹窗的两颗按钮（原来写在 onclick 里，模块作用域里的 returnToRoam 调不到）
+  $('#detail-x')?.addEventListener('click', () => closeSpotDetail());
+  $('#detail-continue')?.addEventListener('click', () => closeSpotDetail());
   $('#note-submit').addEventListener('click', submitNote);
 
   $('#mood-close').addEventListener('click', () => { $('#mood-modal').hidden = true; });
@@ -2814,6 +2838,7 @@ function leaveSpotSilent() {
   releaseScene();
   roamer.enabled = false;
   fpMarkers = [];
+  closeSpotDetail(false);
 }
 
 // ═══ 路由：hash 同步 + 记忆上次位置 ═══

@@ -269,6 +269,11 @@ function check(name, ok, detail = '') {
   // 而"星空还在不在流动"这类断言正是量 450ms 内画布有没有变化 —— 一旦被节流，
   // 画布纹丝不动，就会误报"恢复正常动效后星空没动"（还会把前一条"静止"顺带假通过）。
   await cdp.send('Page.bringToFront');
+  // 新建 profile 的无头 Edge 起手几十秒里，窗口焦点可能被首启动引导/同步弹窗占着：
+  // 页面还可见，但 document.hasFocus()=false —— 弹窗的 rAF 聚焦不生效（焦点留在
+  // 背后的卡片）、loading=lazy 的图不开始下载（实测 0/3 解码、0/6 缩略图）。
+  // 同实例复跑就全好。这里显式让页面按「已聚焦」跑，不再靠窗口焦点碰运气。
+  await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
   await cdp.send('Network.enable');
   // 关掉缓存。对线上站点跑时必须这样，否则 GitHub Pages 的 max-age=600
   // 会让浏览器用上一次的旧模块，测出来一堆"回归"，其实只是缓存。
@@ -1837,6 +1842,68 @@ function check(name, ok, detail = '') {
   check('3D 屏里按 Esc 直接离开，焦点落在列表卡片上',
     !!reOpened && !!reInStage && escLeft === true && escFocus.card === true,
     `重进=${!!reOpened}/${!!reInStage} 离开=${escLeft} 焦点=${escFocus.id}`);
+
+  // 7d-2) 3D 里按 G 打开的「解说」弹窗
+  //   ① 弹窗盖上来时整屏 inert：按键属于弹窗，E 不能再叠出足迹弹窗
+  //      （原来按 E 会在解说之上再弹一个「留下足迹」，两个 dialog 叠着）；
+  //   ② 「继续漫游」原来写死 requestPointerLock：键盘漫游按它会被塞进指针锁
+  //      （没有鼠标 = 动不了），和 returnToRoam 修过的备注弹窗是同一个毛病。
+  await cdp.navigate(BASE.replace(/\/$/, '') + '?e2e=dtl#/' + encodeURIComponent('江苏') + '/'
+    + encodeURIComponent('苏州') + '/' + encodeURIComponent('拙政园'));
+  await waitFor(async () => (await cdp.eval("!document.getElementById('intro-modal').hidden")) === true, 15000);
+  await cdp.eval("document.getElementById('intro-enter').click()");
+  await waitFor(async () => (await cdp.eval("!document.getElementById('stage').hidden")) === true, 15000);
+  await waitFor(async () => (await cdp.eval("!document.getElementById('roam-start').hidden")) === true, 15000);
+  await cdp.eval("document.getElementById('roam-start').focus()");
+  await cdp.key('Enter', 'Enter', 13);
+  await waitFor(async () => { const c = await camObj(); return c && c.kbd; }, 6000);
+  // 热点要走近 5m 内按 G 才有反应：从出生点朝场心退，热点提示出现即停
+  let nearHot = false;
+  for (let i = 0; i < 24 && !nearHot; i++) {
+    await keyHold('s', 'KeyS', 83, 300);
+    nearHot = (await cdp.eval("document.getElementById('hotspot-tip').hidden")) === false;
+  }
+  await cdp.key('g', 'KeyG', 71);
+  const dtlOpen = await waitFor(async () => (await cdp.eval("!document.getElementById('spot-detail-modal').hidden")) === true, 5000);
+  // 弹窗焦点是 dialog.js 在 rAF 里落的，等状态而不是立刻读（冷启时会晚一帧）
+  const dtlFocus = await waitFor(async () => {
+    const f = await cdp.eval("(()=>{const a=document.activeElement;return a?(a.id||a.tagName):'null'})()");
+    return f === 'detail-x' ? f : 0;
+  }, 3000);
+  check('按 G 打开解说弹窗，焦点落进弹窗且 3D 屏 inert',
+    nearHot && dtlOpen === true && dtlFocus === 'detail-x',
+    `热点=${nearHot} 打开=${dtlOpen} 焦点=${dtlFocus}`);
+  await sleep(300);
+  await cdp.key('e', 'KeyE', 69);
+  await sleep(350);
+  const stackedDlg = JSON.parse(await cdp.eval(`(() => JSON.stringify({
+    detail: !document.getElementById('spot-detail-modal').hidden,
+    note: !document.getElementById('note-modal').hidden,
+  }))()`));
+  check('解说弹窗盖着时按 E 不会再叠一个足迹弹窗',
+    stackedDlg.detail === true && stackedDlg.note === false,
+    `解说=${stackedDlg.detail} 足迹=${stackedDlg.note}`);
+  // 键盘漫游下「继续漫游」不该抢指针锁：stub 掉 requestPointerLock 记账，
+  // 同时验证焦点回到 3D 屏、仍在键盘漫游态（负向注入：改回无条件锁 → 请求数 1 判红）
+  await cdp.eval("window.__plAsk = 0; HTMLCanvasElement.prototype.requestPointerLock = function(){ window.__plAsk++; return Promise.resolve(); };");
+  await cdp.eval("document.getElementById('detail-continue').click()");
+  await sleep(350);
+  const contRoam = JSON.parse(await cdp.eval(`(() => JSON.stringify({
+    hidden: document.getElementById('spot-detail-modal').hidden,
+    pl: window.__plAsk,
+    cam: window.__nsCam ? window.__nsCam() : null,
+    focus: document.activeElement ? (document.activeElement.id || document.activeElement.tagName) : 'null',
+  }))()`));
+  check('键盘漫游按「继续漫游」不抢指针锁，焦点回到 3D 屏继续走',
+    contRoam.hidden === true && contRoam.pl === 0 && !!contRoam.cam
+      && contRoam.cam.kbd === true && contRoam.cam.locked === false && contRoam.focus === 'stage',
+    `弹窗关闭=${contRoam.hidden} 请求指针锁=${contRoam.pl} kbd=${contRoam.cam && contRoam.cam.kbd} `
+      + `locked=${contRoam.cam && contRoam.cam.locked} 焦点=${contRoam.focus}`);
+  await cdp.key('e', 'KeyE', 69);
+  const noteBack = await waitFor(async () => (await cdp.eval("!document.getElementById('note-modal').hidden")) === true, 3000);
+  check('解说弹窗关掉后漫游热键恢复（E 能开足迹弹窗）', noteBack === true, '足迹弹窗=' + noteBack);
+  await cdp.key('Escape', 'Escape', 27);
+  await sleep(300);
 
   // 8) 控制台报错
   //    分三类看：脚本异常与自有资源加载失败一律红；外域图床/接口（360 图床、
