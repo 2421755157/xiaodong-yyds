@@ -26,6 +26,49 @@ def open_url(req, timeout=25):
     """统一出口：所有抓取脚本走同一个 opener，代理设置只有一处"""
     return _opener.open(req, timeout=timeout)
 
+
+def http_get(url, headers=None, timeout=25, retries=1, backoff=0.6,
+             data=None, method=None):
+    """GET/POST 统一出口：走 open_url、带重试；失败抛最后一次异常。
+
+    headers 缺省只带 UA（UA 若已给则保留）。retries 是总尝试次数（1 = 不重试）。
+    以前有十几个工具各自 `urllib.request.urlopen()`：既绕过 PROXY 设置，
+    重试/超时也各写一份（有的零重试），坏一次就整批失败或整轮空转。
+    """
+    last = None
+    for i in range(max(1, retries)):
+        try:
+            h = dict(headers or {})
+            h.setdefault('User-Agent', UA)
+            req = urllib.request.Request(url, data=data, headers=h, method=method)
+            with open_url(req, timeout=timeout) as r:
+                return r.read()
+        except Exception as e:                      # noqa: BLE001 - 网络层异常统一重试
+            last = e
+            if i < retries - 1:
+                time.sleep(backoff * (i + 1))
+    raise last
+
+
+def http_text(url, headers=None, timeout=25, retries=1, backoff=0.6):
+    return http_get(url, headers=headers, timeout=timeout,
+                    retries=retries, backoff=backoff).decode('utf-8', 'replace')
+
+
+def http_json(url, headers=None, timeout=25, retries=2, backoff=0.6):
+    """GET 并解析 JSON；失败/非对象返回 None（不抛异常）"""
+    try:
+        t = http_text(url, headers=headers, timeout=timeout, retries=retries, backoff=backoff)
+    except Exception:                               # noqa: BLE001
+        return None
+    if not t or not t.lstrip().startswith('{'):
+        return None
+    try:
+        d = json.loads(t)
+    except Exception:                               # noqa: BLE001
+        return None
+    return d if isinstance(d, dict) else None
+
 UA = 'NightRoamer/1.0 (https://github.com/2421755157/xiaodong-yyds)'
 # 端点用 https：Wikimedia 现会把 http 请求 301 到 https，走 https 可少一跳、更稳
 ZHW = 'https://zh.wikipedia.org/w/api.php?'
@@ -62,15 +105,7 @@ def clean_text_residue(text):
 
 def get_json(url, retries=5, timeout=25):
     """带重试的 JSON 请求；失败返回 None（不抛异常）"""
-    for i in range(retries):
-        try:
-            req = urllib.request.Request(url, headers={'User-Agent': UA})
-            return json.loads(open_url(req, timeout=timeout).read().decode('utf-8'))
-        except Exception:
-            if i == retries - 1:
-                return None
-            time.sleep(0.5)
-    return None
+    return http_json(url, retries=retries, timeout=timeout, backoff=0.5)
 
 
 def clean_text(text, name=''):

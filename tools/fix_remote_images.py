@@ -32,10 +32,9 @@ import re
 import sys
 import time
 import urllib.parse
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import DATA, base_of, load_json, save_json
+from common import DATA, base_of, http_get, load_json, save_json
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, 'img', 'baike')
@@ -97,9 +96,8 @@ def shrink(u, w=SHRINK_W):
 
 
 def download(u, dest):
-    req = urllib.request.Request(u, headers={
-        'User-Agent': UA, 'Referer': 'https://image.so.com/'})
-    raw = urllib.request.urlopen(req, timeout=25).read()
+    raw = http_get(u, headers={
+        'User-Agent': UA, 'Referer': 'https://image.so.com/'}, timeout=25, retries=2)
     if len(raw) < 4000:
         raise ValueError('too small: %d B' % len(raw))
     if Image is None:

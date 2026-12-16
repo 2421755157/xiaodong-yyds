@@ -2478,6 +2478,40 @@ try:
 except Exception as e:
     problems.append('文本残留校验失败（%s）' % e)
 
+# 50) 数据管线网络出口只有一份
+#     2026-12-17：十几个抓取/修复工具各自 `urllib.request.urlopen()`，后果不是风格问题：
+#       · `PROXY=...` 只作用在 common._opener 上，直连的那些工具照旧走系统代理/直连，
+#         局域网只能走本地代理时，百科、图搜、下载、底图探测一半通一半不通；
+#       · 重试/退避/超时各写一份：build_covers 抓图零重试、download_baike_img 零重试、
+#         audit_gallery_images 自己循环 3 次 —— 一次抖动就失败或各睡各的。
+#     统一到 common.http_get / http_json / open_url；这里守住「不许再私自开出口」。
+#     push_via_api / sync_local_git 是 GitHub API 客户端（不是数据管线），显式豁免。
+try:
+    import common as _cm
+    if not (callable(getattr(_cm, 'http_get', None)) and callable(getattr(_cm, 'http_json', None))):
+        problems.append('common.py 缺少 http_get / http_json 统一出口')
+    _net_pat = re.compile(r'(?:urllib\.request|(?<![\w.])request)\.(?:urlopen|build_opener)\s*\(')
+    if not _net_pat.search("urllib.request.urlopen(req)") or not _net_pat.search("request.build_opener()"):
+        problems.append('网络出口静态判据自检失败（正则已失效，下面的检查是空转）')
+    _net_skip = {'common.py', 'check_integrity.py',
+                 'push_via_api.py', 'sync_local_git.py'}
+    _net_bad = []
+    for _f in sorted(os.listdir(os.path.join(ROOT, 'tools'))):
+        if not _f.endswith('.py') or _f in _net_skip:
+            continue
+        _p = os.path.join(ROOT, 'tools', _f)
+        _s = io.open(_p, encoding='utf-8').read()
+        _m = _net_pat.search(_s)
+        if _m:
+            _ln = _s.count('\n', 0, _m.start()) + 1
+            _net_bad.append('%s:%d' % (_f, _ln))
+    if _net_bad:
+        problems.append('工具绕过 common 网络出口直连 %d 处（%s）→ 改用 common.http_get / '
+                        'http_json / open_url（PROXY 与重试才只有一份）'
+                        % (len(_net_bad), '、'.join(_net_bad[:4])))
+except Exception as e:
+    problems.append('网络出口统一性校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

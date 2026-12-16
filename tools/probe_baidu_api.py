@@ -18,10 +18,10 @@
 探测结果会打印成可直接粘贴的 JS 片段：
     export const BAIDU_CAPS = { staticImage: true, ... };
 """
-import argparse, json, os, re, sys, urllib.request
+import argparse, json, os, re, sys, urllib.error, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import JS
+from common import JS, open_url
 
 # 探测用的样例坐标与词条（必须用真实存在的，否则测不出"服务可用"）
 SAMPLE_LOC = '116.397428,39.90923'      # 天安门
@@ -34,8 +34,11 @@ def _req(url, referer, timeout=25):
     req = urllib.request.Request(url, headers={
         'Referer': referer, 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'})
     try:
-        r = urllib.request.urlopen(req, timeout=timeout)
-        return r.status, r.headers.get('Content-Type', ''), r.read()
+        r = open_url(req, timeout=timeout)
+        try:
+            return r.status, r.headers.get('Content-Type', ''), r.read()
+        finally:
+            r.close()
     except urllib.error.HTTPError as e:
         return e.code, e.headers.get('Content-Type', ''), e.read()
     except Exception as e:

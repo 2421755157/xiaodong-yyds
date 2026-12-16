@@ -35,11 +35,11 @@ import re
 import sys
 import time
 import urllib.parse
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import DATA, JS, dup_names, load_json, save_json, spot_key
+from common import (DATA, JS, dup_names, http_get, load_json, save_json,
+                    spot_key)
 import cover_webp
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -107,10 +107,9 @@ BAD_TITLE = re.compile(r'地图|位置|路线|示意|平面|门票|价格|攻略
 
 
 def jget(url, referer='https://image.so.com/'):
-    req = urllib.request.Request(url, headers={
-        'User-Agent': UA, 'Referer': referer, 'Accept': 'application/json,*/*'})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        t = r.read().decode('utf-8', 'replace')
+    t = http_get(url, headers={
+        'User-Agent': UA, 'Referer': referer, 'Accept': 'application/json,*/*'},
+        timeout=20, retries=2).decode('utf-8', 'replace')
     return json.loads(t) if t.lstrip().startswith('{') else {}
 
 
@@ -180,10 +179,8 @@ def img_w(path):
 
 
 def fetch(url, dest):
-    req = urllib.request.Request(url, headers={
-        'User-Agent': UA, 'Referer': 'https://image.so.com/'})
-    with urllib.request.urlopen(req, timeout=25) as r:
-        data = r.read()
+    data = http_get(url, headers={
+        'User-Agent': UA, 'Referer': 'https://image.so.com/'}, timeout=25, retries=2)
     if len(data) < 8000:
         raise ValueError('too-small')
     if data[:2] != b'\xff\xd8' and data[:4] != b'\x89PNG':

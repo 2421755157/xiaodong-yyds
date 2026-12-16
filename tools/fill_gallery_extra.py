@@ -43,11 +43,10 @@ import argparse
 import os
 import sys
 import time
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import DATA, base_of, img_title_reject, load_json, save_json
+from common import DATA, base_of, http_get, img_title_reject, load_json, save_json
 from fetch_baike_api import fetch_images
 
 IMG_DB = os.path.join(DATA, 'img_db.json')
@@ -66,22 +65,17 @@ MAGIC = (b'\xff\xd8\xff', b'\x89PNG', b'RIFF', b'GIF8')
 # 这里不再另存一份（漂移过：本文件曾独有 STOCK_SITE，fix_dup_images 独有 PROMO_TITLE，
 # 两边都只挡一半）。
 
-_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-_opener.addheaders = [('User-Agent', 'Mozilla/5.0'), ('Referer', 'https://image.so.com/')]
-
-
 def image_ok(url, tries=2):
     """真取一次，确认是个像样的位图（不是空白图/错误页）"""
-    for _ in range(tries):
-        try:
-            with _opener.open(url, timeout=15) as r:
-                body = r.read()
-                if len(body) < MIN_IMG_BYTES:
-                    return False
-                return body[:4].startswith(MAGIC) or body[:3].startswith(MAGIC)
-        except Exception:
-            time.sleep(0.6)
-    return False
+    try:
+        body = http_get(url, headers={'User-Agent': 'Mozilla/5.0',
+                                      'Referer': 'https://image.so.com/'},
+                        timeout=15, retries=tries, backoff=0.6)
+    except Exception:
+        return False
+    if len(body) < MIN_IMG_BYTES:
+        return False
+    return body[:4].startswith(MAGIC) or body[:3].startswith(MAGIC)
 
 
 def spot_key(spot, img_db):

@@ -8,14 +8,17 @@
 
 - Python 3.9+（**只用标准库**，无需 pip 安装）
 - Node.js 16+（仅 `build-spot-index.mjs` 需要，用来读 `js/china-data.js`）
-- 网络：需要能访问 `zh.wikipedia.org` / `commons.wikimedia.org`
-  - 国内直连不通时，走本地代理：`set PROXY=http://127.0.0.1:7890`（默认就是它）
+- 网络：需要能访问 `zh.wikipedia.org` / `commons.wikimedia.org` 等数据源
+  - 默认直连；要统一走本地代理：`set PROXY=http://127.0.0.1:7890`
+  - 所有工具都经 `common.open_url` / `http_get` / `http_json` 同一个出口（含统一重试与退避），
+    不再各自 `urlopen`（巡检第 50 项守着），代理只在这一个地方生效
 
 ## 目录
 
 ```
 tools/
-├── common.py              公共模块：代理、清洗、相关性判定、敏感词过滤
+├── common.py              公共模块：网络出口（open_url / http_get / http_json，统一读 PROXY 与重试退避）、
+│                          清洗、相关性判定、敏感词过滤（巡检第 50 项禁止工具再私自 urlopen）
 ├── build-spot-index.mjs   从 js/china-data.js 生成景点/省市索引
 ├── fetch_descriptions.py  抓简介（景点 + 省市）→ spot-desc-db.js（省市词条只留缓存）
 │                          （导出后自动重跑 shard_desc.py；region 只导出省份条目）
@@ -118,7 +121,7 @@ data/                     原始缓存（断点续跑用，可直接提交进仓
 
 ```bash
 python tools/check_integrity.py    # 0 个问题才提交
-node tools/e2e_check.mjs           # 161/161 才提交（需先起服务与浏览器调试端口）
+node tools/e2e_check.mjs           # 258/258 才提交（需先起服务与浏览器调试端口）
 ```
 它会检查：JS 里引用的每个 `$('#id')` 在 index.html 里是否存在、
 每条 `import` 路径是否有对应文件、每个具名导入在目标文件里是否真的被导出

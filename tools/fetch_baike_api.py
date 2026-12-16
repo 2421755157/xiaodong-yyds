@@ -33,11 +33,11 @@ import re
 import sys
 import time
 import urllib.parse
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import DATA, IMG_TITLE_NONPHOTO, img_title_reject, load_json, save_json
+from common import (DATA, IMG_TITLE_NONPHOTO, http_get, img_title_reject,
+                    load_json, save_json)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(DATA, 'baike_api_db.json')
@@ -73,21 +73,15 @@ SUFFIXES = ('风景名胜区', '风景区', '旅游区', '度假区', '景区', 
 
 def get(url, referer='', timeout=20, retries=2):
     """GET 返回文本；失败返回 None（不抛异常，交由上层计数）"""
-    for i in range(retries + 1):
-        try:
-            req = urllib.request.Request(url, headers={
-                'User-Agent': UA,
-                'Referer': referer or 'https://baike.baidu.com/',
-                'Accept': 'application/json,text/html,*/*',
-                'Accept-Language': 'zh-CN,zh;q=0.9',
-            })
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                return r.read().decode('utf-8', 'replace')
-        except Exception:
-            if i == retries:
-                return None
-            time.sleep(0.6 * (i + 1))
-    return None
+    try:
+        return http_get(url, headers={
+            'User-Agent': UA,
+            'Referer': referer or 'https://baike.baidu.com/',
+            'Accept': 'application/json,text/html,*/*',
+            'Accept-Language': 'zh-CN,zh;q=0.9',
+        }, timeout=timeout, retries=retries + 1, backoff=0.6).decode('utf-8', 'replace')
+    except Exception:                               # noqa: BLE001 - 失败交上层计数
+        return None
 
 
 def jget(url, referer='', **kw):

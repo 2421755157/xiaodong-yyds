@@ -23,12 +23,11 @@ import json
 import os
 import sys
 import urllib.parse
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fetch_baike_api as F
-from common import DATA, img_title_reject, load_json, save_json
+from common import DATA, http_get, img_title_reject, load_json, save_json
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, 'img', 'baike')
@@ -100,10 +99,8 @@ def score(cand, name, city):
 
 
 def download(url, path):
-    req = urllib.request.Request(url, headers={
-        'User-Agent': UA, 'Referer': 'https://image.so.com/'})
-    with urllib.request.urlopen(req, timeout=25) as r:
-        raw = r.read()
+    raw = http_get(url, headers={
+        'User-Agent': UA, 'Referer': 'https://image.so.com/'}, timeout=25, retries=2)
     if len(raw) < 8000:
         return 0
     if Image:

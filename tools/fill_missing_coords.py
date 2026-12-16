@@ -208,7 +208,7 @@ def search(term):
     req = urllib.request.Request(url, headers={'User-Agent': UA})
     for attempt in range(3):
         try:
-            return json.load(urllib.request.urlopen(req, timeout=25)), None
+            return json.load(common.open_url(req, timeout=25)), None
         except urllib.error.HTTPError as e:
             if e.code == 429 and attempt < 2:
                 time.sleep(12 + attempt * 12)

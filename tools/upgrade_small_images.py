@@ -38,11 +38,10 @@ import os
 import sys
 import time
 import urllib.parse
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import DATA, load_json, save_json
+from common import DATA, http_get, load_json, save_json
 from place_guard import title_conflict
 import fetch_baike_api as F
 
@@ -119,8 +118,7 @@ def fetch_original(title):
     u = d.get('image')
     if not u:
         return None, None
-    req = urllib.request.Request(u, headers={'User-Agent': UA})
-    data = urllib.request.urlopen(req, timeout=25).read()
+    data = http_get(u, headers={'User-Agent': UA}, timeout=25, retries=2)
     try:
         im = Image.open(io.BytesIO(data))
         w, h = im.size

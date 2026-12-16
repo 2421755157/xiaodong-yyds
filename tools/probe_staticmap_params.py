@@ -24,6 +24,9 @@ maptype=2 取卫星图 —— 实测会被静默忽略，仍返回标准路网�
 """
 import os, struct, sys, urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import open_url
+
 AK = sys.argv[1] if len(sys.argv) > 1 else ''
 if not AK:
     import re
@@ -41,8 +44,8 @@ def get(params):
         '%s=%s' % (k, v) for k, v in params.items())
     req = urllib.request.Request(url, headers={'Referer': REF, 'User-Agent': 'Mozilla/5.0'})
     try:
-        r = urllib.request.urlopen(req, timeout=25)
-        return r.read()
+        with open_url(req, timeout=25) as r:
+            return r.read()
     except Exception as e:
         return str(e).encode('utf-8', 'ignore')
 

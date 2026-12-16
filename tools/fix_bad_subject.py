@@ -28,12 +28,11 @@ import json
 import os
 import re
 import sys
-import urllib.request
 
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import DATA, load_json, save_json
+from common import DATA, http_get, load_json, save_json
 
 IMG_DB = os.path.join(DATA, 'img_db.json')
 LEDGER = os.path.join(DATA, 'img_upgrade.json')
@@ -52,16 +51,13 @@ def fetch(url, tries=3):
     把同一个地址连撞 12 次。 Referer 也只给 360 带，别家不认反而可能 403。
     """
     if not QSQ.search(url):
-        return urllib.request.urlopen(
-            urllib.request.Request(url, headers={'User-Agent': UA['User-Agent']}),
-            timeout=30).read()
+        return http_get(url, headers={'User-Agent': UA['User-Agent']}, timeout=30, retries=2)
     last = None
     for _ in range(tries):
         for h in HOSTS:
             u = QSQ.sub('//%s.ssl.qhimgs1.com/' % h, url)
             try:
-                return urllib.request.urlopen(
-                    urllib.request.Request(u, headers=UA), timeout=25).read()
+                return http_get(u, headers=UA, timeout=25, retries=1)
             except Exception as e:      # noqa: BLE001 - 逐台降级，最后统一抛
                 last = e
     raise last

@@ -32,7 +32,8 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import (DATA, JS, WD, ZHW, get_json, js_export, load_json, open_url, save_json)
+from common import (DATA, JS, WD, ZHW, get_json, js_export, load_json, open_url,
+                    save_json, spot_key)
 
 CACHE = os.path.join(DATA, 'coords.json')
 TRIED = os.path.join(DATA, 'coords_tried.json')
@@ -75,10 +76,8 @@ def in_china(coord):
                             and CN_BBOX[1] <= coord[1] <= CN_BBOX[3])
 
 
-def spot_key(s, dup):
-    if s['name'] in dup:
-        return '%s|%s|%s' % (s.get('prov', ''), s.get('city', ''), s['name'])
-    return s['name']
+# 键规则只用 common.spot_key 一份（2026-11-17 收敛；这里曾留着裸名旧副本，
+# 重名景点会被写回共用键，巡检第 46/38 项守的是分城键口径）。
 
 
 # ─── 旧裸名坐标的归属判定 ───

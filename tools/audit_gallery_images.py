@@ -39,14 +39,13 @@ import os
 import re
 import sys
 import tempfile
-import urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import DATA, load_json
+from common import DATA, http_get, load_json
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAL_JS = os.path.join(ROOT, 'js', 'spot-gallery-db.js')
@@ -79,16 +78,14 @@ def fetch(u, refresh=False):
     p = os.path.join(CACHE, hashlib.md5(u.encode('utf-8')).hexdigest() + '.jpg')
     if not refresh and os.path.exists(p) and os.path.getsize(p) > 0:
         return open(p, 'rb').read()
-    for _ in range(3):
-        try:
-            req = urllib.request.Request(small_url(u), headers={
-                'User-Agent': UA, 'Referer': 'https://image.so.com/'})
-            b = urllib.request.urlopen(req, timeout=20).read()
-            open(p, 'wb').write(b)
-            return b
-        except Exception:
-            pass
-    return None
+    try:
+        b = http_get(small_url(u), headers={
+            'User-Agent': UA, 'Referer': 'https://image.so.com/'},
+            timeout=20, retries=3)
+        open(p, 'wb').write(b)
+        return b
+    except Exception:
+        return None
 
 
 def stats(b):

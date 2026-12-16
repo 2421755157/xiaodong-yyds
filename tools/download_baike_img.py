@@ -24,11 +24,10 @@ import io
 import os
 import sys
 import time
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import DATA, load_json, save_json
+from common import DATA, http_get, load_json, save_json
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, 'img', 'baike')
@@ -107,8 +106,8 @@ def fetch(item):
     err = 'no-url'
     for url in urls:
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': UA, 'Referer': ref})
-            data = urllib.request.urlopen(req, timeout=20).read()
+            data = http_get(url, headers={'User-Agent': UA, 'Referer': ref},
+                            timeout=20, retries=2)
             if len(data) < 3000:
                 err = 'too-small:%dB' % len(data)
                 continue
