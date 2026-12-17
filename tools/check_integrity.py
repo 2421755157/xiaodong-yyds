@@ -409,7 +409,7 @@ DEAD_EXPORT_SKIP = ('long-db-', 'spot-desc-shard-')   # 数据块：导出名是
 # 图组/坐标/全景数据块 <prefix>-shard-<i>.js 同理（导出名由加载器按前缀 + 片号拼出）；
 # 但加载器 gallery-shard.js / spot-shards.js 要照常查，
 # 所以这里用「数字结尾」精确匹配，不能用前缀（前缀会把加载器一起放过）。
-DEAD_EXPORT_SKIP_RE = re.compile(r'^(?:gallery|coords|panorama)-shard-\d+\.js$')
+DEAD_EXPORT_SKIP_RE = re.compile(r'^(?:gallery|coords|panorama|spot-img)-shard-\d+\.js$')
 try:
     consumers = {}
     for root, _dirs, files in os.walk(JS):
@@ -2586,6 +2586,70 @@ try:
         problems.append('标题冲突闸门自检失败：南京夫子庙标题未被武威文庙拦下')
 except Exception as e:
     problems.append('wiki-nb 坐标账本校验失败（%s）' % e)
+
+# 52) 景点主图库按省分片：派生一致、映射对得上、前端不许再整库 import
+#     2026-12-17：主图库 123KB（gzip 36KB）一直是整库懒加载 —— 进某省的城市网格
+#     就先把全国 1865 处景点的主图索引下完，而下一屏只用得到本省那几十条。
+#     现在一省一片（tools/shard_spot_images.py），派生自 js/spot-images-db.js。
+#     三道与第 21/24 项相同：分片与源一致 / 一条不少 / 映射表与片内键对得上；
+#     另加两道：单片体积上限、前端 js 里不许再出现静态/动态整库 import。
+try:
+    import shard_spot_images                          # noqa: E402
+    _si_files, _si_buckets, _si_map, _si_provs, _si_total = shard_spot_images.plan()
+    _si_drift = []
+    for _p, _text in _si_files.items():
+        _cur = io.open(_p, encoding='utf-8').read() if os.path.exists(_p) else ''
+        if _cur != _text:
+            _si_drift.append(os.path.basename(_p))
+    if _si_drift:
+        problems.append('主图分片与源库不一致 %d 个（%s）→ python tools/shard_spot_images.py'
+                        % (len(_si_drift), '、'.join(_si_drift[:3])))
+    if _si_total != sum(len(b) for b in _si_buckets):
+        problems.append('主图分片丢了 %d 处（源库 %d 处，分片合计 %d 处）'
+                        % (_si_total - sum(len(b) for b in _si_buckets), _si_total,
+                           sum(len(b) for b in _si_buckets)))
+    _si_map_src = io.open(os.path.join(JS, 'spot-img-shard-map.js'), encoding='utf-8').read()
+    _si_at = _si_map_src.index('SPOT_IMG_SHARD_OF')
+    _si_disk = json.loads(_si_map_src[_si_map_src.index('{', _si_at):_si_map_src.rindex('}') + 1])
+    _si_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'),
+                                  encoding='utf-8'))
+    _si_cnt = {}
+    for _s in _si_spots:
+        _si_cnt[_s['name']] = _si_cnt.get(_s['name'], 0) + 1
+    _si_prov_by_name = {_s['name']: _s['prov'] for _s in _si_spots if _si_cnt[_s['name']] == 1}
+    _si_wrong = []
+    for _i, _b in enumerate(_si_buckets):
+        for _k in _b:
+            _prov = _k.split('|')[0] if '|' in _k else _si_prov_by_name.get(_k)
+            if _si_disk.get(_prov) != _i:
+                _si_wrong.append('%s（%s→片%s，实际在片%d）'
+                                 % (_k, _prov, _si_disk.get(_prov), _i))
+    if _si_wrong:
+        problems.append('主图分片与映射表对不上 %d 条（如 %s）→ python tools/shard_spot_images.py'
+                        % (len(_si_wrong), '；'.join(_si_wrong[:2])))
+    if len(_si_disk) != len(_si_buckets):
+        problems.append('spot-img-shard-map.js 里的省份数（%d）与实际片数（%d）对不上'
+                        '→ python tools/shard_spot_images.py' % (len(_si_disk), len(_si_buckets)))
+    _si_big = []
+    for _i in range(len(_si_buckets)):
+        _sz = os.path.getsize(shard_spot_images.shard_path(_i))
+        if _sz > 16 * 1024:
+            _si_big.append('%d（%dKB）' % (_i, _sz // 1024))
+    if _si_big:
+        problems.append('主图分片单片超过 16KB：%s' % '、'.join(_si_big[:3]))
+    # 前端不许再整库 import（改了分片却留着旧 import 就会双份下载，且页面看不出来）
+    _si_fulluse = []
+    for _fn in os.listdir(JS):
+        if not _fn.endswith('.js') or _fn == 'spot-images-db.js':
+            continue
+        _src = io.open(os.path.join(JS, _fn), encoding='utf-8').read()
+        if re.search(r"""(?:from\s+|import\s*\(\s*)[\'"]\./spot-images-db\.js[\'"]""", _src):
+            _si_fulluse.append(_fn)
+    if _si_fulluse:
+        problems.append('前端仍在整库引用 spot-images-db.js（%s）→ 改走 spot-img-shard.js'
+                        % '、'.join(_si_fulluse[:3]))
+except Exception as e:
+    problems.append('主图分片校验失败（%s）' % e)
 
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:

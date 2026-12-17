@@ -405,12 +405,12 @@ async function renderNav() {
   const prevCard = document.activeElement && document.activeElement.closest
     ? document.activeElement.closest('.spot-card') : null;
   const restoreKey = prevCard && grid.contains(prevCard) ? prevCard.dataset.navKey : null;
-  if (nav.level === 'spot' && !spotImagesReady()) {
-    // 冷缓存下要等 120KB 图库。给一个延迟 300ms 才出现的弱提示：
+  if (nav.level === 'spot' && !spotImagesReady(nav.prov.n)) {
+    // 冷缓存下要等本省那片主图索引（单片约 2~8KB）。给一个延迟 300ms 才出现的弱提示：
     // 快的情况根本察觉不到，慢的时候用户至少知道在加载而不是卡死。
     const hint = setTimeout(() => { if (seq === navSeq) grid.style.opacity = '0.4'; }, 300);
     // 先不动已渲染的旧网格，等库到了再一次性替换，避免中间夹一屏占位图
-    await loadSpotImages();
+    await loadSpotImages(nav.prov.n);
     clearTimeout(hint);
     // 等待期间用户可能已经点回上层 —— 这时本次渲染过期，交给新的那次处理
     if (seq !== navSeq) { grid.style.opacity = ''; return; }
@@ -450,10 +450,11 @@ async function renderNav() {
   // 横幅跟着这次渲染一起写：网格换成哪一级，标题就是哪一级（含回退到全国）
   renderHero();
 
-  // 景点图库（122KB）的预热点就在这一层：省网格用不到它（省卡封面走 img/cover/），
+  // 景点主图索引的预热点就在这一层：省网格用不到它（省卡封面走 img/cover/），
   // 再下一层的景点列表却要用它画主图。挪到「进到城市层」既留够一次点击的提前量，
-  // 又不会让只在全国列表上翻两眼、甚至立刻关掉页面的人白付这 122KB。
-  if (nav.level === 'city') warmUpSpotImages();
+  // 又不会让只在全国列表上翻两眼、甚至立刻关掉页面的人白付这份流量。
+  // 只预热当前省那一片（约 2~8KB），不再整库下全国 1865 条。
+  if (nav.level === 'city') warmUpSpotImages(nav.prov.n);
 
   if (nav.level === 'prov') {
     // 省份网格
@@ -1122,8 +1123,8 @@ function renderRelated(prov, city, spot) {
     }
   };
   paint();
-  if (!spotImagesReady()) {
-    loadSpotImages().then(() => {
+  if (!spotImagesReady(prov.n)) {
+    loadSpotImages(prov.n).then(() => {
       if (seq !== introSeq) return;                         // 已经翻到别的景点
       const modal = $('#intro-modal');
       if (modal && !modal.hidden) paint();
@@ -1328,12 +1329,14 @@ async function renderPanoBtn(spot, prov, seq) {
 }
 
 // 图库预热：在空闲时段偷偷下好，不阻塞任何东西。
-// 调用点在「进入城市层」（renderNav）与「分享链接直达景点」（启动时）——
-// 省网格上的封面来自 img/cover/，这 122KB 一个像素都用不到，不该让只是
+// 调用点在「进入某省的城市网格」（renderNav）与「分享链接直达景点」（启动时）——
+// 省网格上的封面来自 img/cover/，主图索引一个像素都用不到，不该让只是
 // 翻一眼全国列表、甚至马上关掉页面的人替它付流量。
-function warmUpSpotImages() {
+// 按省分片后这里只预热当前这一省那片（约 2~8KB），不再为全国 1865 处买整库。
+function warmUpSpotImages(prov) {
+  if (!prov) return;
   const idle = window.requestIdleCallback || (fn => setTimeout(fn, 1200));
-  idle(() => { loadSpotImages().catch(() => {}); }, { timeout: 4000 });
+  idle(() => { loadSpotImages(prov).catch(() => {}); }, { timeout: 4000 });
 }
 
 // ═══ 全景查看器（按需加载；统一入口便于集中处理失败）═══
@@ -1570,8 +1573,8 @@ async function openSpot(prov, city, spot, pushEntry = false) {
   // 从分享链接直达景点时，图片库（120KB，懒加载）往往还没就绪，
   // getSpotCover 就会返回 canvas 占位图，而且此前不会回填 —— 用户看到的是
   // 一张渐变当封面。这里不阻塞弹窗，库就绪后若还停在这一处就换成真实照片。
-  if (!cover && !spotImagesReady()) {
-    loadSpotImages().then(() => {
+  if (!cover && !spotImagesReady(prov.n)) {
+    loadSpotImages(prov.n).then(() => {
       const modal = $('#intro-modal');
       if (!modal || modal.hidden) return;
       // 原来比对的是标题文字，同名异地的两处（杭州/惠州西湖）会误判成"同一个人"；
@@ -3071,5 +3074,5 @@ if (returning) {
 // 6s：54 个请求 1713KB，其中 3D 运行时 10 个文件 777KB）。现在挪到
 // openSpot() —— 详情打开的那一刻开始下，读完简介再点按钮仍然来得及。
 if (deep) {
-  warmUpSpotImages();
+  warmUpSpotImages(deep.prov.n);
 }

@@ -3,18 +3,26 @@
 //  1) 静态库 SPOT_IMAGES_DB（批量抓取，覆盖 99% 景点，真实照片）
 //  2) 运行时 Wikimedia 精搜（打开详情时补搜，替换地区泛图 / 补齐图集）
 //  3) 主题化 SVG 占位（终极降级，按类型生成渐变，非随机 picsum）
-import { lazyDB } from './lazy-db.js';
 import { ensureGalleryShard, galleryShardReady, galleryGet } from './gallery-shard.js';
 import { GALLERY_SPOT_COUNT } from './gallery-shard-map.js';
+import { spotImgShardLoad, spotImgShardReady, spotImgShardFailed, spotImgShardGet,
+         spotImgShardAllReady, loadAllSpotImgs, spotImgMerged } from './spot-img-shard.js';
 
-// 静态图库 120KB（raw）/ 36KB（gzip）——是首屏最大的一块，但首屏只渲染省份网格，
-// 用的是渐变封面，一张景点照片都不需要。改成按需加载：
-//   · 进入「景点列表」层前 await loadSpotImages()（renderNav 里）
-//   · 进到「城市层」时空闲预热（再点一次就是景点列表，正好留够一次点击的提前量）
-//   · 省网格上不预热：只是翻一眼全国列表、甚至立刻关掉页面的人不该付这 122KB
-const IMAGES_DB = lazyDB(() => import('./spot-images-db.js'), m => m.SPOT_IMAGES_DB);
-export function loadSpotImages() { return IMAGES_DB.load(); }
-export function spotImagesReady() { return IMAGES_DB.ready(); }
+// 静态图库原来 123KB（raw）/ 36KB（gzip）是整库懒加载 —— 首屏只渲染省份网格，
+// 用的是渐变封面，一张景点照片都不需要。现在按省分片（tools/shard_spot_images.py）：
+//   · 进入某省的「城市网格」时空闲预热本省那片（下一屏景点列表要用它画主图）
+//   · 进入「景点列表」层前 await loadSpotImages(prov)（renderNav 里）
+//   · 详情弹窗只取眼前这一处所在的省片
+// 省网格上不预热：只是翻一眼全国列表、甚至立刻关掉页面的人不该付这份流量。
+// 传省份只下那一片；不传省份（单测/全量统计）才把 34 片全拉下来。
+export function loadSpotImages(prov) {
+  if (prov == null) return loadAllSpotImgs();
+  return spotImgShardLoad(prov);
+}
+export function spotImagesReady(prov) {
+  if (prov == null) return spotImgShardAllReady();
+  return spotImgShardReady(prov);
+}
 
 // ── 类型 → 主题渐变（占位图 / 降级用）──
 const TYPE_GRAD = {
@@ -96,7 +104,7 @@ function normImgUrl(u) {
 // key 是「省|市|名」分城键：重名景点（西湖/东湖/南湖…）各用本地那一处的照片。
 // 导出层已经剔掉这些名字的裸名键，取不到就返回占位图——宁可没图，不挂外地照。
 export function getSpotCover(spotName, provName, type, key) {
-  const e = (key && IMAGES_DB.get(key)) || IMAGES_DB.get(spotName);
+  const e = (key && spotImgShardGet(provName, key)) || spotImgShardGet(provName, spotName);
   if (e) return e[0];                         // 静态库真实照片
   const c = loadCache();
   if (c[spotName] && c[spotName][0]) {
@@ -139,7 +147,7 @@ export function galleryReady(prov) {
 
 // ── 图片库统计（首页展示真实数据）──
 export function imageStats() {
-  const db = IMAGES_DB.data();          // 未就绪时为空对象 → 统计返回 0，由调用方补齐
+  const db = spotImgMerged();           // 未加载任何分片时为空对象 → 统计返回 0
   const keys = Object.keys(db);
   let c3 = 0, c2 = 0, c1 = 0;
   for (const k of keys) {
@@ -158,7 +166,7 @@ export function getSpotImages(spotName, provName, count = 3, type, key) {
     const v = normImgUrl(u);
     if (v && !seen.has(v)) { seen.add(v); out.push(v); }
   };
-  const e = (key && IMAGES_DB.get(key)) || IMAGES_DB.get(spotName);
+  const e = (key && spotImgShardGet(provName, key)) || spotImgShardGet(provName, spotName);
   if (e) {
     push(e[0]);
     // 补充图组（本省分片到货后才有）：让图集 3 张都是实景
@@ -177,7 +185,7 @@ export function getSpotImages(spotName, provName, count = 3, type, key) {
   // 这一屏不该挂着「加载中」骗用户。
   // 注意判的是**这一省**的分片：判全局的话，换到另一个省时会把别人那片
   // 的到货状态当成自己的，占位文案又说错。
-  const noMore = IMAGES_DB.ready() || IMAGES_DB.failed();
+  const noMore = spotImgShardReady(provName) || spotImgShardFailed(provName);
   const exhausted = noMore && galleryReady(provName);
   while (out.length < count) {
     out.push(placeholder(spotName, type, exhausted ? '暂无更多实景' : undefined));

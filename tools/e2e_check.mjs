@@ -453,7 +453,7 @@ function check(name, ok, detail = '') {
   const imgDbTiming = await cdp.eval(`(() => {
     const rs = performance.getEntriesByType('resource');
     const app = rs.find(r => /\\/js\\/app\\.js$/.test(r.name));
-    const db = rs.find(r => /spot-images-db\\.js/.test(r.name));
+    const db = rs.find(r => /spot-images-db\\.js|spot-img-shard-\\d+\\.js/.test(r.name));
     if (!db) return 'lazy';
     if (!app) return 'no-app-entry';
     return db.startTime >= app.responseEnd ? 'after-app' : 'blocking';
@@ -591,8 +591,8 @@ function check(name, ok, detail = '') {
   //       这条必须在 2c 之前量：2c 会按 Enter 进一次省再退回来，那时预热就开始了。
   //       等 idle 回调（timeout 4s）已经落定 —— 此时距加载完成已有十几秒。
   const imgDbAtProv = await cdp.eval(
-    "performance.getEntriesByType('resource').some(r => /spot-images-db\\.js/.test(r.name))");
-  check('省网格不预下景点图库（122KB 留到城市层）', imgDbAtProv === false,
+    "performance.getEntriesByType('resource').some(r => /spot-images-db\\.js|spot-img-shard-\\d+\\.js/.test(r.name))");
+  check('省网格不预下景点主图库（整库/省片都不拉，留到城市层）', imgDbAtProv === false,
     '已请求=' + imgDbAtProv);
 
   // 2c) 键盘可达性：卡片是 div，必须显式给 role/tabindex，否则 Tab 直接跳过整个网格
@@ -683,9 +683,21 @@ function check(name, ok, detail = '') {
   // 3b) 图库的预热点就在城市层：再点一次就是景点列表，那一屏要用它画主图。
   //     等 idle 回调（timeout 4s）落下来，别用固定 sleep 猜。
   const imgDbAtCity = await waitFor(async () => cdp.eval(
-    "performance.getEntriesByType('resource').some(r => /spot-images-db\\.js/.test(r.name))"), 8000);
-  check('进入城市层后开始预热景点图库（下一层画主图要用）', imgDbAtCity === true,
+    "performance.getEntriesByType('resource').some(r => /spot-img-shard-\\d+\\.js/.test(r.name))"), 8000);
+  check('进入城市层后开始预热本省主图分片（下一层画主图要用）', imgDbAtCity === true,
     '已请求=' + imgDbAtCity);
+  const imgShardAtCity = JSON.parse(await cdp.eval(`(() => {
+    const rs = performance.getEntriesByType('resource');
+    const sh = rs.filter(r => /spot-img-shard-\\d+\\.js/.test(r.name));
+    return JSON.stringify({
+      n: sh.length,
+      kb: Math.round(sh.reduce((s, r) => s + (r.transferSize || r.encodedBodySize || 0), 0) / 1024 * 10) / 10,
+      full: rs.some(r => /spot-images-db\\.js/.test(r.name)),
+    });
+  })()`));
+  check('城市层只预热本省一片主图分片（≤16KB，不再整库 123KB）',
+    imgShardAtCity.n === 1 && !imgShardAtCity.full && imgShardAtCity.kb <= 16,
+    `分片 ${imgShardAtCity.n} 个 / ${imgShardAtCity.kb}KB，整库=${imgShardAtCity.full}`);
 
   // 4) 城市卡 → 景点列表
   await cdp.eval("document.querySelector('.spot-card').click()");
@@ -729,8 +741,8 @@ function check(name, ok, detail = '') {
     `分片请求 ${shardNow.shards} 个，${(shardNow.bytes / 1024).toFixed(1)}KB，整库已拉=${shardNow.full}`);
 
   const imgDbLoaded = await cdp.eval(
-    "performance.getEntriesByType('resource').some(r => /spot-images-db\\.js/.test(r.name))");
-  check('进入景点层后图库已加载', imgDbLoaded === true, String(imgDbLoaded));
+    "performance.getEntriesByType('resource').some(r => /spot-img-shard-\\d+\\.js/.test(r.name))");
+  check('进入景点层后主图分片已加载', imgDbLoaded === true, String(imgDbLoaded));
 
   // 图片必须真的解码出来（naturalWidth>0），而不只是 src 有值。
   // 这条是本轮的关键回归点：Wikimedia 域名在国内不可达时，
@@ -2576,7 +2588,7 @@ function check(name, ok, detail = '') {
     const has = re => rs.some(r => re.test(r.name));
     const heavy = [];
     if (has(/spot-desc-db\\.js/) || has(/spot-desc-shard-\\d+\\.js/)) heavy.push('简介库');
-    if (has(/spot-images-db\\.js/)) heavy.push('景点图库');
+    if (has(/spot-images-db\\.js|spot-img-shard-\\d+\\.js/)) heavy.push('主图库');
     if (has(/region-desc-db\\.js/)) heavy.push('省份简介库');
     if (has(/three\\.module(?:\\.min)?\\.js/)) heavy.push('three');
     if (has(/\\/js\\/scenes\\.js/)) heavy.push('scenes.js');

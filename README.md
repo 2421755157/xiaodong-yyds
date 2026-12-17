@@ -367,7 +367,7 @@
 | 资源 | 体积（gzip） | 何时加载 |
 |------|-------------|---------|
 | `three.module.min.js` + 后期处理 addons | 169 KB | 打开景点详情时开始下（3D 入口只在那里）；主页不预下 |
-| `spot-images-db.js`（1892 处景点封面） | 68 KB | 进入「城市层」时空闲预热（下一层景点列表要用它画主图）；省网格一个字节都不下 |
+| `spot-img-shard-*.js`（1865 处景点主图，一省一片共 34 片） | ≤2.6 KB/片（中位 1.5 KB） | 进入「城市层」时空闲预热**本省那一片**（下一层景点列表要用它画主图）；省网格一个字节都不下，不再整库下 36 KB |
 | `app.js` | 46 KB | 首屏 |
 | 省市数据 `js/data/*.js` | 45 KB | 首屏 |
 | 其余首屏模块 | 50 KB | 首屏 |
@@ -399,6 +399,15 @@
 映射只由路径决定（`img/baike/x.jpg` → `img/card/x.webp`，小档再拼 `-320`），前端
 不随包下发清单；详情弹窗大图、图集、3D 看板仍用原图；变体取不到时 `robustImg`
 退回原图，不留空框。
+
+**景点主图库**（`spot-images-db.js`，1865 条，123 KB / gzip 36 KB）也一样按省切片：
+`tools/shard_spot_images.py` 生成 34 个 `spot-img-shard-*.js`（单片 0.6~7 KB，gzip
+0.4~2.6 KB、中位 1.5 KB）与映射表 `spot-img-shard-map.js`，前端 `js/spot-img-shard.js`
+只查表取当前省那一片。以前进入某省的城市网格就整库预热 123 KB，而这屏的城市卡封面
+走 `img/cover/`、用不到任何景点主图；现在只预热本省那一片（如江苏 4.6 KB / gzip 1.8 KB，
+比整库少 96%），景点列表与详情弹窗也各取本省分片。源文件留作导出源，`export_db.py`
+收尾会自动重分片；巡检第 52 项守「分片与源逐字节一致 / 映射对得上 / 单片 ≤16 KB /
+前端不得再整库 import」。
 
 **详情页附带库**（坐标 / 全景）同样不再整库下：`coords-db.js`（64 KB）与
 `panorama-db.js`（26 KB）以前打开任意景点都要先下完，但详情页只用得到眼前这一处
@@ -449,8 +458,8 @@
 
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
-node tools/unit_test.mjs          # 单元测试：纯函数 145 项（无需浏览器）
-node tools/e2e_check.mjs          # 端到端：真实浏览器跑 258 项交互断言
+node tools/unit_test.mjs          # 单元测试：纯函数 147 项（无需浏览器）
+node tools/e2e_check.mjs          # 端到端：真实浏览器跑 259 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
 
@@ -558,7 +567,8 @@ node   tools/fetch_baike.mjs --all           # 百科 HTML 通道（需无头浏
 │   ├── staticmap.js    # 位置小地图（百度静态图 + 视野档位 + 跳转链接）
 │   ├── streetview.js   # 实景街景（百度全景 / 高德单视角）
 │   ├── config.js       # 密钥 + 百度服务能力（BAIDU_CAPS）
-│   ├── spot-images-db.js   # 景点真实照片静态库（构建期抓取，372KB，按需加载）
+│   ├── spot-img-shard.js   # 景点主图库按省分片加载器（映射表查本省那一片）
+│   ├── spot-images-db.js   # 景点真实照片静态库（导出源，1865 条；前端读按省分片）
 │   ├── spot-desc-db.js     # 景点真实简介库（1687 条，一省一片共 34 片懒加载）
 │   ├── coords-db.js        # 景点坐标库导出源（1110 条，WGS84；前端读按省分片）
 │   ├── panorama-db.js      # 真实全景图库导出源（85 条；前端读按省分片）

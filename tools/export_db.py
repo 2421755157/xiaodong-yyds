@@ -104,6 +104,11 @@ def main():
     gal_files = shard_gallery.write()
     gal_shards = sum(1 for p in gal_files if 'gallery-shard-map' not in p)
 
+    # 主图库同理按省分片（前端不再整库 import spot-images-db.js）
+    import shard_spot_images
+    simg_files = shard_spot_images.write()
+    simg_shards = sum(1 for p in simg_files if 'shard-map' not in p)
+
     # 主图换了/新增了，卡片用的 640 宽 WebP 变体也要跟着补，否则那个景点的卡片
     # 会退回 800px 原图（能看，但白吃 84KB）。工具是幂等的：没变化时只做存在性检查。
     import card_webp
@@ -113,6 +118,7 @@ def main():
     print('图组库 %d 处；过滤/去重 %d 条；不导出 %d 条（重名裸名键 / 敏感图）'
           % (len(gallery), cleaned, dropped))
     print('图组分片 %d 片（一省一片）→ js/gallery-shard-*.js' % gal_shards)
+    print('主图分片 %d 片（一省一片）→ js/spot-img-shard-*.js' % simg_shards)
 
 
 if __name__ == '__main__':

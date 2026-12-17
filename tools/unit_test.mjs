@@ -330,6 +330,37 @@ await test('getSpotCover: 图库未就绪时回退 SVG 占位图', () => {
   assert.ok(ph.startsWith('data:'), '未加载时应回退占位图，实际：' + ph.slice(0, 40));
 });
 
+await test('图库分片: 单省只取本省那一片，条目与源库逐条一致', async () => {
+  const { SPOT_IMAGES_DB } = await import('../js/spot-images-db.js');
+  assert.equal(si.spotImagesReady('北京'), false, '加载前北京片不应就绪');
+  const bj = await si.loadSpotImages('北京');
+  const bjProv = PROVINCES.find(p => p.n === '北京');
+  const bjNames = new Set();
+  for (const c of bjProv.cities) for (const s of c.spots) bjNames.add(s.n);
+  const expectKeys = Object.keys(SPOT_IMAGES_DB).filter(k => (k.includes('|')
+    ? k.startsWith('北京|') : bjNames.has(k))).sort();
+  assert.deepEqual(Object.keys(bj).sort(), expectKeys, '北京片应恰好是该省的主图条目');
+  for (const k of expectKeys) assert.deepEqual(bj[k], SPOT_IMAGES_DB[k], k);
+  assert.equal(si.spotImagesReady('北京'), true);
+  assert.equal(si.spotImagesReady('上海'), false, '未请求的省片不该跟着就绪');
+  assert.ok(!si.getSpotCover('故宫', '北京', 'ruin').startsWith('data:'), '本省片到货后故宫应有真图');
+  assert.ok(si.getSpotCover('外滩', '上海', 'city').startsWith('data:'), '未加载的上海片只能回落占位图');
+});
+
+await test('图库分片: 逐省加载合并后与源库一致（不多不少）', async () => {
+  const { SPOT_IMAGES_DB } = await import('../js/spot-images-db.js');
+  const { SPOT_IMG_SHARD_OF } = await import('../js/spot-img-shard-map.js');
+  const provs = Object.keys(SPOT_IMG_SHARD_OF);
+  assert.equal(provs.length, 34, '应是一省一片 34 片');
+  const merged = {};
+  for (const prov of provs) Object.assign(merged, await si.loadSpotImages(prov));
+  assert.equal(Object.keys(merged).length, Object.keys(SPOT_IMAGES_DB).length,
+    '分片合计条数应与源库相同');
+  for (const k of Object.keys(SPOT_IMAGES_DB)) {
+    assert.deepEqual(merged[k], SPOT_IMAGES_DB[k], k);
+  }
+});
+
 await test('loadSpotImages: 并发调用复用同一 Promise', () => {
   const p1 = si.loadSpotImages();
   const p2 = si.loadSpotImages();
@@ -1110,7 +1141,11 @@ await test('图集: 补满两张实景的景点，3 格不再出现占位渐变'
     for (const k of full.slice(0, 40)) {
       const p = k.split('|');
       const name = p.length === 3 ? p[2] : k;
-      const imgs = si.getSpotImages(name, p[0] || '', 3, 'park', k);
+      // 裸名键不属于任何省市段，要按景点索引反查所在省（前端调用处一直传 prov.n，
+      // 这里不传的话分片查不到会误判成缺图）
+      const prov = p.length === 3 ? p[0]
+        : ((PROVINCES.find(pr => pr.cities.some(c => c.spots.some(s => s.n === name))) || {}).n || '');
+      const imgs = si.getSpotImages(name, prov, 3, 'park', k);
       if (imgs.length !== 3 || imgs.some(u => u.startsWith('data:'))) {
         bad.push(k + ' → ' + imgs.map(u => (u.startsWith('data:') ? '占位' : '实景')).join('/'));
       }
