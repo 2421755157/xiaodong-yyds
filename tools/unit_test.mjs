@@ -753,11 +753,12 @@ await test('坐标库: 没有落在国境之外的坐标', async () => {
 await test('坐标库: 每条都是 [经度, 纬度, 来源]', async () => {
   const { COORD_DB } = await import('../js/coords-db.js');
   // 来源白名单：wiki / wikidata 是词条坐标，osm 是 Photon，osm-fix 是 audit_coords 改正，
-  // osm-nb 是 fill_missing_coords 补的缺口坐标。与 check_integrity 的 COORD_SOURCES 同一套，
+  // osm-nb 是 fill_missing_coords 补的缺口坐标，wiki-nb 是 fill_wiki_coords 用
+  // 维基词条坐标 / Wikidata P625 补的缺口坐标。与 check_integrity 的 COORD_SOURCES 同一套，
   // 新增来源时两边一起改（漏一边：巡检放行、单测报红，或者反过来）。
   const bad = Object.entries(COORD_DB).filter(([, v]) => !(Array.isArray(v) && v.length >= 3
     && typeof v[0] === 'number' && typeof v[1] === 'number'
-    && ['wiki', 'wikidata', 'osm', 'osm-fix', 'osm-nb'].includes(v[2]))).map(([k]) => k);
+    && ['wiki', 'wikidata', 'osm', 'osm-fix', 'osm-nb', 'wiki-nb'].includes(v[2]))).map(([k]) => k);
   assert.deepEqual(bad, [], '结构不对的条目：' + bad.slice(0, 5).join('、'));
 });
 

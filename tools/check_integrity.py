@@ -450,7 +450,7 @@ except Exception as e:
 #     小地图拿到的坐标一旦出了国境，用户看到的就是"景点在哈萨克斯坦"。
 #     Photon 是 OSM 数据，同名地点遍布全球（「龙泉寺」「南山」都有境外条目），
 #     抓取时做了省份校验，这里再守一道数据出口。
-COORD_SOURCES = {'wiki', 'wikidata', 'osm', 'osm-fix', 'osm-nb'}
+COORD_SOURCES = {'wiki', 'wikidata', 'osm', 'osm-fix', 'osm-nb', 'wiki-nb'}
 try:
     cd_src = io.open(os.path.join(JS, 'coords-db.js'), encoding='utf-8').read()
     cd_head = cd_src.index('export const COORD_DB')
@@ -2511,6 +2511,81 @@ try:
                         % (len(_net_bad), '、'.join(_net_bad[:4])))
 except Exception as e:
     problems.append('网络出口统一性校验失败（%s）' % e)
+
+# 51) 维基补充坐标（来源 wiki-nb）的采用账本闭环
+#     2026-12-17：维基接口恢复后，按「简介词条标题 / 景点名」精确查 prop=coordinates，
+#     无坐标再顺带查 Wikidata P625，给 108 处从未有过坐标的景点补上小地图坐标。
+#     这批坐标必须逐条可追溯（data/coords_wiki_review.json：哪天、哪个词条、距离本城
+#     中位多远），且和坐标库互斥 —— 不能有坐标没账、也不能有账没坐标/账说否决却
+#     挂着 wiki-nb。人工跳过表（coords_wiki_skip.json）也不能指向不存在的景点键。
+try:
+    from place_guard import title_conflict as _wc_title_conflict  # noqa: E402
+    _wc_src = io.open(os.path.join(JS, 'coords-db.js'), encoding='utf-8').read()
+    _wc_h = _wc_src.index('export const COORD_DB')
+    _wc_db = json.loads(_wc_src[_wc_src.index('{', _wc_h):_wc_src.rindex('}') + 1])
+    _wc_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'), encoding='utf-8'))
+    _wc_dups = {n for n in {s['name'] for s in _wc_spots}
+                if sum(1 for x in _wc_spots if x['name'] == n) > 1}
+    _wc_keys = {}
+    for _s in _wc_spots:
+        _k = ('%s|%s|%s' % (_s['prov'], _s['city'], _s['name'])
+              if _s['name'] in _wc_dups else _s['name'])
+        _wc_keys[_k] = _s
+    _wc_review = {}
+    _wc_rp = os.path.join(ROOT, 'data', 'coords_wiki_review.json')
+    if os.path.exists(_wc_rp):
+        _wc_review = json.load(io.open(_wc_rp, encoding='utf-8'))
+    _wc_nb = {k for k, v in _wc_db.items()
+              if isinstance(v, list) and len(v) > 2 and v[2] == 'wiki-nb'}
+    _wc_ok = {k: v for k, v in _wc_review.items()
+              if isinstance(v, dict) and v.get('ok')}
+    _wc_bad_rec = sorted(k for k, v in _wc_ok.items()
+                         if not (v.get('d') and v.get('why') in ('wiki', 'wikidata')
+                                 and v.get('t') and v.get('src') in ('wiki', 'wikidata')))
+    if _wc_bad_rec:
+        problems.append('wiki-nb 采用记录缺字段 %d 条（如 %s）→ 见 data/coords_wiki_review.json'
+                        % (len(_wc_bad_rec), '、'.join(_wc_bad_rec[:3])))
+    _wc_norec = sorted(_wc_nb - set(_wc_ok))
+    if _wc_norec:
+        problems.append('wiki-nb 坐标缺采用记录 %d 条（如 %s）→ python tools/fill_wiki_coords.py'
+                        % (len(_wc_norec), '、'.join(_wc_norec[:3])))
+    _wc_ghost = sorted(set(_wc_ok) - _wc_nb)
+    if _wc_ghost:
+        problems.append('wiki-nb 采用记录指向不存在的坐标 %d 条（如 %s）'
+                        % (len(_wc_ghost), '、'.join(_wc_ghost[:3])))
+    _wc_contradict = sorted(k for k, v in _wc_review.items()
+                            if isinstance(v, dict) and not v.get('ok') and k in _wc_nb)
+    if _wc_contradict:
+        problems.append('wiki-nb 账本自相矛盾：%d 个键被记为否决却挂着坐标（如 %s）'
+                        % (len(_wc_contradict), '、'.join(_wc_contradict[:3])))
+    _wc_ghostkey = sorted(set(_wc_review) - set(_wc_keys))
+    if _wc_ghostkey:
+        problems.append('data/coords_wiki_review.json 有 %d 个键对不上景点表（如 %s）'
+                        % (len(_wc_ghostkey), '、'.join(_wc_ghostkey[:3])))
+    _wc_conf = []
+    for _k, _v in _wc_ok.items():
+        _s = _wc_keys.get(_k)
+        if _s and _wc_title_conflict(_v.get('t') or '', _s['name'],
+                                     _s.get('city', ''), _s.get('prov', '')):
+            _wc_conf.append(_k)
+    if _wc_conf:
+        problems.append('wiki-nb 采用记录的词条标题夹带异地地名 %d 条（如 %s）'
+                        % (len(_wc_conf), '、'.join(_wc_conf[:3])))
+    _wc_skip = {}
+    _wc_sp = os.path.join(ROOT, 'data', 'coords_wiki_skip.json')
+    if os.path.exists(_wc_sp):
+        _wc_skip = json.load(io.open(_wc_sp, encoding='utf-8'))
+    _wc_skipbad = sorted(set(_wc_skip) - set(_wc_keys))
+    if _wc_skipbad:
+        problems.append('coords_wiki_skip.json 有 %d 个键对不上景点表（如 %s）'
+                        % (len(_wc_skipbad), '、'.join(_wc_skipbad[:3])))
+    # 判据自检：省界闸门与标题冲突闸门都必须还真能拦住（防规则被改坏后检查空转）
+    if geo_bounds.inside('山西', -112.6, 36.3):
+        problems.append('省界闸门自检失败：科罗拉多坐标被判在山西界内')
+    if not _wc_title_conflict('南京夫子庙', '文庙', '武威', '甘肃'):
+        problems.append('标题冲突闸门自检失败：南京夫子庙标题未被武威文庙拦下')
+except Exception as e:
+    problems.append('wiki-nb 坐标账本校验失败（%s）' % e)
 
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:

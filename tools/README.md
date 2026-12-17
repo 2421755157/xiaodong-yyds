@@ -93,6 +93,9 @@ tools/
 │                          （详情页只下本省那一片，不再整库 64KB + 26KB；巡检第 48 项守）
 ├── fill_missing_coords.py 补缺口坐标 → 同上（Nominatim，1 条/秒，五道闸门，来源记 osm-nb；
 │                          记账写 data/coords_nb_review.json，--recheck 按今天的闸门复核已入库的）
+├── fill_wiki_coords.py   维基词条坐标 / Wikidata P625 补缺口（来源记 wiki-nb，省界 + 词条标题
+│                          夹带异地 + 重名同坐标三道闸门；逐条账本 data/coords_wiki_review.json，
+│                          人工跳过表 data/coords_wiki_skip.json；--dry-run / --recheck）
 ├── audit_coords.py       体检坐标「是不是真在本省市」（同城/同省偏差 + 省界外接矩形），
 │                          错位的按「景点名 + 城市 + 省」正查改正，查无同名的删坐标（幂等）
 ├── geo_bounds.py         省级行政区外接矩形（audit_coords 与 check_integrity 共用一份）
@@ -109,6 +112,9 @@ data/                     原始缓存（断点续跑用，可直接提交进仓
 ├── coords_tried.json      查过但确实没有坐标的键（下轮不再重复请求）
 ├── coords_nb_review.json  缺口补齐的逐条记账：采用 {d, ok, why=来历串, terms}、否决 {d, why=理由码, terms}；
 │                          理由码 bbox/prov/type/far/other-city/city/name/no-hit，巡检第 46 项要求每条 osm-nb 坐标都有采用记录
+├── coords_wiki_review.json 维基/Wikidata 补缺口的逐条裁定（886 个缺口全有记录：采用 108 / 省界外 18 / 人工跳过 7 / 无坐标 753），
+│                          巡检第 51 项要求每条 wiki-nb 坐标都有采用记录、账本与坐标库互斥
+├── coords_wiki_skip.json  人工裁定跳过的缺口（五指山市≠五指山山体、跨省同名同坐标的大别山/壶口瀑布/塔克拉玛干）
 ├── img_db.json            图片原始数据（含补充图组）
 ├── admin_desc_ledger.json 行政区划简介处置账本（kept/replaced/from-long/dropped，check #37 读它）
 ├── admin_search_cache.json 行政区划简介重查的检索缓存（重跑不再打维基）

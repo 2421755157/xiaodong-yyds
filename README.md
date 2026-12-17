@@ -103,13 +103,15 @@
 
 ### 实景街景（需在控制台申请服务）
 - 详情页会多出一个「🛣 实景街景」按钮，点开就是该景点周边的**真实街景全景**
-- **坐标库已备好**：1002 个景点的经纬度（取自维基百科词条坐标 + Wikidata P625 / OSM，
+- **坐标库已备好**：1110 个景点的经纬度（取自维基百科词条坐标 + Wikidata P625 / OSM，
   WGS84），无需任何密钥。同名地点遍布全国（「狼山」在内蒙古、「太平街」在南京），
   所以坐标另有一道体检：`python tools/audit_coords.py` 会挑出"标在别省"的点，
   按「景点名 + 城市 + 省」正查改正；宁可没有坐标，也不给错的地图。
   缺口由 `python tools/fill_missing_coords.py` 按 1 条/秒 补（Nominatim，五道闸门：
   同名 / 同省 / 省界内 / 非站台机场 / 离本城不远），每条都留「哪天、哪个候选、
-  凭什么进来」的采用记录
+  凭什么进来」的采用记录；维基接口可达时 `python tools/fill_wiki_coords.py` 按
+  已核实的简介词条标题 / 景点名精确取词条坐标与 Wikidata P625（省界、标题异地、
+  重名同坐标三道闸门，来源记 `wiki-nb`，逐条账本 `data/coords_wiki_review.json`）
 - ⚠ **AK 存在 ≠ 接口可用**：百度控制台的服务要逐个申请，未开通的接口一律返回
   `240 APP 服务被禁用`。所以按钮显隐由**构建期实测**出的服务能力决定
   （`js/config.js` 里的 `BAIDU_CAPS`），不会出现"点了必炸"的按钮
@@ -513,6 +515,7 @@ python tools/fetch_panorama.py               # 抓真实全景图 → js/panoram
 python tools/fetch_coords.py                 # 抓景点坐标 → js/coords-db.js（自动按省分片）
 python tools/shard_detail_db.py              # 坐标库 / 全景库按省切片 → js/{coords,panorama}-shard-*.js
 python tools/fill_missing_coords.py          # 补缺口坐标（Nominatim，1 条/秒，可断点续跑；--recheck 复核）
+python tools/fill_wiki_coords.py             # 维基词条坐标 / Wikidata P625 补缺口（来源 wiki-nb，--dry-run / --recheck）
 python tools/resolve_disambig.py --both      # 消歧义词条重定向到正确条目
 python tools/fetch_poiid.py                  # 采集 poiid（需百度「地点检索」权限）
 python tools/probe_baidu_api.py --write      # 探测百度各服务开通状态 → config.js
@@ -557,7 +560,7 @@ node   tools/fetch_baike.mjs --all           # 百科 HTML 通道（需无头浏
 │   ├── config.js       # 密钥 + 百度服务能力（BAIDU_CAPS）
 │   ├── spot-images-db.js   # 景点真实照片静态库（构建期抓取，372KB，按需加载）
 │   ├── spot-desc-db.js     # 景点真实简介库（1687 条，一省一片共 34 片懒加载）
-│   ├── coords-db.js        # 景点坐标库导出源（1002 条，WGS84；前端读按省分片）
+│   ├── coords-db.js        # 景点坐标库导出源（1110 条，WGS84；前端读按省分片）
 │   ├── panorama-db.js      # 真实全景图库导出源（85 条；前端读按省分片）
 │   ├── poiid-db.js         # 百度 POI 检索结果（需开通地点检索后填充）
 │   ├── vendor/three/       # 自托管的 three（内核 + 3 个后期处理 addon，importmap 指向这里）
