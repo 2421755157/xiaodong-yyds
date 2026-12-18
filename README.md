@@ -458,7 +458,7 @@
 
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
-node tools/unit_test.mjs          # 单元测试：纯函数 147 项（无需浏览器）
+node tools/unit_test.mjs          # 单元测试：纯函数 148 项（无需浏览器）
 node tools/e2e_check.mjs          # 端到端：真实浏览器跑 259 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
@@ -535,6 +535,7 @@ python tools/clean_desc.py                   # 简介整段讲别处（剔完自
 python tools/trim_dup_long.py                # 历史沿革别把简介再说一遍（整条重复删、整句重复裁）
 python tools/clean_wiki_markup.py            # 清掉历史沿革里的维基小节标记/存档标签（幂等）
 python tools/clean_text_residue.py           # 清掉简介/长介绍里的 HTML 实体与行首经纬度（幂等，先 --dry-run）
+python tools/fix_wrong_subject.py            # 修简介/长介绍配到同名派生实体（机场/公司/餐馆；按 data/subject_fix.json，幂等，先 --dry-run）
 node   tools/baidu_retry.mjs                 # 百科 HTML 通道低频重试（风控解封后自动补抓）
 node   tools/fetch_baike.mjs --all           # 百科 HTML 通道（需无头浏览器，被风控时用不了）
 ```

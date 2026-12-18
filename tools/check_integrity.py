@@ -2651,6 +2651,59 @@ try:
 except Exception as e:
     problems.append('主图分片校验失败（%s）' % e)
 
+# 53) 景点文案不许配到同名派生实体（机场/公司/餐馆）
+#     2026-12-18：冠豸山/阆中古城/江布拉克 挂的是同名机场词条，曾厝垵挂的是旧飞机场，
+#     渭河源是兰州一家同名小吃店，洋河酒厂/华侨城是公司工商信息。判据在
+#     place_guard.derived_subject；修复账本 data/subject_fix.json（tools/fix_wrong_subject.py）。
+try:
+    from place_guard import derived_subject as _der   # noqa: E402
+    _dselftest = (
+        bool(_der('连城冠豸山机场（IATA代码：LCX），位于…', '冠豸山'))
+        and bool(_der('渭河源特产(盘旋路店)是兰州城关区一家小吃餐馆', '渭河源'))
+        and bool(_der('华侨城集团有限公司是一家中央企业', '华侨城'))
+        and not _der('冠豸山，位于福建省龙岩市连城县东郊', '冠豸山')
+        and not _der('我的家乡有一条河，名为青云河。', '青云河')
+        # 正文里顺带提到同名公司不算（只认开头第一次出现）
+        and not _der('泸州老窖是由泸州老窖股份有限公司所生产的通称。', '泸州老窖')
+    )
+    if not _dselftest:
+        problems.append('派生实体判据自检失败（正反例判定不对）—— 闸门已失效')
+    _d_desc = json.load(io.open(os.path.join(ROOT, 'data', 'desc_db.json'), encoding='utf-8'))
+    _d_long = json.load(io.open(os.path.join(ROOT, 'data', 'long_db.json'), encoding='utf-8'))
+    _d_bad = []
+    for _label, _lib in (('简介', _d_desc), ('长介绍', _d_long)):
+        for _k, _v in _lib.items():
+            _t = _v[0] if isinstance(_v, list) else str(_v)
+            _hit = _der(_t, split_key(_k)[2])
+            if _hit:
+                _d_bad.append('%s %s（%s）' % (_label, _k, _hit))
+    if _d_bad:
+        problems.append('景点文案配到同名派生实体 %d 条（如 %s）→ 见 data/subject_fix.json'
+                        % (len(_d_bad), '；'.join(_d_bad[:2])))
+    _d_fix_path = os.path.join(ROOT, 'data', 'subject_fix.json')
+    _d_fix = json.load(io.open(_d_fix_path, encoding='utf-8')).get('items') or {}
+    _d_spot_names = {_s['name'] for _s in json.load(io.open(
+        os.path.join(ROOT, 'data', 'spots_uniq.json'), encoding='utf-8'))}
+    _d_drift = []
+    for _k, _f in _d_fix.items():
+        _nm = split_key(_k)[2]
+        if _nm not in _d_spot_names:
+            _d_drift.append(_k + ' 不在景点表')
+            continue
+        if not (_f.get('why') or '').strip():
+            _d_drift.append(_k + ' 缺理由')
+        if 'desc' in _f and _d_desc.get(_k) != _f['desc']:
+            _d_drift.append(_k + ' 简介未落地')
+        if _f.get('drop_long') and _k in _d_long:
+            _d_drift.append(_k + ' 长介绍应已撤稿')
+        if _f.get('long') and _d_long.get(_k) != _f['long']:
+            _d_drift.append(_k + ' 长介绍未落地')
+    if _d_drift:
+        problems.append('subject_fix 账本与库不一致 %d 处（如 %s）→ python tools/fix_wrong_subject.py'
+                        % (len(_d_drift), '；'.join(_d_drift[:2])))
+except Exception as e:
+    problems.append('派生实体文案校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

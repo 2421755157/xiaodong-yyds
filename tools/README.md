@@ -87,6 +87,9 @@ tools/
 ├── clean_wiki_markup.py  清掉长介绍里的维基小节标记 / 存档标签 / 书目尾巴（幂等，先 --dry-run）
 ├── clean_text_residue.py 清掉简介/长介绍里原样上屏的 HTML 实体（&#34;）与行首经纬度
 │                          （幂等，先 --dry-run；规则在 common.clean_text_residue，巡检第 49 项守）
+├── fix_wrong_subject.py  修简介/长介绍配到同名派生实体（机场/公司/餐馆/集团工商信息）：
+│                          按 data/subject_fix.json 换稿或撤掉长介绍（幂等，先 --dry-run；
+│                          判据 place_guard.derived_subject 同时接进百科抓取闸门与巡检第 53 项）
 ├── rekey_long_desc.py    长介绍分城键迁移：重名景点按「省|市|名」各存一条（幂等，先 --dry-run）
 ├── place_guard.py        景点文案「张冠李戴」判定：短简介 desc_reject()、长介绍 long_reject()
 ├── fetch_panorama.py     抓真实全景图 → js/panorama-db.js（sphere/wide；导出后自动按省分片）

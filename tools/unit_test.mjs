@@ -1755,6 +1755,29 @@ await test('分句版同名清单页已从长介绍剔除，本地那一处的�
   assert.ok(SPOT_DESC_DB['四川|成都|武侯祠'].includes('成都武侯祠'));
 });
 
+// ── 同名派生实体（机场/公司/餐馆）不许顶替景点文案 ──
+// 巡检第 53 项守全部；这里抽查几处导出后的成品，防止改数据时只改了源没重导分片。
+await test('同名派生实体（机场/公司/餐馆）文案已换成景点本身', async () => {
+  const long = JSON.parse(readFileSync(new URL('../data/long_db.json', import.meta.url), 'utf8'));
+  const { SPOT_DESC_DB } = await import('../js/spot-desc-db.js');
+  const bad = [
+    ['冠豸山', /机场/], ['阆中古城', /机场/], ['江布拉克', /机场/],
+    ['曾厝垵', /机场/], ['渭河源', /餐馆|营业时间/], ['雷锋纪念馆', /4所/],
+    ['洋河酒厂', /股票代码|股份有限公司/], ['华侨城', /中央企业/],
+  ];
+  for (const [name, re] of bad) assert.ok(!re.test(SPOT_DESC_DB[name]), name + ' 简介仍是派生实体词条');
+  assert.ok(SPOT_DESC_DB['冠豸山'].includes('客家第一神山'));
+  assert.ok(SPOT_DESC_DB['阆中古城'].includes('四大古城'));
+  assert.ok(SPOT_DESC_DB['渭河源'].includes('渭源县'));
+  assert.ok(SPOT_DESC_DB['雷锋纪念馆'].includes('抚顺市雷锋纪念馆'));
+  assert.ok(SPOT_DESC_DB['曾厝垵'].includes('曾厝垵社区'));
+  assert.ok(SPOT_DESC_DB['华侨城'].includes('华侨城旅游度假区'));
+  assert.ok(!long['阆中古城'].includes('跑道') && long['阆中古城'].includes('阆中'));
+  assert.ok(!long['江布拉克'].includes('跑道') && long['江布拉克'].includes('天山怪坡'));
+  assert.ok(!long['雷锋纪念馆'].includes('北京雷锋') && long['雷锋纪念馆'].includes('抚顺'));
+  assert.ok(!('洋河酒厂' in long) && !('麻山' in long), '错稿长介绍应已撤掉');
+});
+
 // ─────────────────────────── 汇总 ───────────────────────────
 // 注意：不要写 '\n通过 %d，失败 %d' % (...) ——
 // 全角逗号会让 util.format 把 %d 当字面量，整行输出成 NaN。

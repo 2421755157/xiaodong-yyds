@@ -38,6 +38,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import (DATA, IMG_TITLE_NONPHOTO, http_get, img_title_reject,
                     load_json, save_json)
+from place_guard import derived_subject
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(DATA, 'baike_api_db.json')
@@ -154,6 +155,11 @@ def accept(resp, name, q=''):
                   for x in aliases if x)
     if not related:
         return False, 'title:' + t[:12]
+    # 景点名 + 机场/公司/餐馆：标题里含着景点名就能过 related，但讲的是同名派生实体
+    # （冠豸山 → 连城冠豸山机场、渭河源 → 渭河源特产(盘旋路店)、华侨城 → 华侨城集团）
+    for _x in (t, a):
+        if derived_subject(_x, name):
+            return False, 'derived:' + t[:12]
     if NEG.search(a) and not POS.search(a):
         return False, 'neg:' + t[:12]
     head = a[:24]
