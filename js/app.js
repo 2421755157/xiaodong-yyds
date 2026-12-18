@@ -461,7 +461,7 @@ async function renderNav() {
     PROVINCES.forEach((p, i) => {
       addCard(grid, {
         html: coverHTML(p.cover, p.c, PROV_COVER[p.n]) +
-          '<div class="spot-body"><h4>' + p.n + '</h4><span class="tag">省会 ' + p.cap + '</span>' +
+          '<div class="spot-body"><h3>' + p.n + '</h3><span class="tag">省会 ' + p.cap + '</span>' +
           '<p>' + tagline(provDesc(p), 40) + '</p><div class="spot-meta"><span>下辖 <b>' + p.cities.length + '</b> 市</span>' +
           '<span class="spot-enter">进入 →</span></div></div>',
         label: p.n + '，省会 ' + p.cap + '，进入城市列表',
@@ -482,7 +482,7 @@ async function renderNav() {
     nav.prov.cities.forEach((c, i) => {
       addCard(grid, {
         html: coverHTML(c.cover, c.n.charAt(0), CITY_COVER[nav.prov.n + '|' + c.n]) +
-          '<div class="spot-body"><h4>' + c.n + '</h4><span class="tag">' + nav.prov.n + '</span>' +
+          '<div class="spot-body"><h3>' + c.n + '</h3><span class="tag">' + nav.prov.n + '</span>' +
           '<p>' + tagline(cityDesc(c), 40) + '</p><div class="spot-meta"><span><b>' + c.spots.length + '</b> 处风景</span>' +
           '<span class="spot-enter">查看 →</span></div></div>',
         label: c.n + '，' + c.spots.length + ' 处风景，查看景点',
@@ -504,7 +504,7 @@ async function renderNav() {
       const isPro = PRO_SCENES[nav.city.n + '|' + s.n];
       const card = addCard(grid, {
         html: '<div class="spot-cover"><img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-img="' + encodeURIComponent(s.n) + '"><span class="cover-glyph">' + s.n.charAt(0) + '</span></div>' +
-          '<div class="spot-body"><h4>' + s.n + '</h4><span class="tag">' + typeInfo.label + (isPro ? ' · 精游' : '') + '</span>' +
+          '<div class="spot-body"><h3>' + s.n + '</h3><span class="tag">' + typeInfo.label + (isPro ? ' · 精游' : '') + '</span>' +
           '<p>' + shortDesc(s) + '</p><div class="spot-meta"><span>' + nav.city.n + '</span>' +
           '<span class="spot-enter">详情 →</span></div></div>',
         label: s.n + '，查看详情',
@@ -573,9 +573,14 @@ function renderTimeline(opts) {
   if (!fps.length) {
     tlShown = TL_PAGE;          // 删空之后重新从一页起算，下次进来不会一屏全空带个空按钮
     foot.hidden = true;
+    // 空态文案不是列表项：role="list" 下塞一个非 listitem 的 div，读屏会报
+    // 「列表结构损坏」（axe aria-required-children）。空态时先摘掉列表角色，
+    // 有足迹时再挂回来（HTML 里初始也不写死 role="list"）。
+    box.removeAttribute('role');
     box.innerHTML = '<div class="tl-empty">还没有足迹。选个景点，进入 3D 漫游，按 E 留下第一枚。</div>';
     return;
   }
+  box.setAttribute('role', 'list');
   const page = timelinePage(fps.length, tlShown);
   box.innerHTML = '';
   fps.slice(0, page.shown).forEach((f, idx) => {
@@ -1659,7 +1664,9 @@ async function openSpot(prov, city, spot, pushEntry = false) {
         e.preventDefault();
         fig.click();
       });
-      fig.innerHTML = '<img alt="' + caps[i] + '" loading="lazy" decoding="async" referrerpolicy="no-referrer"><figcaption>' + caps[i] + '</figcaption>';
+      // 图注已经写在旁边的 figcaption 里，img 再挂同一句 alt 会读两遍
+      // （axe image-redundant-alt）；装饰性重复交给 figcaption，img 留空 alt。
+      fig.innerHTML = '<img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><figcaption>' + caps[i] + '</figcaption>';
       gal.appendChild(fig);
       syncZoomable(fig, realImgs[i]);
       const img = fig.querySelector('img');

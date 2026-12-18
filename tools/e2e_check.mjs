@@ -763,7 +763,7 @@ function check(name, ok, detail = '') {
   const opener = await cdp.eval(`(() => {
     const c = document.querySelector('.spot-card');
     c.focus();
-    return c.querySelector('h4').textContent;
+    return c.querySelector('h3').textContent;
   })()`);
   // 从这一刻起的网络请求单独记一段，下面判"图组只拉本省那片"用网络层而不是
   // performance 条目：后者受资源时序缓冲区与缓存状态影响，线上偶发读不到某条，
@@ -1263,7 +1263,7 @@ function check(name, ok, detail = '') {
     const a = document.activeElement;
     return JSON.stringify({
       closed: m.hidden,
-      backTo: a ? (a.querySelector && a.querySelector('h4') ? a.querySelector('h4').textContent : '') : '',
+      backTo: a ? (a.querySelector && a.querySelector('h3') ? a.querySelector('h3').textContent : '') : '',
     });
   })()`);
   const esc = JSON.parse(escRaw);
@@ -2272,7 +2272,7 @@ function check(name, ok, detail = '') {
       + encodeURIComponent(city));
     const raw = await waitFor(async () => {
       const j = await cdp.eval(`(() => {
-        const hs = [...document.querySelectorAll('#spot-grid .spot-card .spot-body h4')];
+        const hs = [...document.querySelectorAll('#spot-grid .spot-card .spot-body h3')];
         if (!hs.length) return '';
         return JSON.stringify(hs.map(h => h.textContent.trim()));
       })()`);
@@ -3167,7 +3167,7 @@ function check(name, ok, detail = '') {
   const jumpCity = JSON.parse(await cdp.eval(`JSON.stringify({
     hash: decodeURIComponent(location.hash),
     cards: document.querySelectorAll('#spot-grid .spot-card').length,
-    first: (document.querySelector('#spot-grid .spot-body h4') || {}).textContent || '',
+    first: (document.querySelector('#spot-grid .spot-body h3') || {}).textContent || '',
   })`));
   check('市层级链接/刷新落在该市（#/广东/清远）',
     jumpCity.hash === '#/广东/清远' && jumpCity.cards === 5 && jumpCity.first === '英西峰林',
@@ -3197,13 +3197,13 @@ function check(name, ok, detail = '') {
     const o = JSON.parse(await cdp.eval(`JSON.stringify({
       hash: decodeURIComponent(location.hash),
       cards: document.querySelectorAll('#spot-grid .spot-card').length,
-      first: (document.querySelector('#spot-grid .spot-body h4') || {}).textContent || '',
+      first: (document.querySelector('#spot-grid .spot-body h3') || {}).textContent || '',
     })`));
     return o.cards === 5 && o.first === '英西峰林' ? o : null;
   }, 15000) || JSON.parse(await cdp.eval(`JSON.stringify({
     hash: decodeURIComponent(location.hash),
     cards: document.querySelectorAll('#spot-grid .spot-card').length,
-    first: (document.querySelector('#spot-grid .spot-body h4') || {}).textContent || '',
+    first: (document.querySelector('#spot-grid .spot-body h3') || {}).textContent || '',
   })`));
   check('新访客带省市链接，过欢迎页后仍落在该市',
     gateShown === true && afterGate.hash === '#/广东/清远'
@@ -3669,7 +3669,7 @@ function check(name, ok, detail = '') {
     "document.querySelectorAll('#spot-grid .spot-card').length")) >= 5, 15000);
   const tags = JSON.parse(await cdp.eval(`JSON.stringify(
     [...document.querySelectorAll('#spot-grid .spot-card')].map(c => {
-      const h = c.querySelector('.spot-body h4'), g = c.querySelector('.tag');
+      const h = c.querySelector('.spot-body h3'), g = c.querySelector('.tag');
       return ((h && h.textContent) || '').trim() + '=' + ((g && g.textContent) || '').trim();
     }))`));
   const museumCard = tags.find(t => t.startsWith('山西博物院=')) || '';
@@ -3679,7 +3679,7 @@ function check(name, ok, detail = '') {
     museumCard + (parkLeft.length ? '，仍有 ' + parkLeft.length + ' 处标公园' : ''));
   await cdp.eval(`(() => {
     const c = [...document.querySelectorAll('#spot-grid .spot-card')]
-      .find(x => (((x.querySelector('h4') || {}).textContent) || '').trim() === '山西博物院');
+      .find(x => (((x.querySelector('h3') || {}).textContent) || '').trim() === '山西博物院');
     if (c) c.click();
     return !!c;
   })()`);
@@ -3714,7 +3714,7 @@ function check(name, ok, detail = '') {
   const qsCard = await waitFor(async () => {
     const o = JSON.parse(await cdp.eval(`(() => {
       const c = [...document.querySelectorAll('#spot-grid .spot-card')]
-        .find(x => (((x.querySelector('h4') || {}).textContent) || '').trim() === '千山');
+        .find(x => (((x.querySelector('h3') || {}).textContent) || '').trim() === '千山');
       if (!c) return JSON.stringify({ ok: false });
       const p = c.querySelector('.spot-body p');
       return JSON.stringify({ ok: true, text: ((p || {}).textContent || '').trim() });
@@ -3726,7 +3726,7 @@ function check(name, ok, detail = '') {
     qsCard ? `卡片简介="${qsCard.text.slice(0, 40)}"` : '千山卡片没出现');
   await cdp.eval(`(() => {
     const c = [...document.querySelectorAll('#spot-grid .spot-card')]
-      .find(x => (((x.querySelector('h4') || {}).textContent) || '').trim() === '千山');
+      .find(x => (((x.querySelector('h3') || {}).textContent) || '').trim() === '千山');
     if (c) c.click();
     return !!c;
   })()`);
@@ -3761,7 +3761,7 @@ function check(name, ok, detail = '') {
   const aliasCard = await waitFor(async () => {
     const o = JSON.parse(await cdp.eval(`(() => {
       const c = [...document.querySelectorAll('#spot-grid .spot-card')]
-        .find(x => (((x.querySelector('h4') || {}).textContent) || '').trim() === '鸟巢水立方');
+        .find(x => (((x.querySelector('h3') || {}).textContent) || '').trim() === '鸟巢水立方');
       if (!c) return JSON.stringify({ ok: false });
       const p = c.querySelector('.spot-body p');
       return JSON.stringify({ ok: true, text: ((p || {}).textContent || '').trim() });
@@ -3796,7 +3796,7 @@ function check(name, ok, detail = '') {
     const netFrom = cdp.net.length;
     const hcClicked = await cdp.eval(`(() => {
       const c = [...document.querySelectorAll('#spot-grid .spot-card')]
-        .find(x => (((x.querySelector('h4') || {}).textContent) || '').trim() === ${JSON.stringify(hc.name)});
+        .find(x => (((x.querySelector('h3') || {}).textContent) || '').trim() === ${JSON.stringify(hc.name)});
       if (c) c.click();
       return !!c;
     })()`);
@@ -3830,7 +3830,7 @@ function check(name, ok, detail = '') {
     "document.querySelectorAll('#spot-grid .spot-card').length")) >= 5, 15000);
   const bjTags = JSON.parse(await cdp.eval(`JSON.stringify(
     [...document.querySelectorAll('#spot-grid .spot-card')].map(c => {
-      const h = c.querySelector('.spot-body h4'), g = c.querySelector('.tag');
+      const h = c.querySelector('.spot-body h3'), g = c.querySelector('.tag');
       return ((h && h.textContent) || '').trim() + '=' + ((g && g.textContent) || '').trim();
     }))`));
   const wallTag = bjTags.find(t => t.includes('长城')) || '';
@@ -3851,7 +3851,7 @@ function check(name, ok, detail = '') {
   const peachCard = await waitFor(async () => {
     const o = JSON.parse(await cdp.eval(`(() => {
       const c = [...document.querySelectorAll('#spot-grid .spot-card')]
-        .find(x => (((x.querySelector('h4') || {}).textContent) || '').trim() === '桃花潭');
+        .find(x => (((x.querySelector('h3') || {}).textContent) || '').trim() === '桃花潭');
       if (!c) return JSON.stringify({ ok: false });
       const p = c.querySelector('.spot-body p');
       return JSON.stringify({ ok: true, text: ((p || {}).textContent || '').trim() });
@@ -3873,7 +3873,7 @@ function check(name, ok, detail = '') {
     "document.querySelectorAll('#spot-grid .spot-card').length")) >= 4, 15000);
   const cyInfo = await waitFor(async () => {
     const o = JSON.parse(await cdp.eval(`(() => JSON.stringify({
-      names: [...document.querySelectorAll('#spot-grid .spot-card h4')]
+      names: [...document.querySelectorAll('#spot-grid .spot-card h3')]
         .map(h => (h.textContent || '').trim()),
     }))()`));
     return o.names.length ? o : null;
@@ -3895,7 +3895,7 @@ function check(name, ok, detail = '') {
       "document.querySelectorAll('#spot-grid .spot-card').length")) >= min, 20000);
     return waitFor(async () => {
       const o = JSON.parse(await cdp.eval(`(() => JSON.stringify({
-        names: [...document.querySelectorAll('#spot-grid .spot-card h4')]
+        names: [...document.querySelectorAll('#spot-grid .spot-card h3')]
           .map(h => (h.textContent || '').trim()),
       }))()`));
       return o.names.length ? o.names : null;
@@ -4102,6 +4102,47 @@ function check(name, ok, detail = '') {
   check('删到一条不剩时焦点落到空态说明，而不是掉回 body',
     !emptyFocus.onBody && emptyFocus.tab === -1 && emptyFocus.text.startsWith('还没有足迹'),
     `焦点=.${emptyFocus.cls} tabindex=${emptyFocus.tab} 文本="${emptyFocus.text}"`);
+
+  // 空态时间线里放的是说明 div，不是列表项：如果还挂着 role="list"，读屏会
+  // 报「列表结构损坏」（axe aria-required-children）。空态必须摘掉列表角色，
+  // 有足迹时再由 renderTimeline 挂回 list + listitem（上一条用例已核）。
+  const emptyList = JSON.parse(await cdp.eval(`(() => {
+    const b = document.getElementById('timeline');
+    return JSON.stringify({
+      role: b.getAttribute('role'),
+      kids: [...b.children].map(c => c.className),
+      text: (b.textContent || '').trim().slice(0, 8),
+    });
+  })()`));
+  check('删空后时间线摘掉 list 角色（空态说明不是 listitem）',
+    emptyList.role === null && emptyList.kids.length === 1
+      && emptyList.kids[0] === 'tl-empty' && emptyList.text.startsWith('还没有足迹'),
+    `role=${emptyList.role === null ? '无' : emptyList.role} 子节点=${emptyList.kids.join(',')}`);
+
+  // 语义结构：卡片标题从 h4 提回 h3（上级是 hero 的 h2，h2→h4 跳级会被 axe
+  // 判 heading-order）；页头/主内容归位到 banner / main 地标，读屏能按地标跳读。
+  const sem = JSON.parse(await cdp.eval(`(() => {
+    const vis = [...document.querySelectorAll('#home h1,#home h2,#home h3,#home h4,#home h5,#home h6')]
+      .filter(h => h.getClientRects().length);
+    const levels = vis.map(h => +h.tagName[1]);
+    return JSON.stringify({
+      levels: levels.slice(0, 6),
+      skipped: levels.some((v, i) => i > 0 && v > levels[i - 1] + 1),
+      cardH3: document.querySelectorAll('#spot-grid .spot-card .spot-body h3').length,
+      cardH4: document.querySelectorAll('#spot-grid .spot-card h4').length,
+      header: document.querySelector('#home > header.home-head') ? 1 : 0,
+      main: document.querySelector('#home > main#home-main') ? 1 : 0,
+      gateTag: document.getElementById('gate').tagName,
+    });
+  })()`));
+  const axHeader = await axOf(cdp, '.home-head');
+  const axMain = await axOf(cdp, '#home-main');
+  check('主页有 banner / main 地标，卡片标题 h3 不跳级',
+    sem.header === 1 && sem.main === 1 && sem.gateTag === 'MAIN'
+      && axHeader && axHeader.role === 'banner' && axMain && axMain.role === 'main'
+      && !sem.skipped && sem.cardH4 === 0 && sem.cardH3 > 0,
+    `header=${axHeader && axHeader.role} main=${axMain && axMain.role} gate=${sem.gateTag} `
+      + `卡片=${sem.cardH3} 个 h3/${sem.cardH4} 个 h4 标题层级=${sem.levels.join(',')}`);
 
   // ── 足迹时间线：一页 30 条，第 31 枚之后要能翻出来 ──────────────
   // 原实现 `fps.slice(0, 30)` 是硬截断，而计数照实写「共 N 枚」：攒了 40 枚的用户

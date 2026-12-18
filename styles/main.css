@@ -154,7 +154,7 @@ input,textarea{font-family:inherit;color:var(--ink)}
   background:linear-gradient(180deg,transparent 40%,rgba(11,16,15,.85));
 }
 .spot-body{padding:18px 20px 20px}
-.spot-body h4{font-family:var(--serif);font-size:20px;letter-spacing:3px;margin-bottom:4px}
+.spot-body h3{font-family:var(--serif);font-size:20px;letter-spacing:3px;margin-bottom:4px}
 .spot-body .tag{font-size:11px;letter-spacing:3px;color:var(--gold);display:block;margin-bottom:10px}
 .spot-body p{font-size:13px;color:var(--ink-dim);line-height:1.8;min-height:44px}
 .spot-meta{

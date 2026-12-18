@@ -459,7 +459,7 @@
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
 node tools/unit_test.mjs          # 单元测试：纯函数 148 项（无需浏览器）
-node tools/e2e_check.mjs          # 端到端：真实浏览器跑 259 项交互断言
+node tools/e2e_check.mjs          # 端到端：真实浏览器跑 261 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
 
@@ -663,6 +663,12 @@ node server.cjs
   以前两条路都会掉回 `<body>`：键盘用户按什么都没反应，读屏也听不出换了一屏，
   而这一屏的画面本身还是 `aria-hidden` 的。Esc 只在未锁指针时才算「离开」，
   刚松手 400ms 内那一次放过 —— 否则"松手"会顺手把人踢出场景
+- **页面语义结构过得了自动审计**：页头是 `banner`、主内容集中在单个 `main`（登录屏本身也是
+  `main`，换屏时同一时刻只露一个）；卡片标题从 h4 提回 h3（上级是 hero 的 h2，原来 h2→h4
+  跳级）；空时间线摘掉 `role="list"` —— 空态说明不是列表项，带着 list 会被 axe 判 critical 的
+  aria-required-children，有足迹时再挂回 list + listitem；图集 img 的 alt 与旁边 figcaption
+  重复，留空交给图注。axe-core（WCAG A/AA + best-practice）扫 gate / 全国 / 省 / 市 /
+  详情弹窗全部 0 violations
 - **卡片上写的摘要，读屏也听得到**：卡片是 `role="button"`，可访问名被 `aria-label`
   整个顶掉 —— Tab 过去只念「中山陵，查看详情」，而屏幕上明明还写着「遗址古迹」和
   一句简介，明眼人正是靠这行字决定点不点。现在标签与简介以 `aria-describedby` 挂回
