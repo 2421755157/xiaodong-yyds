@@ -1778,6 +1778,32 @@ await test('同名派生实体（机场/公司/餐馆）文案已换成景点本
   assert.ok(!('洋河酒厂' in long) && !('麻山' in long), '错稿长介绍应已撤掉');
 });
 
+// ── 百科缓存回填（tools/fill_baike_cache.py）──
+// 巡检第 54 项守账本闭环；这里抽查导出后的成品，防止只改了源没重导分片/整库。
+await test('百科缓存回填：错挂对象的简介换回景区本身，缺的简介/长介绍已补上', async () => {
+  const { SPOT_DESC_DB } = await import('../js/spot-desc-db.js');
+  const long = JSON.parse(readFileSync(new URL('../data/long_db.json', import.meta.url), 'utf8'));
+  // 短简介替换：旧的是同名行政区/寺庙/垃圾场词条
+  assert.ok(SPOT_DESC_DB['石梅湾'].includes('万宁市东南部') && !SPOT_DESC_DB['石梅湾'].includes('垃圾'),
+    '石梅湾简介仍是垃圾场词条');
+  assert.ok(SPOT_DESC_DB['绵山'].includes('介休市') && !SPOT_DESC_DB['绵山'].startsWith('绵山镇'));
+  assert.ok(SPOT_DESC_DB['龙宫'].includes('西秀区') && !SPOT_DESC_DB['龙宫'].startsWith('龙宫镇'));
+  assert.ok(SPOT_DESC_DB['五莲山'].includes('日照市五莲县') && !SPOT_DESC_DB['五莲山'].startsWith('光明寺'));
+  // 短简介新增
+  for (const n of ['丽景门', '云门寺', '松山湖', '牛背梁', '赛里木湖']) {
+    assert.ok((SPOT_DESC_DB[n] || '').length >= 40, n + ' 仍缺短简介');
+  }
+  // 长介绍新增（含分城键）
+  for (const k of ['五当召', '坎布拉', '天河潭', '广东|深圳|世界之窗', '仙人崖']) {
+    assert.ok((long[k] || '').length >= 140, k + ' 仍缺长介绍');
+  }
+  assert.ok(long['五当召'].includes('藏传佛教') && long['坎布拉'].includes('丹霞'));
+  // 拒绝表里的错对象不能被误补
+  assert.ok(!long['海昏侯'], '海昏侯的缓存摘要是爵位词条，不应被回填成长介绍');
+  assert.ok(SPOT_DESC_DB['海昏侯'].includes('遗址公园'), '海昏侯原有正确简介应保留');
+  assert.ok(!SPOT_DESC_DB['鸣沙山'] && !SPOT_DESC_DB['南山公园'], '异地同名摘要不应被回填');
+});
+
 // ─────────────────────────── 汇总 ───────────────────────────
 // 注意：不要写 '\n通过 %d，失败 %d' % (...) ——
 // 全角逗号会让 util.format 把 %d 当字面量，整行输出成 NaN。

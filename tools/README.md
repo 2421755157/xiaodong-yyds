@@ -90,6 +90,10 @@ tools/
 ├── fix_wrong_subject.py  修简介/长介绍配到同名派生实体（机场/公司/餐馆/集团工商信息）：
 │                          按 data/subject_fix.json 换稿或撤掉长介绍（幂等，先 --dry-run；
 │                          判据 place_guard.derived_subject 同时接进百科抓取闸门与巡检第 53 项）
+├── fill_baike_cache.py   用 data/baike_api_db.json 里已有摘要回填漏掉的短简介/长介绍，并替换
+│                          挂到同名行政区/寺庙/垃圾场词条的短简介；不联网，逐条按人工裁定表
+│                          data/baike_backfill.json（desc/long/reject）落库并重过地域闸门；
+│                          巡检第 54 项守账本落地与候选闭环（幂等，先 --dry-run）
 ├── rekey_long_desc.py    长介绍分城键迁移：重名景点按「省|市|名」各存一条（幂等，先 --dry-run）
 ├── place_guard.py        景点文案「张冠李戴」判定：短简介 desc_reject()、长介绍 long_reject()
 ├── fetch_panorama.py     抓真实全景图 → js/panorama-db.js（sphere/wide；导出后自动按省分片）
@@ -112,6 +116,7 @@ data/                     原始缓存（断点续跑用，可直接提交进仓
 ├── spots_uniq.json        1888 个去重景点索引
 ├── regions_uniq.json      388 个省市索引
 ├── desc_db.json           景点简介原始数据
+├── baike_backfill.json    百科缓存回填账本（desc/long 采用条目 + reject 逐条理由，check #54 守候选闭环）
 ├── region_db.json         省市简介原始数据（前端不上屏：省/市文案都用手写句）
 ├── coords.json            景点坐标原始数据（重名景点按「省|市|名」分键）
 ├── coords_tried.json      查过但确实没有坐标的键（下轮不再重复请求）

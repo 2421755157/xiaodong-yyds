@@ -2704,6 +2704,89 @@ try:
 except Exception as e:
     problems.append('派生实体文案校验失败（%s）' % e)
 
+# 54) 百科缓存回填账本（tools/fill_baike_cache.py）闭环
+#     2026-12-18：补 13 条缺失短简介 + 13 条挂错对象的短简介（石梅湾垃圾场/龙宫镇/绵山镇…）
+#     + 26 条缺失长介绍，全部从 data/baike_api_db.json 缓存里取；逐条裁定在
+#     data/baike_backfill.json。这里守：账本落地、闸门未放宽、候选无遗漏。
+try:
+    import fill_baike_cache as _bf                                   # noqa: E402
+    from fetch_descriptions import desc_ok as _bf_desc_ok           # noqa: E402
+    from place_guard import long_reject as _bf_long_reject          # noqa: E402
+    _bf_ledger = json.load(io.open(os.path.join(ROOT, 'data', 'baike_backfill.json'), encoding='utf-8'))
+    _bf_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'), encoding='utf-8'))
+    _bf_desc = json.load(io.open(os.path.join(ROOT, 'data', 'desc_db.json'), encoding='utf-8'))
+    _bf_long = json.load(io.open(os.path.join(ROOT, 'data', 'long_db.json'), encoding='utf-8'))
+    _bf_baike = json.load(io.open(os.path.join(ROOT, 'data', 'baike_api_db.json'), encoding='utf-8'))
+    _bf_block = json.load(io.open(os.path.join(ROOT, 'data', 'desc_block.json'), encoding='utf-8'))
+    _bf_rej = json.load(io.open(os.path.join(ROOT, 'data', 'desc_reject.json'), encoding='utf-8'))
+    _bf_drop = json.load(io.open(os.path.join(ROOT, 'data', 'long_dropped.json'), encoding='utf-8'))
+    _bf_lblock = json.load(io.open(os.path.join(ROOT, 'data', 'long_block.json'), encoding='utf-8'))
+    _bf_by_key, _bf_dup = _bf.spot_index(_bf_spots)
+
+    _bf_bad = []
+    _bf_acc_desc = _bf_ledger.get('desc') or {}
+    _bf_acc_long = _bf_ledger.get('long') or {}
+    _bf_rj_desc = (_bf_ledger.get('reject') or {}).get('desc') or {}
+    _bf_rj_long = (_bf_ledger.get('reject') or {}).get('long') or {}
+    if len(_bf_acc_desc) < 10 or len(_bf_acc_long) < 10:
+        _bf_bad.append('账本条目过少（%d/%d）' % (len(_bf_acc_desc), len(_bf_acc_long)))
+
+    for _k in _bf_acc_desc:
+        _s = _bf_by_key.get(_k)
+        if not _s:
+            _bf_bad.append('desc 账本键不在景点表：%s' % _k)
+            continue
+        _a = _bf.abs_of(_bf_baike, _s['name'])
+        _v = _bf_desc.get(_k)
+        if not isinstance(_v, list) or _v[0] != _a:
+            _bf_bad.append('desc %s 与缓存摘要不一致（未回填？）' % _k)
+        elif not _bf_desc_ok(_a, _s['name'], _s.get('city', ''), _s.get('prov', '')):
+            _bf_bad.append('desc %s 过不了地域闸门' % _k)
+    for _k in _bf_acc_long:
+        _s = _bf_by_key.get(_k)
+        if not _s:
+            _bf_bad.append('long 账本键不在景点表：%s' % _k)
+            continue
+        _a = _bf.normalize_long(_bf.abs_of(_bf_baike, _s['name']))
+        _st = _bf.desc_text(_bf_desc.get(_k))
+        if len(_a) < _bf.LONG_MIN or _bf_long.get(_k) != _a:
+            _bf_bad.append('long %s 与缓存摘要不一致（未回填？）' % _k)
+        elif not _bf_desc_ok(_a[:400], _s['name'], _s.get('city', ''), _s.get('prov', '')):
+            _bf_bad.append('long %s 过不了简介闸门' % _k)
+        elif _bf_long_reject(_a, [(_s.get('prov', ''), _s.get('city', ''))], name=_s['name']):
+            _bf_bad.append('long %s 过不了长介绍闸门' % _k)
+        elif _s.get('city', '') not in _a:
+            _bf_bad.append('long %s 正文未提本市' % _k)
+        elif not _st:
+            _bf_bad.append('long %s 缺短简介' % _k)
+        elif _bf.intro_repeat(_a, _st):
+            _bf_bad.append('long %s 与短简介重复' % _k)
+    _bf_dup_keys = set(_bf_acc_desc) & set(_bf_acc_long)
+    if _bf_dup_keys:
+        _bf_bad.append('同一键既回填简介又回填长介绍：%s' % '、'.join(sorted(_bf_dup_keys)[:2]))
+    _bf_conflict = (set(_bf_acc_desc) & set(_bf_rj_desc)) | (set(_bf_acc_long) & set(_bf_rj_long))
+    if _bf_conflict:
+        _bf_bad.append('账本接受与拒绝冲突：%s' % '、'.join(sorted(_bf_conflict)[:2]))
+
+    # 候选闭环：现在仍缺且过闸门的候选，必须且只能正好是 reject 里那些
+    _bf_dc = {k for _s, k, _a, _b in _bf.desc_candidates(
+        _bf_spots, _bf_desc, _bf_baike, _bf_dup, _bf_block, _bf_rej)}
+    _bf_lc = {k for _s, k, _a, _b in _bf.long_candidates(
+        _bf_spots, _bf_long, _bf_baike, _bf_dup, _bf_drop, _bf_lblock)}
+    if _bf_dc != set(_bf_rj_desc):
+        _bf_bad.append('简介候选与拒绝账本不一致（候选 %d / 账本 %d，遗漏 %s）'
+                       % (len(_bf_dc), len(_bf_rj_desc),
+                          '、'.join(sorted(_bf_dc - set(_bf_rj_desc))[:2]) or '无'))
+    if _bf_lc != set(_bf_rj_long):
+        _bf_bad.append('长介绍候选与拒绝账本不一致（候选 %d / 账本 %d，遗漏 %s）'
+                       % (len(_bf_lc), len(_bf_rj_long),
+                          '、'.join(sorted(_bf_lc - set(_bf_rj_long))[:2]) or '无'))
+    if _bf_bad:
+        problems.append('百科缓存回填账本未闭环：%s → python tools/fill_baike_cache.py'
+                        % '；'.join(_bf_bad[:3]))
+except Exception as e:
+    problems.append('百科缓存回填账本校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)
