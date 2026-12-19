@@ -65,7 +65,7 @@ export function baiduPanoUrl(lng, lat, opts = {}) {
 }
 
 // 高德静态街景（单视角）
-export function amapStreetUrl(lng, lat, opts = {}) {
+function amapStreetUrl(lng, lat, opts = {}) {
   if (!AMAP_KEY || !validCoord(lng, lat)) return null;
   const size = opts.size || '1024*512';
   const p = new URLSearchParams({

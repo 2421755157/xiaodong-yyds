@@ -175,7 +175,7 @@ export const store = {
 };
 
 // ═══ 成就称号：按足迹总数解锁 ═══
-export const TITLES = [
+const TITLES = [
   { need: 0,  title: '初次踏入夜色' },
   { need: 3,  title: '开始有了秘密基地' },
   { need: 6,  title: '山河间的常客' },

@@ -10,7 +10,7 @@
     85 条全景，99% 都和这次点击无关。简介（11-13 按省、12-12 按市）、
     图组（11-25 按省）、历史沿革（12-12 按市）都已分片，只剩这两份还是整库。
 
-分片规则（与 shard_gallery / shard_long 同一套键规则，不另立规则）：
+分片规则（公共骨架见 tools/shard_common.py，与 shard_gallery / shard_long 同一套）：
     · 归属省份：键是「省|市|名」的取第一段；键是裸名的，用 data/spots_uniq.json
       里该景点名唯一的省份（重名景点一律走分城键）
     · **一省一片**，只给库里真有数据的省建片；省名排序决定片号，写进
@@ -32,20 +32,22 @@ tools/fetch_panorama.py 生成，巡检与单测读它）；本工具只做派�
     python tools/shard_detail_db.py            # 生成
     python tools/shard_detail_db.py --check    # 只比对，不写盘（有差异返回 1）
 """
-import io
-import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import DATA, JS, js_export, load_json
+from shard_common import (index_by_province, unique_prov_by_name, mapping_json,
+                          drifted, write_files, read_export_db)
+
+UNKNOWN = '有 %d 条找不到归属省份（如 %s）—— 幽灵键先清掉，前端永远取不到'
 
 SPECS = [
     {
         'key': 'coords',
         'label': '景点坐标',
         'src': os.path.join(JS, 'coords-db.js'),
-        'src_var': 'COORD_DB',
+        'src_var': 'export const COORD_DB',
         'file_prefix': 'coords-shard-',
         'export_prefix': 'COORD_SHARD_',
         'map_file': os.path.join(JS, 'coords-shard-map.js'),
@@ -56,7 +58,7 @@ SPECS = [
         'key': 'panorama',
         'label': '实景全景',
         'src': os.path.join(JS, 'panorama-db.js'),
-        'src_var': 'PANORAMA_DB',
+        'src_var': 'export const PANORAMA_DB',
         'file_prefix': 'panorama-shard-',
         'export_prefix': 'PANORAMA_SHARD_',
         'map_file': os.path.join(JS, 'panorama-shard-map.js'),
@@ -66,57 +68,12 @@ SPECS = [
 ]
 
 
-def read_src(path, var):
-    """读导出的源库（js 文件里的对象字面量，格式与 js_export 一致）。"""
-    if not os.path.exists(path):
-        raise SystemExit('%s 不存在 —— 先跑 python tools/fetch_coords.py 或 fetch_panorama.py'
-                         % os.path.relpath(path, os.path.dirname(JS)))
-    s = io.open(path, encoding='utf-8').read()
-    a = s.index('export const ' + var)
-    return json.loads(s[s.index('{', a):s.rindex('}') + 1])
-
-
-def entry_prov(key, prov_by_name):
-    """键 → 省份。分城键取第一段；裸名键查景点索引。查不到返回 None。"""
-    if '|' in key:
-        parts = key.split('|')
-        return parts[0] if len(parts) >= 3 else None
-    return prov_by_name.get(key)
-
-
-def province_index(db, spots):
-    """返回 (buckets, mapping, provs)。只给真有数据的省建片。"""
-    name_cnt = {}
-    for s in spots:
-        name_cnt[s['name']] = name_cnt.get(s['name'], 0) + 1
-    # 重名景点在库里没有裸名键，裸名一旦出现必然唯一
-    prov_by_name = {s['name']: s['prov'] for s in spots if name_cnt[s['name']] == 1}
-
-    groups = {}
-    unknown = []
-    for k, v in db.items():
-        p = entry_prov(k, prov_by_name)
-        if not p:
-            unknown.append(k)
-            continue
-        groups.setdefault(p, {})[k] = v
-    if unknown:
-        raise SystemExit('有 %d 条找不到归属省份（如 %s）—— 幽灵键先清掉，前端永远取不到'
-                         % (len(unknown), '、'.join(unknown[:3])))
-
-    provs = sorted(groups)
-    buckets = [groups[p] for p in provs]
-    mapping = {p: i for i, p in enumerate(provs)}
-    return buckets, mapping, provs
-
-
 def render_map(spec, mapping):
     head = ('// ═══ %s分片映射（生成文件，勿手改）═══\n'
             '// 生成：tools/shard_detail_db.py。省份 → 分片号，前端只查表。\n'
             '// 一省一片：详情页打开一处景点只下它所在的那一片，没数据的省不在表里。\n'
             'export const %s = ' % (spec['label'], spec['map_var']))
-    return head + json.dumps({k: mapping[k] for k in sorted(mapping)},
-                             ensure_ascii=False, indent=1) + ';\n'
+    return head + mapping_json(mapping)
 
 
 def render_shard(spec, i, prov, data, total):
@@ -133,10 +90,15 @@ def shard_path(spec, i):
 
 
 def plan_one(spec, spots):
-    db = read_src(spec['src'], spec['src_var'])
+    db = read_export_db(
+        spec['src'], spec['src_var'],
+        '%s 不存在 —— 先跑 python tools/fetch_coords.py 或 fetch_panorama.py'
+        % os.path.relpath(spec['src'], os.path.dirname(JS)))
     if not db:
         raise SystemExit('%s 为空，拒绝分片' % os.path.basename(spec['src']))
-    buckets, mapping, provs = province_index(db, spots)
+    # 只给真有数据的省建片：没数据的省不进映射表
+    buckets, mapping, provs = index_by_province(
+        db, unique_prov_by_name(spots), UNKNOWN)
     n = len(buckets)
     files = {spec['map_file']: render_map(spec, mapping)}
     for i, b in enumerate(buckets):
@@ -160,15 +122,8 @@ def write(plans=None):
     if plans is None:
         plans = plan()
     for r in plans.values():
-        spec = r['spec']
-        files = r['files']
-        keep = {os.path.basename(p) for p in files}
         # 旧规则残留的分片：片号多于新方案时必须删掉，否则前端会请求到旧内容
-        for f in os.listdir(JS):
-            if f.startswith(spec['file_prefix']) and f.endswith('.js') and f not in keep:
-                os.remove(os.path.join(JS, f))
-        for path, text in files.items():
-            io.open(path, 'w', encoding='utf-8', newline='\n').write(text)
+        write_files(r['files'], (r['spec']['file_prefix'],), JS)
     return plans
 
 
@@ -179,10 +134,7 @@ def main():
     if check_only:
         bad = []
         for r in plans.values():
-            for path, text in r['files'].items():
-                cur = io.open(path, encoding='utf-8').read() if os.path.exists(path) else ''
-                if cur != text:
-                    bad.append(os.path.basename(path))
+            bad.extend(drifted(r['files']))
         if bad:
             print('详情页附带库分片与源不一致：%s → python tools/shard_detail_db.py'
                   % '、'.join(bad[:4]))

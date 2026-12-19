@@ -117,7 +117,7 @@ function bumpTex(key, o = {}) {
 }
 
 // ─── 对外：各类地表纹理 ───
-export function groundTexture(kind, seed = 3) {
+function groundTexture(kind, seed = 3) {
   const cfg = {
     grass: { base: [0.19, 0.32, 0.16], tint: [0.34, 0.44, 0.18], amp: 0.55, scale: 10, tintAmt: 0.55 },
     dirt:  { base: [0.34, 0.27, 0.19], tint: [0.46, 0.38, 0.27], amp: 0.5, scale: 13, tintAmt: 0.5 },
@@ -256,7 +256,7 @@ export function grassBladeTexture(size = 64) {
 export function tex(kind, repeat = 4, seed = 3) {
   return memo('T:' + kind + ':' + repeat + ':' + seed, () => finish(groundTexture(kind, seed), repeat, true));
 }
-export function bump(kind, repeat = 4, scale = 0.35) {
+function bump(kind, repeat = 4, scale = 0.35) {
   return memo('B:' + kind + ':' + repeat + ':' + scale, () => {
     const t = finish(bumpTex(kind, { crack: kind === 'rock' || kind === 'stone' }), repeat, false);
     return t;

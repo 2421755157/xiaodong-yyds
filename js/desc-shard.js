@@ -27,7 +27,7 @@ const view = Object.create(null);   // 已到货条目合并视图（同步读�
 let allDone = false;        // 搜索用的「整库尝试过一次」
 
 /** 省份 → 片号；未知省份返回 -1 */
-export function descShardOf(prov) {
+function descShardOf(prov) {
   const i = prov == null ? -1 : DESC_SHARD_OF[prov];
   return Number.isInteger(i) ? i : -1;
 }

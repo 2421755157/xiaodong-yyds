@@ -22,7 +22,7 @@ import { SPOT_TYPE } from './china-data.js';
 export const MAX_DESC_HITS = 60;
 
 /** 排序档位：数字越小越靠前 */
-export const RANK = {
+const RANK = {
   EXACT: 0,     // 景点名与关键词完全相同（搜「西湖」先给西湖，再给西湖公园、瘦西湖）
   NAME: 1,      // 景点名包含关键词
   DESC: 2,      // 只有正文提到

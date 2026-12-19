@@ -19,10 +19,17 @@
 tools/
 ├── common.py              公共模块：网络出口（open_url / http_get / http_json，统一读 PROXY 与重试退避）、
 │                          清洗、相关性判定、敏感词过滤（巡检第 50 项禁止工具再私自 urlopen）
+├── shard_common.py        分片公共骨架：5 个 shard_*.py 共用的「读导出源 → 按省/市归桶 →
+│                          字典序定片号 → 写盘清过期分片 / --check 逐字节比对」；
+│                          键规则（「省|市|名」取段 + 唯一裸名查 spots_uniq）与报错口径只此一份
+│                          （巡检第 55 项禁止派生工具再抄一份归桶/定片号）
+├── webp_core.py           WebP 变体公共骨架：card_webp / cover_webp 共用的裁白边、缩放、
+│                          逐级降质编码、320 小档路径与账本读写（SMALL_W/Q/SCHEME 只此一份；
+│                          巡检第 55 项禁止派生工具再抄一份编码骨架/常量）
 ├── build-spot-index.mjs   从 js/china-data.js 生成景点/省市索引
 ├── fetch_descriptions.py  抓简介（景点 + 省市）→ spot-desc-db.js（省市词条只留缓存）
 │                          （导出后自动重跑 shard_desc.py；region 只导出省份条目）
-├── shard_desc.py         简介库一省一片（34 片）→ js/spot-desc-shard-*.js（列表/详情只下本省那一片）
+├── shard_desc.py         简介库一省一片（34 片）→ js/spot-desc-shard-*.js（列表/详情只下本省那一片；骨架见 shard_common.py）
 ├── fetch_images.py        抓照片（主图 / 补充图组）→ data/img_db.json
 ├── fetch_baike_api.py     ★ 主通道：百科 openapi 摘要 + 360 图搜照片（无需浏览器）
 ├── download_baike_img.py  下载图片到 img/baike/ 并压到 800px（同源托管）

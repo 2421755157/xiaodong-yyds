@@ -348,7 +348,7 @@ function showPanoError(stage) {
 // ── 关闭 ──
 // 关掉后把焦点还回触发它的按钮：否则焦点会停在已被 hidden 的浮层里，
 // 读屏用户按完 ESC 就"失联"，下一次 Tab 从文档开头重新数起。
-export function closePanorama() {
+function closePanorama() {
   if (S) { S.close(); S = null; }
   const box = document.getElementById('pano-overlay');
   if (box) { box.hidden = true; box.querySelector('.pano-stage').innerHTML = ''; }

@@ -44,12 +44,11 @@ import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-import img_trim
-
-try:
-    from PIL import Image
-except ImportError:
-    Image = None
+# 编码骨架（裁白边 / 缩放 / 逐级降质 / 小档路径 / 账本读写）与 card_webp 共用一份，
+# 见 tools/webp_core.py。本文件只留「省市封面」自己的规则：命名、封面字典、账本结构。
+from webp_core import (Image, load_json, save_json, small_rel_of,
+                       prepare as _prepare, encode, small_up_to_date,
+                       SMALL_W, SMALL_Q, SMALL_MAX_BYTES, SMALL_SCHEME)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JS = os.path.join(ROOT, 'js')
@@ -61,13 +60,6 @@ TARGET_W = 640          # 卡片 280~300 CSS px × 2x = 560~600 设备像素，6
 QUALITY = 75
 SCHEME = 2              # 账本方案版本：改了取景/编码策略就 +1，重跑会重编码
                         # 2：先裁左右纯白边再缩放（tools/img_trim.py）
-METHOD = 6              # WebP 编码强度：6 比默认 4 小 5~8%，单图约 0.3s
-
-# 小档：1x 屏专用（判据与 tools/card_webp.py 同一套，别各改各的）
-SMALL_W = 320
-SMALL_Q = 72
-SMALL_MAX_BYTES = 60 * 1024
-SMALL_SCHEME = 1
 
 HEADER = (
     '// ═══ 省市卡片封面（省份为手工指定的地标实景，城市取本城景点里够清晰的一张）═══\n'
@@ -77,62 +69,10 @@ HEADER = (
     '// 缺项时前端回退到原渐变底色，不会出现破图\n')
 
 
-def load_json(path, default):
-    try:
-        return json.load(io.open(path, encoding='utf-8'))
-    except Exception:
-        return default
-
-
-def save_json(path, obj):
-    io.open(path, 'w', encoding='utf-8').write(
-        json.dumps(obj, ensure_ascii=False, indent=0, sort_keys=True))
-
-
 def variant_rel(src_rel, prefix):
     """变体路径只由源路径决定，重跑不会换名（换了名就等于缓存全部失效）"""
     h = hashlib.md5(src_rel.encode('utf-8')).hexdigest()[:16]
     return 'img/cover/%s-%s.webp' % (prefix, h)
-
-
-def small_rel_of(big_rel):
-    """img/cover/pv-xxxx.webp → img/cover/pv-xxxx-320.webp（前缀由 640 档路径决定）"""
-    return big_rel[:-len('.webp')] + '-%d.webp' % SMALL_W
-
-
-def _prepare(src_abs):
-    im = Image.open(src_abs)
-    if im.mode != 'RGB':
-        im = im.convert('RGB')
-    # 与卡片图同一套判据（tools/img_trim.py）：带白框的封面缩到 640 宽之后，
-    # 省份/城市网格上就是一条白边（实测南通那张右侧 67px）。
-    return img_trim.apply(im)
-
-
-def _encode(im0, width, quality, max_bytes, dest_abs=None):
-    im = im0
-    if im.width > width:
-        im = im.resize((width, max(1, round(im.height * width / im.width))),
-                       Image.LANCZOS)
-    used_q = quality
-    for q in (quality, quality - 8, quality - 15, quality - 22):
-        buf = io.BytesIO()
-        im.save(buf, 'WEBP', quality=q, method=METHOD)
-        data = buf.getvalue()
-        used_q = q
-        if len(data) <= max_bytes:
-            break
-    if dest_abs:
-        tmp = dest_abs + '.tmp'
-        io.open(tmp, 'wb').write(data)
-        os.replace(tmp, dest_abs)
-    return len(data), im.width, im.height, used_q
-
-
-def _small_up_to_date(meta, small_abs, force):
-    s = (meta or {}).get('small') or {}
-    return bool(not force and s.get('w') == SMALL_W and s.get('v') == SMALL_SCHEME
-                and os.path.exists(small_abs))
 
 
 def ensure(rel, prefix, manifest, force=False, dry=False):
@@ -160,22 +100,22 @@ def ensure(rel, prefix, manifest, force=False, dry=False):
     need_big = not (not force and meta and meta.get('src') == src_rel
                     and meta.get('w') == TARGET_W and meta.get('q') == QUALITY
                     and meta.get('v') == SCHEME and os.path.exists(out_abs))
-    need_small = not _small_up_to_date(meta, small_abs, force)
+    need_small = not small_up_to_date(meta, small_abs, force, SMALL_W, SMALL_SCHEME)
     if need_big or need_small:
         if dry:
             im0 = _prepare(src_abs)          # 只算体积，不落盘
             if need_big:
-                _encode(im0, TARGET_W, QUALITY, 10 ** 9)
+                encode(im0, TARGET_W, QUALITY, 10 ** 9)
             if need_small:
-                _encode(im0, SMALL_W, SMALL_Q, SMALL_MAX_BYTES)
+                encode(im0, SMALL_W, SMALL_Q, SMALL_MAX_BYTES)
         else:
             im0 = _prepare(src_abs)          # 两档都要时只解码一次
             if need_big:
-                n, w, h, q = _encode(im0, TARGET_W, QUALITY, 10 ** 9, out_abs)
+                n, w, h, q = encode(im0, TARGET_W, QUALITY, 10 ** 9, out_abs)
                 meta = {'src': src_rel, 'w': w, 'h': h, 'q': QUALITY, 'v': SCHEME, 'bytes': n}
                 meta['small'] = (manifest.get(out_rel) or {}).get('small')
             if need_small:
-                sn, sw, sh, sq = _encode(im0, SMALL_W, SMALL_Q, SMALL_MAX_BYTES, small_abs)
+                sn, sw, sh, sq = encode(im0, SMALL_W, SMALL_Q, SMALL_MAX_BYTES, small_abs)
                 meta['small'] = {'p': small_rel, 'w': sw, 'h': sh, 'q': sq,
                                  'v': SMALL_SCHEME, 'bytes': sn}
             manifest[out_rel] = meta

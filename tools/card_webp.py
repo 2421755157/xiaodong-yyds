@@ -41,12 +41,11 @@ import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-import img_trim
-
-try:
-    from PIL import Image
-except ImportError:
-    Image = None
+# 编码骨架（裁白边 / 缩放 / 逐级降质 / 小档路径 / 账本读写）与 cover_webp 共用一份，
+# 见 tools/webp_core.py。本文件只留「卡片主图」自己的规则：命名、体积上限、账本结构。
+from webp_core import (Image, load_json, save_json, small_rel_of,
+                       prepare as _prepare, encode, small_up_to_date,
+                       SMALL_W, SMALL_Q, SMALL_MAX_BYTES, SMALL_SCHEME)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JS = os.path.join(ROOT, 'js')
@@ -59,28 +58,12 @@ QUALITY = 70
 MAX_BYTES = 90 * 1024   # 单张上限：极少数满屏细节的照片 q70 也要 140KB，逐级降质压下来
 SCHEME = 3              # 账本方案版本：改了取景/编码策略就 +1，重跑会重编码
                         # 3：先裁左右纯白边再缩放（tools/img_trim.py）
-METHOD = 6              # WebP 编码强度：6 比默认 4 小 5~8%
 
 # 小档：1x 屏专用。宽度按卡片最小宽 280 CSS px 取 320（留 14% 余量，够浏览器
 # 在 0.5px 取整时不做上采样）。质量 72 而不是 70 —— 320 宽的画面细节本来就少，
 # 压太狠在文字/栏杆边缘会糊，而这一档每张只有 10KB 上下，多给 2 个质量点很便宜。
-SMALL_W = 320
-SMALL_Q = 72
-SMALL_MAX_BYTES = 60 * 1024
-SMALL_SCHEME = 1        # 小档自己的方案版本：改了 SMALL_W/SMALL_Q 就 +1
+# 参数同 tools/webp_core.py（与封面共用一套）。
 MIN_SRC_BYTES = 0       # 0 = 全部生成：映射必须全覆盖，否则前端要靠 404 才知道没有
-
-
-def load_json(path, default):
-    try:
-        return json.load(io.open(path, encoding='utf-8'))
-    except Exception:
-        return default
-
-
-def save_json(path, obj):
-    io.open(path, 'w', encoding='utf-8').write(
-        json.dumps(obj, ensure_ascii=False, indent=0, sort_keys=True))
 
 
 def read_main_images():
@@ -103,67 +86,15 @@ def variant_rel(src_rel):
     return 'img/card/%s.webp' % stem
 
 
-def small_rel_of(big_rel):
-    """img/card/abc.webp → img/card/abc-320.webp。
-
-    前缀而不是后缀（abc-320.webp 而不是 abc.320.webp）：后缀会跟"同名不同图"
-    的命名撞车，前缀只由 640 变体的路径决定，前端一行正则就能推出来。
-    """
-    return big_rel[:-len('.webp')] + '-%d.webp' % SMALL_W
-
-
-def _prepare(src_abs):
-    """打开源图并裁掉左右纯白边（不缩放）。640/320 两档共用这一次解码。"""
-    im = Image.open(src_abs)
-    if im.mode != 'RGB':
-        im = im.convert('RGB')
-    # 拼版图 / 带白框的扫描图，缩到 640 宽后白框就成了卡片两边的白条。
-    # 判定在 tools/img_trim.py，只认「近白 + 极平 + 与画面之间有硬边」的左右白边。
-    return img_trim.apply(im)
-
-
-def _encode(im0, width, quality, max_bytes, dest_abs=None):
-    """把已裁好的图缩到 width 宽编码；超过 max_bytes 就逐级降质。
-
-    绝大多数照片 q70 就够（640 档中位 36KB）；少数满屏细节的（密集瓦顶、树林、
-    岩壁）q70 也要 120KB+，那是这张图本身的信息量，不是参数问题。逐级降质能把
-    它们压到上限内，代价是局部略糊 —— 只在 170px 高的卡片上出现，看不出来。
-    """
-    im = im0
-    if im.width > width:
-        im = im.resize((width, max(1, round(im.height * width / im.width))),
-                       Image.LANCZOS)
-    used_q = quality
-    for q in (quality, quality - 8, quality - 15, quality - 22):
-        buf = io.BytesIO()
-        im.save(buf, 'WEBP', quality=q, method=METHOD)
-        data = buf.getvalue()
-        used_q = q
-        if len(data) <= max_bytes:
-            break
-    if dest_abs:
-        os.makedirs(os.path.dirname(dest_abs), exist_ok=True)
-        tmp = dest_abs + '.tmp'
-        io.open(tmp, 'wb').write(data)
-        os.replace(tmp, dest_abs)
-    return len(data), im.width, im.height, used_q
-
-
 def _up_to_date(meta, src_rel, out_abs, force):
     return bool(not force and meta and meta.get('src') == src_rel
                 and meta.get('v') == SCHEME and meta.get('w') == TARGET_W
                 and os.path.exists(out_abs))
 
 
-def _small_up_to_date(meta, small_abs, force):
-    s = (meta or {}).get('small') or {}
-    return bool(not force and s.get('w') == SMALL_W and s.get('v') == SMALL_SCHEME
-                and os.path.exists(small_abs))
-
-
 def ensure(src_rel, manifest, force=False, dry=False):
     out_rel = variant_rel(src_rel)
-    small_rel = small_rel_of(out_rel)
+    small_rel = small_rel_of(out_rel, SMALL_W)
     src_abs = os.path.join(ROOT, src_rel.replace('/', os.sep))
     out_abs = os.path.join(ROOT, out_rel.replace('/', os.sep))
     small_abs = os.path.join(ROOT, small_rel.replace('/', os.sep))
@@ -172,25 +103,25 @@ def ensure(src_rel, manifest, force=False, dry=False):
     src_bytes = os.path.getsize(src_abs)
     meta = manifest.get(out_rel)
     need_big = not _up_to_date(meta, src_rel, out_abs, force)
-    need_small = not _small_up_to_date(meta, small_abs, force)
+    need_small = not small_up_to_date(meta, small_abs, force, SMALL_W, SMALL_SCHEME)
     if not need_big and not need_small:
         return out_rel, src_bytes, meta.get('bytes', 0)
 
     if dry:
         im0 = _prepare(src_abs)
         if need_big:
-            n, _w, _h, _q = _encode(im0, TARGET_W, QUALITY, MAX_BYTES)
+            n, _w, _h, _q = encode(im0, TARGET_W, QUALITY, MAX_BYTES)
         if need_small:
-            n, _w, _h, _q = _encode(im0, SMALL_W, SMALL_Q, SMALL_MAX_BYTES)
+            n, _w, _h, _q = encode(im0, SMALL_W, SMALL_Q, SMALL_MAX_BYTES)
         return out_rel, src_bytes, n
 
     im0 = _prepare(src_abs)          # 两档都要时只解码一次
     if need_big:
-        n, w, h, q = _encode(im0, TARGET_W, QUALITY, MAX_BYTES, out_abs)
+        n, w, h, q = encode(im0, TARGET_W, QUALITY, MAX_BYTES, out_abs)
         meta = {'src': src_rel, 'w': w, 'h': h, 'q': q, 'v': SCHEME, 'bytes': n}
         meta['small'] = (manifest.get(out_rel) or {}).get('small')   # 先保住旧的小档记录
     if need_small:
-        sn, sw, sh, sq = _encode(im0, SMALL_W, SMALL_Q, SMALL_MAX_BYTES, small_abs)
+        sn, sw, sh, sq = encode(im0, SMALL_W, SMALL_Q, SMALL_MAX_BYTES, small_abs)
         meta['small'] = {'p': small_rel, 'w': sw, 'h': sh, 'q': sq,
                          'v': SMALL_SCHEME, 'bytes': sn}
     manifest[out_rel] = meta
@@ -219,7 +150,7 @@ def main():
     small_total = 0
     small_n = 0
     for s in srcs:
-        p = os.path.join(ROOT, small_rel_of(variant_rel(s)).replace('/', os.sep))
+        p = os.path.join(ROOT, small_rel_of(variant_rel(s), SMALL_W).replace('/', os.sep))
         if os.path.exists(p):
             small_n += 1
             small_total += os.path.getsize(p)
@@ -234,7 +165,7 @@ def main():
     missing = [s for s in srcs
                if not os.path.exists(os.path.join(ROOT, variant_rel(s).replace('/', os.sep)))
                or not os.path.exists(os.path.join(
-                   ROOT, small_rel_of(variant_rel(s)).replace('/', os.sep)))]
+                   ROOT, small_rel_of(variant_rel(s), SMALL_W).replace('/', os.sep)))]
     print('卡片主图变体：%d 张，%dKB → %dKB（%+.0f%%）→ img/card/、data/card_webp.json'
           % (len(srcs), before / 1024, after / 1024,
              (after - before) * 100.0 / max(1, before)))

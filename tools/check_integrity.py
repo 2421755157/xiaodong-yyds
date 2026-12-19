@@ -2787,6 +2787,66 @@ try:
 except Exception as e:
     problems.append('百科缓存回填账本校验失败（%s）' % e)
 
+# 55) 派生工具骨架各只有一份：分片（shard_common.py）与 WebP 变体（webp_core.py）
+#     2026-12-19：5 个 shard_*.py 各抄一份「归桶 → 定片号 → 写盘清理」、2 个 *_webp.py
+#     各抄一份「裁白边 → 缩放 → 逐级降质 → 320 小档」，抄到漂移：shard_desc 放行段数不足
+#     的幽灵键、card/cover 的 SMALL_W 各写一份。这里守住骨架只在公共模块里，派生工具
+#     只 import 不重定义；并自检判据不是空转（负向注入时把旧函数定义放回工具就会报红）。
+try:
+    import shard_common as _sc                                       # noqa: E402
+    import webp_core as _wc                                          # noqa: E402
+    _sc_api = ('read_export_db', 'unique_prov_by_name', 'unique_city_by_name', 'prov_of',
+               'city_of', 'index_by_province', 'index_by_city', 'mapping_json',
+               'drifted', 'write_files')
+    _wc_api = ('prepare', 'encode', 'small_rel_of', 'small_up_to_date', 'load_json',
+               'save_json', 'write_bytes', 'SMALL_W', 'SMALL_Q', 'SMALL_MAX_BYTES', 'METHOD')
+    _sc_missing = [a for a in _sc_api if not hasattr(_sc, a)]
+    _wc_missing = [a for a in _wc_api if not hasattr(_wc, a)]
+    if _sc_missing:
+        problems.append('tools/shard_common.py 缺少公共接口：%s' % '、'.join(_sc_missing))
+    if _wc_missing:
+        problems.append('tools/webp_core.py 缺少公共接口：%s' % '、'.join(_wc_missing))
+
+    _shard_tools = ['shard_desc.py', 'shard_long.py', 'shard_gallery.py',
+                    'shard_spot_images.py', 'shard_detail_db.py']
+    _webp_tools = ['card_webp.py', 'cover_webp.py']
+    # 各工具自己的 read_src/read_source_db 只是套一层 read_export_db 并带各自报错文案，
+    # 允许存在；禁止的是再写一份归桶/定片号/清理（下面这些）。
+    _shard_pat = re.compile(r'^def (?:entry_prov|entry_city|province_index|city_index'
+                            r'|build)\s*\(', re.M)
+    _webp_pat = re.compile(r'^(?:def (?:_encode|_prepare|_small_up_to_date|small_rel_of'
+                           r'|load_json|save_json)\s*\(|(?:SMALL_W|SMALL_Q|SMALL_MAX_BYTES'
+                           r'|METHOD|SMALL_SCHEME)\s*=)', re.M)
+    # 判据自检：拿旧代码里的行确认正则仍能命中，避免改写法后守门空转
+    if not (_shard_pat.search('def entry_prov(key, prov_by_name):\n')
+            and _shard_pat.search('def build(db, prov_by_name):\n')):
+        problems.append('分片骨架判据自检失败（正则已失效）')
+    if not (_webp_pat.search('def _encode(im0, width, quality, max_bytes):\n')
+            and _webp_pat.search('SMALL_W = 320\n')):
+        problems.append('WebP 骨架判据自检失败（正则已失效）')
+
+    _tools_dir = os.path.join(ROOT, 'tools')
+    _dup_bad = []
+    for _f in _shard_tools:
+        _s = io.open(os.path.join(_tools_dir, _f), encoding='utf-8').read()
+        if 'from shard_common import' not in _s:
+            _dup_bad.append('%s 未 import shard_common' % _f)
+        _m = _shard_pat.search(_s)
+        if _m:
+            _dup_bad.append('%s:%d 又抄了骨架函数' % (_f, _s.count('\n', 0, _m.start()) + 1))
+    for _f in _webp_tools:
+        _s = io.open(os.path.join(_tools_dir, _f), encoding='utf-8').read()
+        if 'from webp_core import' not in _s:
+            _dup_bad.append('%s 未 import webp_core' % _f)
+        _m = _webp_pat.search(_s)
+        if _m:
+            _dup_bad.append('%s:%d 又抄了编码骨架/常量' % (_f, _s.count('\n', 0, _m.start()) + 1))
+    if _dup_bad:
+        problems.append('派生工具骨架又分叉了：%s → 公共部分放回 tools/shard_common.py '
+                        '/ tools/webp_core.py' % '；'.join(_dup_bad[:4]))
+except Exception as e:
+    problems.append('工具骨架收敛校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

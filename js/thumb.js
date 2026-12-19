@@ -8,7 +8,7 @@
 //   · data: 占位图、以及已经是缩略图的地址 → 原样返回
 // 拼出来的文件可能不存在（新抓的景点还没跑 build_thumbs），所以调用方必须挂
 // onerror 退回原图 —— app.js renderRelated 就是这么做的。
-export const THUMB_W = 240;
+const THUMB_W = 240;
 
 const LOCAL_EXT = /\.(jpe?g|png|webp)$/i;
 // 360 图床的缩放路径是 /dr/<宽>_<高>_/（末尾还有一个下划线，别漏）

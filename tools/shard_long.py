@@ -10,7 +10,7 @@
     详情页永远只显示**眼前这一处**的正文，所以粒度对齐到「市」：
     一市一片，单片 188B~30KB、中位 4KB（353 片，合计仍是那 1966KB）。
 
-分片规则：
+分片规则（公共骨架见 tools/shard_common.py）：
     · 归属城市：键是「省|市|名」的取前两段；键是裸名的，用 data/spots_uniq.json
       里该景点名唯一的那一处所在的城市（重名景点一律走分城键，裸名键不会命中
       重名景点）
@@ -30,16 +30,18 @@ data/long_db.json 仍是唯一的源（抓取管线写它，clean_long_desc / re
     python tools/shard_long.py            # 生成
     python tools/shard_long.py --check    # 只比对，不写盘（有差异返回 1）
 """
-import io
-import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import DATA, JS, js_export, load_json
+from shard_common import (index_by_city, unique_city_by_name, mapping_json,
+                          drifted, write_files)
 
 SRC = os.path.join(DATA, 'long_db.json')
 MAP = os.path.join(JS, 'long-shard-map.js')
+PREFIX = 'long-db-'
+UNKNOWN = '有 %d 条长介绍找不到归属城市（如 %s）—— 先修 data/spots_uniq.json'
 
 # 单片体积上限（KB）。一市一片的实测最大 30KB（北京 23 条），中位 4KB。
 # 留一倍余量；超过它说明分片规则又被合并回「一省一片」甚至整库，
@@ -48,44 +50,7 @@ SHARD_MAX_KB = 64
 
 
 def shard_path(i):
-    return os.path.join(JS, 'long-db-%d.js' % i)
-
-
-def entry_city(key, city_by_name):
-    """键 → 「省|市」。分城键取前两段；裸名键查景点索引。查不到返回 None。"""
-    if '|' in key:
-        parts = key.split('|')
-        if len(parts) < 3:
-            return None
-        return parts[0] + '|' + parts[1]
-    return city_by_name.get(key)
-
-
-def city_index(db, spots):
-    """返回 (buckets, mapping, cities, total)。buckets[i] 是第 i 片的 {键: 正文}。"""
-    name_cnt = {}
-    for s in spots:
-        name_cnt[s['name']] = name_cnt.get(s['name'], 0) + 1
-    # 重名景点在库里没有裸名键，裸名一旦出现必然唯一
-    city_by_name = {s['name']: s['prov'] + '|' + s['city']
-                    for s in spots if name_cnt[s['name']] == 1}
-
-    groups = {}
-    unknown = []
-    for k, v in db.items():
-        ck = entry_city(k, city_by_name)
-        if not ck:
-            unknown.append(k)
-            continue
-        groups.setdefault(ck, {})[k] = v
-    if unknown:
-        raise SystemExit('有 %d 条长介绍找不到归属城市（如 %s）—— 先修 data/spots_uniq.json'
-                         % (len(unknown), '、'.join(unknown[:3])))
-
-    cities = sorted(groups)
-    buckets = [groups[c] for c in cities]
-    mapping = {c: i for i, c in enumerate(cities)}
-    return buckets, mapping, cities, len(db)
+    return os.path.join(JS, PREFIX + '%d.js' % i)
 
 
 def render_map(mapping):
@@ -93,8 +58,7 @@ def render_map(mapping):
             '// 生成：tools/shard_long.py。键是「省|市」，值是分片号，前端只查表。\n'
             '// 一市一片：详情页打开一处景点只下它所在的那一片。\n'
             'export const LONG_SHARD_OF = ')
-    return head + json.dumps({k: mapping[k] for k in sorted(mapping)},
-                             ensure_ascii=False, indent=1) + ';\n'
+    return head + mapping_json(mapping)
 
 
 def render_shard(i, city, data, total):
@@ -113,12 +77,13 @@ def plan():
     if not db:
         raise SystemExit('data/long_db.json 为空，拒绝分片')
     spots = load_json(os.path.join(DATA, 'spots_uniq.json'), [])
-    buckets, mapping, cities, total = city_index(db, spots)
+    buckets, mapping, cities = index_by_city(
+        db, unique_city_by_name(spots), UNKNOWN)
     n = len(buckets)
     files = {MAP: render_map(mapping)}
     for i, b in enumerate(buckets):
         files[shard_path(i)] = render_shard(i, cities[i], b, n)
-    return files, buckets, mapping, cities, total
+    return files, buckets, mapping, cities, len(db)
 
 
 def write(files=None):
@@ -127,12 +92,7 @@ def write(files=None):
         files = plan()[0]
     # 旧规则残留的分片文件：片号多于新方案时必须删掉，否则那些文件里
     # 的内容会被 check_integrity 当成「库里还有的正文」，前端却永远读不到。
-    keep = {os.path.basename(p) for p in files}
-    for f in os.listdir(JS):
-        if f.startswith('long-db-') and f.endswith('.js') and f not in keep:
-            os.remove(os.path.join(JS, f))
-    for path, text in files.items():
-        io.open(path, 'w', encoding='utf-8', newline='\n').write(text)
+    write_files(files, (PREFIX,), JS)
     return files
 
 
@@ -141,11 +101,7 @@ def main():
     files, buckets, mapping, cities, total = plan()
 
     if check_only:
-        bad = []
-        for path, text in files.items():
-            cur = io.open(path, encoding='utf-8').read() if os.path.exists(path) else ''
-            if cur != text:
-                bad.append(os.path.basename(path))
+        bad = drifted(files)
         if bad:
             print('长介绍分片与源不一致：%s → python tools/shard_long.py' % '、'.join(bad))
             return 1
