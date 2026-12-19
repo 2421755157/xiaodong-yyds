@@ -28,6 +28,7 @@
 用法：
     python tools/fill_missing_desc.py --dry-run
     python tools/fill_missing_desc.py --limit 40 --conc 1 --gap 0.7   # 风控期建议这样跑
+    python tools/fill_missing_desc.py --names "重庆|重庆|李子坝,赤山"   # 只补指定景点（键同 desc_db：重名 省|市|名，唯一裸名）
 """
 import argparse
 import json
@@ -129,6 +130,10 @@ def main():
     # 百科 openapi 有风控：一次几百个容易连坐限流（12-04 那批就是 errno 6）。
     # 分批跑用 --limit，跑完再跑一次接着补（已补的会被上面的 pick_keyed 自然跳过）。
     ap.add_argument('--limit', type=int, default=0, help='本轮最多处理多少个')
+    # 定向补写：给了 --names 就只处理这些键（与 desc_db 同一套键规则：
+    # 重名景点「省|市|名」，唯一景点裸名）。别名表一次加几十条时用它逐批验收，
+    # 不必把整张待补清单重跑一遍。未知键直接报错，避免拼错后静默 0 命中。
+    ap.add_argument('--names', default='', help='逗号分隔的景点键，只补这些')
     args = ap.parse_args()
 
     spots = load_json(os.path.join(DATA, 'spots_uniq.json'), [])
@@ -145,6 +150,13 @@ def main():
     # 现在统一走 common.spot_key / pick_keyed（后者严格遵守"重名不许退到裸名"）。
     dup = dup_names(spots)
     todo = [s for s in spots if not pick_keyed(desc, s, dup)]
+    wanted = [x.strip() for x in args.names.split(',') if x.strip()]
+    if wanted:
+        known = {spot_key(s, dup): s for s in spots}
+        missing_keys = [k for k in wanted if k not in known]
+        if missing_keys:
+            ap.error('--names 里有景点表没有的键：%s' % '、'.join(missing_keys[:3]))
+        todo = [s for s in todo if spot_key(s, dup) in set(wanted)]
     if args.limit > 0:
         todo = todo[:args.limit]
     print('待补简介 %d 个（其中重名景点 %d 个，只认本市词条）'
