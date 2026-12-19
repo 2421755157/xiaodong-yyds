@@ -417,6 +417,37 @@ await test('卡片变体: 真实景点的卡片图确实指向已生成的变体
   }
 });
 
+// ─────────── 详情页封面宽幅变体（3:1 中带 WebP）───────────
+// 弹窗封面 min(720px,94vw)×240px，桌面宽度下原图约 55% 的像素被 object-fit:cover
+// 裁掉却仍整张下载。宽幅变体只留会显示的中带（img/baike/x.jpg → img/detail/x.webp），
+// 映射同样只由路径决定；这里守规则、非本地图不加工、真实文件存在且更小。
+await test('详情封面变体: img/baike/x.jpg → img/detail/x.webp', () => {
+  assert.equal(si.detailVariant('img/baike/abc123.jpg'), 'img/detail/abc123.webp');
+  assert.equal(si.detailVariant('img/baike/ABC_def-1.jpg'), 'img/detail/ABC_def-1.webp');
+  for (const u of ['data:image/svg+xml;charset=utf8,%3Csvg%3E',
+    'https://p0.ssl.qhimgs1.com/dr/720_720_/t01.jpg', 'img/cover/pv-7d0dd0d1312c36a8.webp',
+    'img/card/abc123.webp', 'img/baike/abc.png', '', null]) {
+    assert.equal(si.detailVariant(u), '', '不该加工：' + u);
+  }
+});
+
+await test('详情封面变体: 真实景点的封面变体已生成且比原图小', () => {
+  const cases = [
+    ['中山陵', '江苏', 'ruin', '江苏|南京|中山陵'],
+    ['西湖', '浙江', 'water', '浙江|杭州|西湖'],
+    ['拙政园', '江苏', 'garden', '江苏|苏州|拙政园'],
+  ];
+  for (const [name, prov, type, key] of cases) {
+    const orig = si.getSpotCover(name, prov, type, key);
+    const dv = si.detailVariant(orig);
+    assert.ok(dv.startsWith('img/detail/'), name + ' 应派生出宽幅变体：' + dv);
+    const oAbs = new URL('../' + orig, import.meta.url);
+    const vAbs = new URL('../' + dv, import.meta.url);
+    const vSize = statSync(vAbs).size;
+    assert.ok(vSize > 0 && vSize < statSync(oAbs).size, name + ' 变体应存在且小于原图');
+  }
+});
+
 // ─────────── 卡片图按设备像素选档（srcset）───────────
 // 640 档是照 2x 屏定的，1x 屏上白白多下 4 倍像素。生成端多产一档 320，
 // 前端只写 srcset 让浏览器挑 —— 这里守"路径推导"与"小档真的存在"。

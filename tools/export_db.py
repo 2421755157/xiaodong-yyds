@@ -114,6 +114,11 @@ def main():
     import card_webp
     card_webp.main()
 
+    # 详情页封面的 3:1 宽幅 WebP 同理：主图换了/新增了，变体也要跟着补，
+    # 否则详情弹窗（或线上缓存还没这一版变体时）只能整张下 800px 原图。
+    import detail_webp
+    detail_webp.main()
+
     print('主图库 %d 条，置信分布 %s' % (len(data), dict(Counter(v[1] for v in data.values()))))
     print('图组库 %d 处；过滤/去重 %d 条；不导出 %d 条（重名裸名键 / 敏感图）'
           % (len(gallery), cleaned, dropped))

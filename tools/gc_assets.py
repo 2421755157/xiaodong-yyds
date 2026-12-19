@@ -53,7 +53,7 @@ SMALL_OK = re.compile(r'^img/(card|cover)/[^/]+\.webp$')
 # 扫描「引用」的文本范围：前端代码与页面。js/vendor 也扫 —— 多扫只会多保留。
 CODE_GLOBS = ('js', 'index.html')
 # 会被本工具一并清理的账本（反向核验时不算"提到"）
-LEDGERS = ('card_webp.json', 'cover_webp.json', 'baike_img_local.json')
+LEDGERS = ('card_webp.json', 'cover_webp.json', 'detail_webp.json', 'baike_img_local.json')
 
 
 def load_json(path, default=None):
@@ -89,6 +89,7 @@ def dump_json(path, obj, style='indent1'):
 LEDGER_STYLE = {
     'card_webp.json': 'indent0',
     'cover_webp.json': 'compact',
+    'detail_webp.json': 'indent0',
     'baike_img_local.json': 'compact',
 }
 
@@ -116,12 +117,13 @@ def runtime_refs():
         except OSError:
             continue
         refs.update(IMG_RE.findall(s))
-    # 派生变体：源路径决定变体路径（js/spot-images.js 的 cardVariant、
+    # 派生变体：源路径决定变体路径（js/spot-images.js 的 cardVariant / detailVariant、
     # js/thumb.js 的 thumbUrl 各抄了一条同样的规则，这里跟它们对齐）
     for r in list(refs):
         m = BAIKE_RE.match(r)
         if m:
             refs.add('img/card/%s.webp' % m.group(1))
+            refs.add('img/detail/%s.webp' % m.group(1))
             refs.add('img/thumb/baike/%s@240.webp' % m.group(1))
     # 320 小档：js/img-srcset.js 只按 "-320.webp" 拼路径，不读账本 —— 1x 屏会
     # 真的请求它，所以它跟 640 档一样必须算"有人引用"，否则会被当成孤儿删掉。
@@ -136,8 +138,9 @@ def keep_set(refs=None):
     keep = set(refs)
     card = load_json(os.path.join(DATA, 'card_webp.json'))
     cover = load_json(os.path.join(DATA, 'cover_webp.json'))
+    detail = load_json(os.path.join(DATA, 'detail_webp.json'))
     # 仍在用的变体，其源图要留（重编码时读它）
-    for led in (card, cover):
+    for led in (card, cover, detail):
         for k, v in led.items():
             if k in refs and isinstance(v, dict) and v.get('src'):
                 keep.add(v['src'])
@@ -224,6 +227,13 @@ def prune_ledgers(deleted):
     if len(keep_cover) != len(cover):
         dump_json(p, keep_cover, LEDGER_STYLE['cover_webp.json'])
 
+    p = os.path.join(DATA, 'detail_webp.json')
+    detail = load_json(p)
+    keep_detail = {k: v for k, v in detail.items() if k in refs and k not in gone}
+    pruned['detail_webp'] = len(detail) - len(keep_detail)
+    if len(keep_detail) != len(detail):
+        dump_json(p, keep_detail, LEDGER_STYLE['detail_webp.json'])
+
     p = os.path.join(DATA, 'baike_img_local.json')
     local = load_json(p)
     keep_local = {k: v for k, v in local.items()
@@ -248,6 +258,8 @@ def selftest():
     m = BAIKE_RE.match(src)
     if m:
         if 'img/card/%s.webp' % m.group(1) not in keep:
+            return False
+        if 'img/detail/%s.webp' % m.group(1) not in keep:
             return False
         if 'img/thumb/baike/%s@240.webp' % m.group(1) not in keep:
             return False

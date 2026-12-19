@@ -72,6 +72,28 @@ def _webp_w(path):
     return None
 
 
+def _webp_wh(path):
+    """读 WebP 宽高（VP8X / VP8 / VP8L），读不出返回 (None, None)。不依赖 Pillow。"""
+    try:
+        with open(path, 'rb') as f:
+            head = f.read(64)
+    except OSError:
+        return None, None
+    if head[:4] != b'RIFF' or head[8:12] != b'WEBP':
+        return None, None
+    ck = head[12:16]
+    if ck == b'VP8X' and len(head) >= 30:
+        return (1 + int.from_bytes(head[24:27], 'little'),
+                1 + int.from_bytes(head[27:30], 'little'))
+    if ck == b'VP8 ' and len(head) >= 30:
+        return (struct.unpack('<H', head[26:28])[0] & 0x3FFF,
+                struct.unpack('<H', head[28:30])[0] & 0x3FFF)
+    if ck == b'VP8L' and len(head) >= 25:
+        b0 = int.from_bytes(head[21:25], 'little')
+        return (b0 & 0x3FFF) + 1, ((b0 >> 14) & 0x3FFF) + 1
+    return None, None
+
+
 # 1) JS 里引用的 id
 # 注意动态拼接：$('#map-view-' + v.key) 这类的前缀 id 在 HTML 里不存在是正常的，
 # 但要验证「确实有元素以此 id 开头」，否则前缀写错也查不出来。
@@ -2809,7 +2831,7 @@ try:
 
     _shard_tools = ['shard_desc.py', 'shard_long.py', 'shard_gallery.py',
                     'shard_spot_images.py', 'shard_detail_db.py']
-    _webp_tools = ['card_webp.py', 'cover_webp.py']
+    _webp_tools = ['card_webp.py', 'cover_webp.py', 'detail_webp.py']
     # 各工具自己的 read_src/read_source_db 只是套一层 read_export_db 并带各自报错文案，
     # 允许存在；禁止的是再写一份归桶/定片号/清理（下面这些）。
     _shard_pat = re.compile(r'^def (?:entry_prov|entry_city|province_index|city_index'
@@ -2846,6 +2868,72 @@ try:
                         '/ tools/webp_core.py' % '；'.join(_dup_bad[:4]))
 except Exception as e:
     problems.append('工具骨架收敛校验失败（%s）' % e)
+
+# 56) 详情页封面宽幅 WebP 变体（tools/detail_webp.py）：齐全、对得上源图、比例正确
+#     弹窗封面 .intro-cover 是 min(720px,94vw)×240px、object-fit:cover 居中裁切，
+#     桌面宽度下原图上下约 55% 的像素从不上屏却整张下载（中位 76KB）。宽幅变体
+#     img/detail/<stem>.webp 只保留 3:1 中带（q75，全量 146MB → 58MB，-60%）。
+#     前端映射只看路径（img/baike/x.jpg → img/detail/x.webp），不随包下发清单，
+#     所以这里守：① 每个导出主图都有变体；② 账本 src 对得上；③ 宽高比 3:1（±1px，
+#     等价于 CSS 的裁切线）、宽高与账本一致；④ 不是 WebP / 比源图还重 / 超 130KB 都报。
+try:
+    dw_imgs = js_obj(os.path.join(JS, 'spot-images-db.js'), 'SPOT_IMAGES_DB')
+    dw_ledger_path = os.path.join(ROOT, 'data', 'detail_webp.json')
+    dw_ledger = json.load(io.open(dw_ledger_path, encoding='utf-8')) if os.path.exists(dw_ledger_path) else {}
+    if not dw_ledger:
+        problems.append('data/detail_webp.json 读不到（跑 python tools/detail_webp.py 生成）')
+    dw_missing, dw_stale, dw_bad, dw_fat, dw_heavy, dw_seen = [], [], [], [], [], set()
+    for v in dw_imgs.values():
+        u = v[0] if isinstance(v, list) else None
+        if not (isinstance(u, str) and u.startswith('img/baike/') and u.endswith('.jpg')):
+            continue
+        rel = 'img/detail/' + os.path.basename(u)[:-4] + '.webp'
+        if rel in dw_seen:
+            continue
+        dw_seen.add(rel)
+        abs_p = os.path.join(ROOT, rel.replace('/', os.sep))
+        if not os.path.exists(abs_p):
+            dw_missing.append(u)
+            continue
+        meta = dw_ledger.get(rel)
+        if not meta or meta.get('src') != u:
+            dw_stale.append(rel)
+        w, h = _webp_wh(abs_p)
+        if w is None or h is None:
+            dw_bad.append('%s(不是 WebP)' % rel)
+        else:
+            # 3:1 中带；极少数源图比特窄裁的更窄时才允许 h < w/3（那是不裁）
+            if abs(h - round(w / 3.0)) > 1 and h < w / 3.0 - 1:
+                dw_bad.append('%s(%dx%d 不是 3:1)' % (rel, w, h))
+            if meta and (meta.get('w') != w or meta.get('h') != h):
+                dw_bad.append('%s(账本 %sx%s ≠ 实测 %dx%d)' % (rel, meta.get('w'), meta.get('h'), w, h))
+        n = os.path.getsize(abs_p)
+        if n > 130 * 1024:
+            dw_fat.append('%s %dKB' % (rel, n // 1024))
+        src_abs = os.path.join(ROOT, u.replace('/', os.sep))
+        if os.path.exists(src_abs) and n > os.path.getsize(src_abs):
+            dw_heavy.append('%s(%dKB>原图%dKB)' % (rel, n // 1024, os.path.getsize(src_abs) // 1024))
+    dw_ghost = [k for k in dw_ledger if k not in dw_seen]
+    if dw_missing:
+        problems.append('详情封面缺宽幅 WebP 变体 %d 张（如 %s）→ python tools/detail_webp.py'
+                        % (len(dw_missing), '、'.join(dw_missing[:3])))
+    if dw_stale:
+        problems.append('详情封面变体在账本里对不上源图 %d 张（如 %s）→ python tools/detail_webp.py --force'
+                        % (len(dw_stale), '、'.join(dw_stale[:3])))
+    if dw_ghost:
+        problems.append('详情封面账本有 %d 条幽灵记录（如 %s）→ python tools/detail_webp.py --force'
+                        % (len(dw_ghost), '、'.join(dw_ghost[:3])))
+    if dw_bad:
+        problems.append('详情封面变体尺寸/比例不对 %d 张（如 %s）→ python tools/detail_webp.py --force'
+                        % (len(dw_bad), '、'.join(dw_bad[:3])))
+    if dw_fat:
+        problems.append('详情封面变体单张超过 130KB %d 张（如 %s）→ 检查 QUALITY/MAX_BYTES'
+                        % (len(dw_fat), '、'.join(dw_fat[:3])))
+    if dw_heavy:
+        problems.append('详情封面变体比源图还大 %d 张（如 %s）→ 检查裁切是否生效'
+                        % (len(dw_heavy), '、'.join(dw_heavy[:3])))
+except Exception as e:
+    problems.append('详情封面变体校验失败（%s）' % e)
 
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:

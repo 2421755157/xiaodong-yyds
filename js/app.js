@@ -14,8 +14,8 @@ import { loadThreeRuntime, loadPanorama, warmUpThree } from './three-loader.js';
 import { analyzeToday, drawMoodCard, moodCardAlt } from './mood.js';
 import { FORTUNES, greetingFor, SPOT_MEMES, expandDesc, pickN, spotDescKey, pickSpotDesc,
          pickCoord, pickBySpotKey, tidySpace } from './lexicon.js';
-import { getSpotImages, getSpotCover, getSpotCardCover, galleryReady, ensureGallery,
-         loadSpotImages, spotImagesReady } from './spot-images.js';
+import { getSpotImages, getSpotCover, getSpotCardCover, cardVariant, detailVariant,
+         galleryReady, ensureGallery, loadSpotImages, spotImagesReady } from './spot-images.js';
 import { streetViewFor, hasStreetView, POIID_DB } from './streetview.js';
 import { staticMapUrl, hasStaticMap, MAP_VIEWS, mapViewByKey, baiduMapLink } from './staticmap.js';
 import { lazyDB } from './lazy-db.js';
@@ -119,6 +119,45 @@ function wireCover(card) {
     if (glyph) glyph.style.display = '';
   });
 }
+
+// ═══ 详情页封面：桌面走 3:1 宽幅 WebP，窄屏 / 变体缺失回落原图 ═══
+// 弹窗封面 .intro-cover 是 min(720px,94vw)×240px、object-fit:cover 居中裁切；
+// 桌面宽度下原图上下约 55% 的像素根本不会上屏，却整张下载（中位 76KB）。
+// 宽幅变体（tools/detail_webp.py，img/baike/x.jpg → img/detail/x.webp）只留会显示的中带。
+// 变体取不到（旧版 Pages 缓存 / 404）时退回 800px 原图；原图也失败才走 onFail 的渐变底。
+// 不用 <picture>：Chromium 对 innerHTML 注入的 <picture> 仍会先按 <img src> 把
+// 原图整张拉下来（实测中山陵 127KB 原图 + 33KB 变体一起下 = 更重）。这里直接按
+// 当前视口选一条地址，失败再换回原图。
+function introCoverSrc(url) {
+  const dv = detailVariant(url);
+  return (dv && window.matchMedia('(min-width: 640px)').matches) ? dv : url;
+}
+function introCoverHTML(spotName, url) {
+  return '<img src="' + introCoverSrc(url) + '" data-orig="' + url
+    + '" alt="' + spotName + '" referrerpolicy="no-referrer">';
+}
+function wireIntroCover(coverEl, spotName, onFail) {
+  const img = coverEl.querySelector('img');
+  if (!img) return;
+  markLoading(img);
+  img.addEventListener('error', function onErr() {
+    const orig = img.getAttribute('data-orig') || '';
+    const cur = img.getAttribute('src') || '';
+    // 失败的是宽幅变体（src 已换成 img/detail/…）：退回 800px 原图
+    if (orig && cur !== orig) {
+      img.removeEventListener('error', onErr);
+      img.src = orig;
+      wireIntroCover(coverEl, spotName, onFail);
+      return;
+    }
+    if (onFail) onFail();
+  });
+}
+
+// 图集 3 格：每格宽 = (min(720px, 94vw) − 左右 padding 56px − 2×10px gap) / 3
+const GALLERY_SIZES =
+  '(max-width: 760px) calc((94vw - 76px) / 3), ' +
+  '215px';
 
 // ═══ 省市文案 ═══
 // 省市两级都用 js/data/*.js 里手写的那一句（"燕晋咽喉，赵州桥。"），同一来源。
@@ -1571,10 +1610,9 @@ async function openSpot(prov, city, spot, pushEntry = false) {
       // 终极降级：主题渐变占位
       coverEl.innerHTML = '<div style="position:absolute;inset:0;background:' + city.cover + '"></div><span class="cover-glyph">' + spot.n.charAt(0) + '</span>';
     } else {
-      coverEl.innerHTML = '<img src="' + real + '" alt="' + spot.n + '" referrerpolicy="no-referrer">';
+      coverEl.innerHTML = introCoverHTML(spot.n, real);
     }
   }
-  const coverImg = coverEl.querySelector('img');
   // 从分享链接直达景点时，图片库（120KB，懒加载）往往还没就绪，
   // getSpotCover 就会返回 canvas 占位图，而且此前不会回填 —— 用户看到的是
   // 一张渐变当封面。这里不阻塞弹窗，库就绪后若还停在这一处就换成真实照片。
@@ -1590,16 +1628,16 @@ async function openSpot(prov, city, spot, pushEntry = false) {
       if (cur && !cur.src.startsWith('data:')) return;     // 已经是真图
       const real = getSpotCover(spot.n, prov.n, spot.t, SPOT_KEY.get(spot));
       if (real && !real.startsWith('data:')) {
-        el.innerHTML = '<img src="' + real + '" alt="' + spot.n + '" referrerpolicy="no-referrer">';
+        el.innerHTML = introCoverHTML(spot.n, real);
+        wireIntroCover(el, spot.n, () => {
+          el.innerHTML = '<div style="position:absolute;inset:0;background:' + city.cover + '"></div><span class="cover-glyph">' + spot.n.charAt(0) + '</span>';
+        });
       }
     }).catch(() => {});
   }
-  if (coverImg) {
-    markLoading(coverImg);
-    robustImg(coverImg, () => {
-      coverEl.innerHTML = '<div style="position:absolute;inset:0;background:' + city.cover + '"></div><span class="cover-glyph">' + spot.n.charAt(0) + '</span>';
-    });
-  }
+  wireIntroCover(coverEl, spot.n, () => {
+    coverEl.innerHTML = '<div style="position:absolute;inset:0;background:' + city.cover + '"></div><span class="cover-glyph">' + spot.n.charAt(0) + '</span>';
+  });
   $('#intro-name').textContent = spot.n;
   $('#intro-tag').textContent = prov.n + ' · ' + city.n + ' · ' + typeInfo.label + (isPro ? ' · 精游 3D' : '');
   const desc = realDesc(spot);
@@ -1666,16 +1704,32 @@ async function openSpot(prov, city, spot, pushEntry = false) {
       });
       // 图注已经写在旁边的 figcaption 里，img 再挂同一句 alt 会读两遍
       // （axe image-redundant-alt）；装饰性重复交给 figcaption，img 留空 alt。
+      const full = realImgs[i];
+      // 图集格只有 ~215 CSS px 宽（4:3），第一格的主图却一直整张下 800px 原图
+      // （中位 76KB，2x 屏也只需 430 设备像素）。本地主图改走卡片变体
+      // img/card/*.webp（320 / 640 两档按 devicePixelRatio 挑）；点开灯箱仍看原图，
+      // 原图地址记在 data-full 上（灯箱用 data-full 而不是缩略图地址）。
+      const view = isPh ? full : cardVariant(full);
+      const useCard = view !== full;
       fig.innerHTML = '<img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><figcaption>' + caps[i] + '</figcaption>';
       gal.appendChild(fig);
-      syncZoomable(fig, realImgs[i]);
+      syncZoomable(fig, full);
       const img = fig.querySelector('img');
       // 占位图是 data: URI，设 src 当帧就"加载完成"，加骨架微光只会闪一下白，
       // 真正等图的是下面的实景，所以只给实景图上骨架。
       if (!isPh) markLoading(img);
-      img.setAttribute('data-src', realImgs[i]);
-      img.src = realImgs[i];
-      robustImg(img, () => { fig.style.background = city.cover; img.style.display = 'none'; });
+      img.setAttribute('data-full', full || '');
+      img.setAttribute('data-src', view || '');
+      img.src = view;
+      if (useCard) {
+        const set = srcsetOf(view);
+        if (set) {
+          img.setAttribute('srcset', set);
+          img.setAttribute('sizes', GALLERY_SIZES);
+        }
+      }
+      robustImg(img, () => { fig.style.background = city.cover; img.style.display = 'none'; },
+        useCard ? full : '');
       galImgs.push(img);
     }
   };
@@ -1700,7 +1754,7 @@ async function openSpot(prov, city, spot, pushEntry = false) {
       const imgs = [...gal.querySelectorAll('figure:not(.no-zoom) img')]
         .filter(i => i.src && !i.src.startsWith('data:'));
       const idx = imgs.indexOf(fig.querySelector('img'));
-      if (idx >= 0) openLightbox(imgs.map(i => i.src), idx);
+      if (idx >= 0) openLightbox(imgs.map(i => i.getAttribute('data-full') || i.src), idx);
     });
   }
   // 这里原本会再向 zh.wikipedia.org 要一次摘要。该域名在国内网络不可达

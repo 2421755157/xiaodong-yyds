@@ -397,8 +397,20 @@
 **南京一层 12 张卡 1101 KB → 551 KB（-50%）**，进市那一屏整页 1010 KB → 555 KB；
 1x 屏再加 320 档，这 12 张合计 **170 KB（均值 14 KB）**。
 映射只由路径决定（`img/baike/x.jpg` → `img/card/x.webp`，小档再拼 `-320`），前端
-不随包下发清单；详情弹窗大图、图集、3D 看板仍用原图；变体取不到时 `robustImg`
+不随包下发清单；图集、3D 看板仍用原图；变体取不到时 `robustImg`
 退回原图，不留空框。
+
+**详情页封面**是同一类浪费的另一种形态：弹窗封面 `.intro-cover` 是
+`min(720px, 94vw) × 240px`，`object-fit: cover` 居中裁切 —— 桌面宽度下 800×533 的
+主图上下约 55% 的像素解码出来就被 CSS 裁掉，却照样整张下载（中位 76 KB）。
+新增 `tools/detail_webp.py` 按 3:1 居中裁出真正会显示的那条横带再编码 WebP
+（`img/detail/<同名>.webp`，q75，宽度不缩、像素密度与用原图时一致）：
+**全量 1865 张 146 MB → 58 MB（-60%）**，中山陵 128 KB → 33 KB。前端用
+`<picture><source media="(min-width: 640px)">` 在桌面宽度取变体，`< 640px` 仍用
+原图（竖屏容器约 1.5:1，3:1 横带会被裁得只剩中间一小块）；变体 404 时
+`wireIntroCover` 退回原图，原图也失败才落渐变底。映射同样只由路径决定
+（`img/baike/x.jpg` → `img/detail/x.webp`），巡检第 56 项守「变体齐全 / 账本 src
+对得上 / 3:1 比例 / 不比原图重」。
 
 **景点主图库**（`spot-images-db.js`，1865 条，123 KB / gzip 36 KB）也一样按省切片：
 `tools/shard_spot_images.py` 生成 34 个 `spot-img-shard-*.js`（单片 0.6~7 KB，gzip
@@ -459,7 +471,7 @@
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
 node tools/unit_test.mjs          # 单元测试：纯函数 148 项（无需浏览器）
-node tools/e2e_check.mjs          # 端到端：真实浏览器跑 261 项交互断言
+node tools/e2e_check.mjs          # 端到端：真实浏览器跑 266 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
 

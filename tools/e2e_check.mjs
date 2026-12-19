@@ -36,7 +36,11 @@ function isExternalAssetFailure(l) {
 function isExtensionNoise(l) {
   const s = (l.url || '') + ' ' + (l.text || '');
   return /(?:chrome|edge|moz)-extension:\/\//i.test(s)
-    || /Extension context invalidated/i.test(s);
+    || /Extension context invalidated/i.test(s)
+    // 扩展内容脚本给后台发消息时后台已休眠/重载，Chrome 把这句话打到页面控制台。
+    // 只有 chrome.runtime.sendMessage 会产生这条文案，站点脚本不可能抛出；
+    // 无头实例里扩展一多，它就会随机冒出来把「无控制台错误」染红。
+    || /Could not establish connection\.\s*Receiving end does not exist/i.test(s);
 }
 
 // 浏览器扩展的内容脚本还会替自己发请求。被 CORS 拦下时控制台写的是
@@ -138,10 +142,13 @@ class CDP {
         const { res, rej } = c.pending.get(m.id); c.pending.delete(m.id);
         m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result);
       } else if (m.method === 'Runtime.consoleAPICalled') {
-        c.logs.push({ type: m.params.type, text: m.params.args.map(a => a.value ?? a.description ?? '').join(' ') });
+        // 带上调用栈首帧的地址：扩展内容脚本打在页面控制台里的错误据此识别来源
+        const fr = m.params.stackTrace && m.params.stackTrace.callFrames && m.params.stackTrace.callFrames[0];
+        c.logs.push({ type: m.params.type, text: m.params.args.map(a => a.value ?? a.description ?? '').join(' '), url: (fr && fr.url) || '' });
       } else if (m.method === 'Runtime.exceptionThrown') {
         const d = m.params.exceptionDetails;
-        c.logs.push({ type: 'exception', text: (d.exception && (d.exception.description || d.exception.value)) || d.text });
+        const fr = d.stackTrace && d.stackTrace.callFrames && d.stackTrace.callFrames[0];
+        c.logs.push({ type: 'exception', text: (d.exception && (d.exception.description || d.exception.value)) || d.text, url: d.url || (fr && fr.url) || '' });
       } else if (m.method === 'Log.entryAdded') {
         const e = m.params.entry;
         c.logs.push({ type: e.level, text: e.text, url: e.url || '' });
@@ -307,6 +314,8 @@ function check(name, ok, detail = '') {
       { urlPattern: '*spot-desc-shard-*', requestStage: 'Request' },
       // 景点卡片图变体（640 宽 WebP）：只在「变体取不到要退回原图」那条用例里掐断。
       { urlPattern: '*img/card/*', requestStage: 'Request' },
+      // 详情页封面宽幅变体（3:1 WebP）：只在「变体取不到要退回原图」那条用例里掐断。
+      { urlPattern: '*img/detail/*', requestStage: 'Request' },
       // 坐标分片（一省一片）：只在「一次没下到、退避后能重试」那条用例里掐断。
       { urlPattern: '*coords-shard-*', requestStage: 'Request' },
     ],
@@ -330,6 +339,9 @@ function check(name, ok, detail = '') {
   // 卡片图变体：cardBlock 期间全部判失败，用来验证"变体取不到时退回原图"。
   let cardBlock = false;
   let cardFailHits = 0;
+  // 详情封面宽幅变体：detailBlock 期间全部判失败，用来验证"退回原图而不是渐变底"。
+  let detailBlock = false;
+  let detailFailHits = 0;
   // 坐标分片：coordBlockOnce 掐断一次，用来验证"没下到不写死，退避后自动重试"。
   let coordBlockOnce = false;
   let coordReqs = 0;
@@ -346,6 +358,17 @@ function check(name, ok, detail = '') {
       if (/\/img\/card\//.test(url)) {
         if (cardBlock) {
           cardFailHits++;
+          await cdp.send('Fetch.failRequest', {
+            requestId: params.requestId, errorReason: 'ConnectionReset',
+          });
+          return;
+        }
+        await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
+        return;
+      }
+      if (/\/img\/detail\//.test(url)) {
+        if (detailBlock) {
+          detailFailHits++;
           await cdp.send('Fetch.failRequest', {
             requestId: params.requestId, errorReason: 'ConnectionReset',
           });
@@ -1213,6 +1236,17 @@ function check(name, ok, detail = '') {
   })()`);
   check('灯箱是对话框且焦点已移入', lbDlg === 'dialog|true|true', String(lbDlg));
 
+  const lbFullRaw = await cdp.eval(`(() => {
+    const i = document.querySelector('#lightbox .lb-img');
+    const fig = document.querySelector('#intro-gallery figure:not(.no-zoom)');
+    const g = fig && fig.querySelector('img');
+    return JSON.stringify({ lb: i ? (i.getAttribute('src') || '') : '',
+      full: g ? (g.getAttribute('data-full') || '') : '' });
+  })()`);
+  const lbF = lbFullRaw ? JSON.parse(lbFullRaw) : { lb: '', full: '' };
+  check('灯箱打开的是原图（data-full），不是格子里的缩略图', lbF.lb !== '' && lbF.lb === lbF.full
+    && !/\/img\/(card|detail)\//.test(lbF.lb), lbF.lb.slice(0, 60));
+
   // 灯箱打开时，背后那一页必须真的按不动。role/aria-modal 只是"声明"，
   // 浏览器不会替你挡键盘：2026-12-02 实测修复前连按 12 次 Tab，12 次全部
   // 落在背景里（#intro-x → 展开全文 → 图集格 → 相关推荐），焦点环藏在
@@ -2048,12 +2082,15 @@ function check(name, ok, detail = '') {
         return JSON.stringify({
           name: (document.getElementById('intro-name') || {}).textContent || '',
           desc: d,
+          // src 在桌面宽度下是 3:1 宽幅变体（img/detail/*.webp），data-orig 才是
+          // 原始实景照地址（img/baike/*.jpg）——判「有本地实景照」看后者。
           cover: (cv && cv.getAttribute('src')) || '',
+          coverOrig: (cv && cv.getAttribute('data-orig')) || '',
         });
       })()`);
       return j || 0;
     }, 15000);
-    if (!raw) return { name: '', desc: '', cover: '' };
+    if (!raw) return { name: '', desc: '', cover: '', coverOrig: '' };
     const out = JSON.parse(raw);
     // 封面是异步补的：直达链接进来时图片库未必就绪，openSpot 会先铺占位、库到货后再换真图。
     // 原实现只看第一眼，线上就把「还没换上来」记成了「没有封面」。这里最多再等 3s。
@@ -2064,6 +2101,7 @@ function check(name, ok, detail = '') {
       }, 3000);
       if (cv) out.cover = cv;
     }
+    if (!out.coverOrig) out.coverOrig = '';
     return out;
   };
   const hz = await openSpotByHash('广东', '惠州', '西湖');
@@ -2118,6 +2156,12 @@ function check(name, ok, detail = '') {
   //       那条链接不走静态图接口，是这种情况下唯一还有用的出口。
   //       这条在任何网络环境下都可复现，不依赖接口到底通不通。
   // 只改 hash，不整页导航，让路由自己开详情。
+  // ⚠ 切景点后，弹窗里的小地图 DOM 在新一处 renderStaticMap 跑起来之前仍是
+  //   上一处的旧图（已解码，看着像"已落定"）。不等地址换代就点档位按钮，会点
+  //   到上一处的闭包：掐断的是上一处的图，紧接着这一处自己的图正常加载又把降级
+  //   态抹掉，整段 5 条连锁假红（2026-12-19 实测）。所以先记下旧地址，等到
+  //   地图地址真的换成本处的、且已解码/降级，再动手。
+  const bjPrevMapSrc = await cdp.eval("(document.getElementById('map-img')||{}).src || ''");
   const bjHash = '#/' + encodeURIComponent('北京') + '/'
     + encodeURIComponent('北京') + '/' + encodeURIComponent('故宫');
   await cdp.eval(`location.hash = ${JSON.stringify(bjHash)}`);
@@ -2132,7 +2176,8 @@ function check(name, ok, detail = '') {
   // 这一处的降级回调却不触发（实测 5 条连锁失败）。
   await waitFor(async () => {
     const s = await readMap();
-    return (!s.hidden && (mapDecoded(s) || s.failShown)) ? s : 0;
+    return (!s.hidden && s.src && s.src !== bjPrevMapSrc
+      && (mapDecoded(s) || s.failShown)) ? s : 0;
   }, 14000);
   const settledBeforeBlock = await readMap();
   if (!settledBeforeBlock.failShown) {
@@ -2231,12 +2276,13 @@ function check(name, ok, detail = '') {
   //     图片库和简介库一样，长期只按景点名做键：惠州西湖的封面其实是杭州西湖，
   //     武汉东湖拿到的是绍兴东湖的石壁。现在按「省|市|名」分城存，
   //     没抓到本地照的那一处显示主题占位图（data:），也不借外地照片。
-  const hzCover = (hzHome.cover || '').split('/').pop();
-  const hzLocalCover = (hz.cover || '').split('/').pop();
+  const hzCover = (hzHome.coverOrig || hzHome.cover || '').split('/').pop();
+  const hzLocalCover = (hz.coverOrig || hz.cover || '').split('/').pop();
   check('同名景点封面不串城（两处西湖不同图）',
     !!hzLocalCover && !!hzCover && hzLocalCover !== hzCover
-      && hz.cover.indexOf('img/baike/') >= 0 && hzHome.cover.indexOf('img/baike/') >= 0,
-    `惠州=${hzLocalCover || hz.cover.slice(0, 18)} 杭州=${hzCover || hzHome.cover.slice(0, 18)}`);
+      && (hz.coverOrig || '').indexOf('img/baike/') >= 0
+      && (hzHome.coverOrig || '').indexOf('img/baike/') >= 0,
+    `惠州=${hzLocalCover || (hz.cover || '').slice(0, 18)} 杭州=${hzCover || (hzHome.cover || '').slice(0, 18)}`);
 
   // 分城键没抓到本地照时，只能回落占位图，不能借同名的外地照片。
   // 用马鞍山太白楼做样本：同名那处在济宁，导出层整条丢掉了裸名键。
@@ -2249,8 +2295,8 @@ function check(name, ok, detail = '') {
   // 换图后必须真的拿到本地实景照 —— 只改数据不重导出时这里会红。
   const tl = await openSpotByHash('安徽', '铜陵', '凤凰山', 2);
   check('换过图的铜陵凤凰山有自己的照片，不借杭州那张',
-    tl.name === '凤凰山' && tl.cover.indexOf('img/baike/') >= 0,
-    '封面=' + (tl.cover ? tl.cover.slice(0, 34) : '(空)'));
+    tl.name === '凤凰山' && (tl.coverOrig || '').indexOf('img/baike/') >= 0,
+    '封面=' + ((tl.coverOrig || tl.cover) ? (tl.coverOrig || tl.cover).slice(0, 34) : '(空)'));
 
   // 呼和浩特那座寺院本名「大召寺」（无量寺），「大昭寺」是拉萨的。
   // 以前列表里写成大昭寺，与拉萨同名，抓回来只能是拉萨的正文，所以一直只显示手写的一句话。
@@ -2314,12 +2360,15 @@ function check(name, ok, detail = '') {
   // 直达详情时先占位、库就绪后回填 —— 要等，不能立刻读。
   const kfImg = await waitFor(async () => {
     const v = await cdp.eval("(()=>{const i=document.querySelector('#intro-cover img');" +
-      "return i&&i.complete&&i.naturalWidth>0?{w:i.naturalWidth,h:i.naturalHeight,dt:i.src.slice(0,5)}:0;})()");
+      "return i&&i.complete&&i.naturalWidth>0?{w:i.naturalWidth,h:i.naturalHeight,dt:i.src.slice(0,5),cs:i.currentSrc||''}:0;})()");
     return v && v.w > 0 ? v : 0;
   }, 8000);
+  // 桌面宽度下封面走 3:1 宽幅变体（tools/detail_webp.py），高度变成 w/3 是预期；
+  // 要守的是「宽度仍是源图的 800，没有被放大的小图顶替」。窄屏/缺变体时仍验高度。
+  const kfWide = !!kfImg && /\/img\/detail\/.+\.webp$/.test(kfImg.cs || '');
   check('详情主图不是被放大的小图（开封铁塔 ≥700px 宽）',
-    !!kfImg && kfImg.w >= 700 && kfImg.h >= 400,
-    kfImg ? kfImg.w + 'x' + kfImg.h : '(主图一直没解码出来)');
+    !!kfImg && kfImg.w >= 700 && (kfWide ? Math.abs(kfImg.h - Math.round(kfImg.w / 3)) <= 1 : kfImg.h >= 400),
+    kfImg ? kfImg.w + 'x' + kfImg.h + (kfWide ? '（3:1 宽幅变体）' : '') : '(主图一直没解码出来)');
 
   // 人工拉黑（data/desc_block.json）的两处：词条标题对得上、正文却完全是另一样东西，
   // 自动校验只能判「地域」，这两条只能靠黑名单守。西塘是宁波的西塘河、
@@ -4402,17 +4451,115 @@ function check(name, ok, detail = '') {
       ? `AX 描述="${spotAx.desc.slice(0, 34)}…"（屏上「${spotShown.tag}｜${spotShown.p.slice(0, 14)}…」）`
       : '取不到景点卡的 AX 节点');
 
-  // 选档量完把视口交还给宿主的默认值，后面的详情弹窗用例照旧跑在默认 DPR 上
-  await cdp.send('Emulation.clearDeviceMetricsOverride');
-
+  // 选档量完把视口交还给固定桌面尺寸，详情弹窗用例按 1280×900 的桌面宽度跑
+  await cdp.send('Emulation.setDeviceMetricsOverride',
+    { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  const detailNetMark = cdp.net.length;
   await cdp.eval("document.querySelector('.spot-card').click()");
-  const openedDetail = await waitFor(() => cdp.eval(
-    "(() => { const m = document.getElementById('intro-modal');"
-    + " const i = m && m.querySelector('#intro-cover img');"
-    + " return m && !m.hidden && i ? i.getAttribute('src') : ''; })()"), 12000);
-  check('详情页大图仍用原图（卡片降质没有波及弹窗封面）',
-    !!openedDetail && /^img\/baike\/.+\.jpg$/.test(openedDetail),
-    openedDetail ? '封面=' + openedDetail : '详情未打开');
+  const detailCoverRaw = await waitFor(() => cdp.eval(`(() => {
+    const m = document.getElementById('intro-modal');
+    if (!m || m.hidden) return '';
+    const i = m.querySelector('#intro-cover img');
+    if (!i || !i.complete || !i.naturalWidth) return '';
+    return JSON.stringify({ src: i.getAttribute('src') || '', cur: i.currentSrc || '',
+      nw: i.naturalWidth, nh: i.naturalHeight });
+  })()`), 15000);
+  const detailCover = detailCoverRaw ? JSON.parse(detailCoverRaw) : null;
+  // 19c-1) 详情页封面（桌面）：走 3:1 宽幅 WebP 变体。
+  //         弹窗封面 min(720px,94vw)×240px，object-fit:cover 把原图上下约 55% 的
+  //         像素裁掉却仍整张下载（中位 76KB）；宽幅变体只编码会显示的中带。
+  //         地址由 introCoverSrc 按视口直接选（不用 <picture>：Chromium 仍会
+  //         先按 <img src> 把原图拉下来，反而双份）。data-orig 留着做失败回落。
+  //         这里同时验证「原图没有被一起请求」：currentSrc 必须是变体、src 也是变体。
+  const detailSrc = detailCover ? detailCover.src : '';
+  const detailCur = detailCover ? detailCover.cur : '';
+  const detailOrigGuess = detailSrc.replace('img/detail/', 'img/baike/').replace(/\.webp$/, '.jpg');
+  // ⚠ 先判「原图有没有被页面请求」，再做下面 detailBytes 的自测 fetch：
+  //   我们自己的 fetch(原图) 也会进 cdp.net，顺序反了会把自测当成页面行为（假红）。
+  const detailOrigAsked = !!detailOrigGuess
+    && cdp.net.slice(detailNetMark).some(u => u.endsWith('/' + detailOrigGuess));
+  const detailBytes = (detailCover && detailOrigGuess && detailCur) ? JSON.parse(
+    await cdp.eval(`(async () => {
+      const g = u => fetch(u).then(r => r.ok ? r.blob() : null)
+        .then(b => (b ? b.size : 0)).catch(() => 0);
+      const a = await g(${JSON.stringify(detailOrigGuess)});
+      const b = await g(${JSON.stringify(detailCur)});
+      return JSON.stringify({ orig: a, cur: b });
+    })()`)) : null;
+  check('详情页封面走 3:1 宽幅 WebP 变体（桌面）',
+    !!detailCover && /^img\/detail\/.+\.webp$/.test(detailSrc)
+      && /\/img\/detail\/.+\.webp$/.test(detailCur)
+      && detailCover.nw > 0 && Math.abs(detailCover.nh - Math.round(detailCover.nw / 3)) <= 1
+      && !!detailBytes && detailBytes.cur > 0 && detailBytes.cur < detailBytes.orig * 0.75,
+    detailCover
+      ? `原图 ${detailBytes ? Math.round(detailBytes.orig / 1024) : '?'}KB → `
+        + `变体 ${detailCur.split('/').pop()}(${detailBytes ? Math.round(detailBytes.cur / 1024) : '?'}KB)，`
+        + `自然尺寸 ${detailCover.nw}×${detailCover.nh}`
+      : '详情未打开');
+
+  // 19c-1a) 桌面宽度下原图那个地址一次都不该被请求（否则省下的字节又被原图吃回去）。
+  //         用 CDP 网络层（item 0 的 cdp.net 数组）核对；快照须在 detailBytes 自测 fetch 之前取。
+  check('桌面打开详情不额外拉 800px 原图（只下宽幅变体）', !detailOrigAsked,
+    detailOrigAsked ? '原图也被请求了：' + detailOrigGuess : '未请求原图 ' + detailOrigGuess);
+
+  // 19c-1a2) 图集第一格（主图）同样不再吃 800px 原图：走卡片变体（320/640 按 DPR 挑），
+  //          点开灯箱时才用 data-full 里的原图（上一节已有灯箱断言）。
+  const galFirst = JSON.parse(await cdp.eval(`(() => {
+    const g = document.querySelector('#intro-gallery figure img');
+    return JSON.stringify({ src: g ? (g.getAttribute('src') || '') : '',
+      full: g ? (g.getAttribute('data-full') || '') : '',
+      sizes: g ? !!g.getAttribute('sizes') : false });
+  })()`));
+  check('图集第一格用卡片 WebP 变体（主图原图留到灯箱再下）',
+    /^img\/card\/.+\.webp$/.test(galFirst.src) && /^img\/baike\/.+\.jpg$/.test(galFirst.full)
+      && galFirst.sizes,
+    `格子=${galFirst.src} 灯箱原图=${galFirst.full} sizes=${galFirst.sizes}`);
+
+  // 19c-1b) 窄屏（<640px）仍用原图：竖屏容器约 1.5:1，3:1 横带会被裁得只剩中间一小块。
+  await cdp.send('Emulation.setDeviceMetricsOverride',
+    { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?narrow=' + Date.now() + '#/'
+    + encodeURIComponent('江苏') + '/' + encodeURIComponent('南京') + '/'
+    + encodeURIComponent('中山陵'));
+  const narrowCoverRaw = await waitFor(() => cdp.eval(`(() => {
+    const m = document.getElementById('intro-modal');
+    if (!m || m.hidden) return '';
+    const i = m.querySelector('#intro-cover img');
+    if (!i || !i.complete || !i.naturalWidth) return '';
+    return JSON.stringify({ src: i.getAttribute('src') || '', cur: i.currentSrc || '', nw: i.naturalWidth });
+  })()`), 15000);
+  const narrowCover = narrowCoverRaw ? JSON.parse(narrowCoverRaw) : null;
+  check('窄屏详情封面仍用原图（3:1 横带不裁竖屏）',
+    !!narrowCover && /\/img\/baike\/.+\.jpg$/.test(narrowCover.cur) && narrowCover.nw > 0,
+    narrowCover ? `窄屏实取 ${narrowCover.cur}` : '窄屏详情未打开');
+
+  // 19c-1c) 宽幅变体取不到（旧版 Pages 缓存 / 404）：退回原图，不能变成渐变底。
+  await cdp.send('Emulation.setDeviceMetricsOverride',
+    { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  detailBlock = true;
+  const detailHitsBefore = detailFailHits;
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?dcb=' + Date.now() + '#/'
+    + encodeURIComponent('江苏') + '/' + encodeURIComponent('南京') + '/'
+    + encodeURIComponent('中山陵'));
+  const blockedCoverRaw = await waitFor(() => cdp.eval(`(() => {
+    const m = document.getElementById('intro-modal');
+    if (!m || m.hidden) return '';
+    const i = m.querySelector('#intro-cover img');
+    if (!i || !i.complete || !i.naturalWidth) return '';
+    return JSON.stringify({ src: i.getAttribute('src') || '', cur: i.currentSrc || '',
+      nw: i.naturalWidth });
+  })()`), 15000);
+  detailBlock = false;
+  const blockedCover = blockedCoverRaw ? JSON.parse(blockedCoverRaw) : null;
+  check('宽幅变体取不到时详情封面退回原图（不留渐变底）',
+    !!blockedCover
+      && blockedCover.src.indexOf('img/baike/') === 0
+      && /\/img\/baike\/.+\.jpg$/.test(blockedCover.cur) && blockedCover.nw > 0
+      && detailFailHits > detailHitsBefore,
+    blockedCover
+      ? `掐断 ${detailFailHits - detailHitsBefore} 次后实取 ${blockedCover.cur}，自然宽 ${blockedCover.nw}`
+      : '变体被掐断后封面没有恢复');
+  await cdp.send('Emulation.clearDeviceMetricsOverride');
 
   // 19d) 变体取不到时要退回原图，而不是留一个空框。
   //      常见场景：线上 Pages 还在上一版缓存里、变体被误删、图床抽风。

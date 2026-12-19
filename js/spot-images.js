@@ -132,6 +132,20 @@ export function getSpotCardCover(spotName, provName, type, key) {
   return cardVariant(getSpotCover(spotName, provName, type, key));
 }
 
+// ── 详情页封面专用：主图的 3:1 宽幅 WebP 变体 ──
+// 详情弹窗封面是 min(720px, 94vw) × 240px，object-fit: cover 默认居中裁切；
+// 桌面宽度（≥640px）下 800×533 的原图有约 55% 的像素（上下两条）被 CSS 直接裁掉，
+// 却照样要整张下载（中位 76KB）。宽幅变体按 3:1 居中裁出真正会显示的那一条再编码 WebP
+// （img/detail/<同名>.webp，见 tools/detail_webp.py），与当前画面同源；全量 1865 张
+// 146MB → 58MB（-60%，中位 76KB → 30KB 上下）。
+// 窄屏（<640px）不用它：竖屏容器约 1.5:1，3:1 横带会被裁得只剩中间一小块。
+// 映射规则与 cardVariant 一样只由路径决定；不是本地主图（自选封面 / 外链 / 占位）返回 ''。
+export function detailVariant(url) {
+  if (!url || typeof url !== 'string') return '';
+  if (!url.startsWith('img/baike/') || !url.endsWith('.jpg')) return '';
+  return 'img/detail/' + url.slice('img/baike/'.length, -4) + '.webp';
+}
+
 // ── 同步：图集（详情弹窗，count 张）──
 // ── 补充图组：按省分片懒加载（292KB 整库 → 单片 1~16KB，见 gallery-shard.js）──
 // 以前这里整库 import：打开一处景点要下完 1873 处景点的图组，只为图集第 2/3 格。

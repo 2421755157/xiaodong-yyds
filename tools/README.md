@@ -23,7 +23,7 @@ tools/
 │                          字典序定片号 → 写盘清过期分片 / --check 逐字节比对」；
 │                          键规则（「省|市|名」取段 + 唯一裸名查 spots_uniq）与报错口径只此一份
 │                          （巡检第 55 项禁止派生工具再抄一份归桶/定片号）
-├── webp_core.py           WebP 变体公共骨架：card_webp / cover_webp 共用的裁白边、缩放、
+├── webp_core.py           WebP 变体公共骨架：card_webp / cover_webp / detail_webp 共用的裁白边、缩放/裁切、
 │                          逐级降质编码、320 小档路径与账本读写（SMALL_W/Q/SCHEME 只此一份；
 │                          巡检第 55 项禁止派生工具再抄一份编码骨架/常量）
 ├── build-spot-index.mjs   从 js/china-data.js 生成景点/省市索引
@@ -47,15 +47,20 @@ tools/
 │                          城市封面 30049→13993KB；1x 屏由前端 srcset 取 320 档，均值 33→9KB/41→12KB；
 │                          原图不动，详情大图与缩略图还指着它们；幂等，--force/--dry-run）
 ├── export_db.py           导出图片库（去重 + 敏感过滤 + 死链剔除 + CDN 缩放）→ spot-images-db.js / spot-gallery-db.js
-│                          （导出后自动重跑 shard_gallery.py、shard_spot_images.py 与 card_webp.py）
+│                          （导出后自动重跑 shard_gallery.py、shard_spot_images.py、card_webp.py 与 detail_webp.py）
 ├── shard_spot_images.py  主图库一省一片（34 片，单片 0.6~7KB）→ js/spot-img-shard-*.js + spot-img-shard-map.js
 │                          （进某省城市网格只预热本省那片，不再整库 123KB；导出后自动重跑）
 ├── card_webp.py           景点卡片主图 WebP 变体（640 / 320 两档）→ img/card/<同名>.webp + <同名>-320.webp，
 │                          账本 data/card_webp.json（小档记在 small 字段）
 │                          （卡片图只有 170px 高却吃 800px 原图：南京一层 12 张 1101→551KB；
 │                          1x 屏由前端 srcset 取 320 档，那 12 张再降到 170KB；
-│                          映射只由路径决定，前端不随包下发清单；详情大图仍用原图；
+│                          映射只由路径决定，前端不随包下发清单；详情大图另走 detail_webp.py；
 │                          幂等，--force/--dry-run）
+├── detail_webp.py         景点详情封面 3:1 宽幅 WebP 变体 → img/detail/<同名>.webp + data/detail_webp.json
+│                          （弹窗封面 720×240 用 object-fit:cover 居中裁切，桌面宽度下原图上下约 55%
+│                          从不上屏却整张下载：按 3:1 居中裁带再编码，全量 1865 张 146MB→58MB（-60%），
+│                          宽度不缩；前端 <picture> 只在 ≥640px 取它，窄屏仍用原图；
+│                          巡检第 56 项守齐全/账本/3:1 比例/不比原图重；幂等，--force/--dry-run）
 ├── img_trim.py            裁掉图片左右「整条纯白边」（拼版图、带白框的扫描件缩到 640 宽后
 │                          会在卡片上留一条白条；判据＝近白+极平+与画面有硬边，宁漏不错；
 │                          被 card_webp / cover_webp 共用；`python tools/img_trim.py` 跑自检，
@@ -118,7 +123,7 @@ tools/
 ├── geo_bounds.py         省级行政区外接矩形（audit_coords 与 check_integrity 共用一份）
 ├── resolve_disambig.py   消歧义词条重定向（「盘山可以指：…」→ 正确条目）
 ├── check_integrity.py    静态集成检查（DOM id / import 路径 / 导出名 / 数据闸门）
-└── e2e_check.mjs         端到端测试（CDP 直连浏览器，261 项交互断言）
+└── e2e_check.mjs         端到端测试（CDP 直连浏览器，266 项交互断言）
 
 data/                     原始缓存（断点续跑用，可直接提交进仓库）
 ├── spots_uniq.json        1888 个去重景点索引
@@ -145,7 +150,7 @@ data/                     原始缓存（断点续跑用，可直接提交进仓
 
 ```bash
 python tools/check_integrity.py    # 0 个问题才提交
-node tools/e2e_check.mjs           # 261/261 才提交（需先起服务与浏览器调试端口）
+node tools/e2e_check.mjs           # 266/266 才提交（需先起服务与浏览器调试端口）
 ```
 它会检查：JS 里引用的每个 `$('#id')` 在 index.html 里是否存在、
 每条 `import` 路径是否有对应文件、每个具名导入在目标文件里是否真的被导出
@@ -815,8 +820,8 @@ python tools/audit_gallery_images.py --sheet "$TEMP/gal.jpg"   # 出候选 + 拼
 | 层 | 来源 | 例子 |
 |---|---|---|
 | 图本身 | 被替换掉的旧主图、被撤景点的图、旧封面的原图 | 90 张 `img/baike/*.jpg` |
-| 派生变体 | `card_webp` / `build_thumbs` 按源图**文件名**拼出来的副本 | 73 张 `img/card/*.webp` + 111 张 `img/thumb/**@240.webp` |
-| 账本条目 | `card_webp.json` / `cover_webp.json` / `baike_img_local.json` 还记着它们 | 73 + 15 + 84 条 |
+| 派生变体 | `card_webp` / `detail_webp` / `build_thumbs` 按源图**文件名**拼出来的副本 | 73 张 `img/card/*.webp` + 111 张 `img/thumb/**@240.webp` |
+| 账本条目 | `card_webp.json` / `cover_webp.json` / `detail_webp.json` / `baike_img_local.json` 还记着它们 | 73 + 15 + 84 条 |
 
 派生变体最容易漏：路径不是写死的，是 `img/baike/x.jpg → img/card/x.webp` 算出来的，
 源图一死，变体就永远没人再请求，但它还占着仓库。2026-12-11 实测 289 个文件、
