@@ -66,6 +66,9 @@
   图片走 `img/thumb/` 下的 240px WebP（单张约 8KB；原来是 800px 原图 32~118KB，
   一排 404KB），分享链接直达时图库到货后会自动回填（以前会永久停在占位渐变）
 - 长简介自动三行截断 + 展开/收起
+- 打开详情**不等简介分片**：先用手写兜底句即时弹出，本省那片（6~40KB）到货后
+  再替换成真实词条与来源；弱网下分片被挂住/中断也不会卡住弹窗（500kbps 实测弹窗
+  出现由约 1s 降到 15ms），3D 预热会让简介分片先行，不再抢它的带宽
 - 图片骨架屏微光加载，失败自动降级为城市配色
 
 ### 历史沿革 · 地标来历
@@ -476,7 +479,7 @@
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
 node tools/unit_test.mjs          # 单元测试：纯函数 152 项（无需浏览器）
-node tools/e2e_check.mjs          # 端到端：真实浏览器跑 269 项交互断言
+node tools/e2e_check.mjs          # 端到端：真实浏览器跑 271 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
 

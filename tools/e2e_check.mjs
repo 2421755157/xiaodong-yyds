@@ -2046,6 +2046,56 @@ function check(name, ok, detail = '') {
     deepRel >= 1 && /^ok:\d+$/.test(String(deepRelProbe)),
     deepRel ? deepRel + ' 张已回填，首图 ' + deepRelProbe : '仍是 SVG 占位');
 
+  // 9b-3) 详情弹窗不再等本省简介分片
+  //       分享直达（或本省分片还没缓存时点开）以前要 await 6~40KB 的分片才出现弹窗：
+  //       弱网下慢半秒到一秒，请求被掐断/挂住时弹窗干脆不出来。现在弹窗先出
+  //       （手写兜底句），分片到货后再换真实正文与来源。把四川那片扣在 Fetch 里验证。
+  descHold = true;
+  descHeld.length = 0;
+  await cdp.navigate('about:blank');
+  await cdp.navigate(BASE.replace(/\/$/, '') + '#/' + encodeURIComponent('四川') + '/'
+    + encodeURIComponent('成都') + '/' + encodeURIComponent('杜甫草堂'));
+  await waitFor(async () => descHeld.length > 0, 12000);
+  const heldOpenRaw = await waitFor(async () => {
+    const raw = await cdp.eval(`(() => {
+      const m = document.getElementById('intro-modal');
+      if (!m || m.hidden) return '';
+      return JSON.stringify({
+        title: (document.getElementById('intro-name') || {}).textContent || '',
+        desc: (document.getElementById('intro-desc') || {}).textContent || '',
+        srcHidden: (document.getElementById('intro-source') || {}).hidden !== false,
+      });
+    })()`);
+    return raw || 0;
+  }, 5000);
+  const heldOpen = heldOpenRaw ? JSON.parse(heldOpenRaw) : null;
+  const earlyDesc = heldOpen ? heldOpen.desc : '';
+  check('简介分片被扣住时详情弹窗照样打开（先用手写兜底句）',
+    !!heldOpen && heldOpen.title.trim() === '杜甫草堂'
+      && earlyDesc.trim().length > 0 && heldOpen.srcHidden === true,
+    heldOpen ? `标题="${heldOpen.title.trim()}" 兜底 ${earlyDesc.trim().length} 字，来源隐藏=${heldOpen.srcHidden}，扣住 ${descHeld.length} 片`
+      : '分片仍被扣住时弹窗没有出现');
+  descHold = false;
+  for (const rid of descHeld) await cdp.send('Fetch.continueRequest', { requestId: rid }).catch(() => {});
+  const filledOpen = await waitFor(async () => {
+    const raw = await cdp.eval(`(() => {
+      const m = document.getElementById('intro-modal');
+      if (!m || m.hidden) return '';
+      const s = document.getElementById('intro-source');
+      return JSON.stringify({
+        desc: (document.getElementById('intro-desc') || {}).textContent || '',
+        src: !!(s && !s.hidden && s.querySelector('a')),
+      });
+    })()`);
+    if (!raw) return 0;
+    const o = JSON.parse(raw);
+    return (o.src && o.desc !== earlyDesc && o.desc.trim().length > earlyDesc.trim().length) ? o : 0;
+  }, 12000);
+  check('简介分片到货后自动换成真实词条（正文与来源，不必重开弹窗）',
+    !!filledOpen && filledOpen.src && filledOpen.desc !== earlyDesc,
+    filledOpen ? `兜底 ${earlyDesc.trim().length} 字 → 真实 ${filledOpen.desc.trim().length} 字，来源已显示`
+      : '分片到货后正文没有更新');
+
   // 9c) 没来过的访客点开分享链接
   //     最常见的分享场景：对方是全新访客（没有昵称）。原来会先撞上
   //     "怎么称呼你"的欢迎页，看不到分享的那处景点。

@@ -1586,16 +1586,12 @@ async function openSpot(prov, city, spot, pushEntry = false) {
   // fromSpot：这处详情是从另一处详情翻过来的（点相关推荐）
   const prevState = history.state;
   const ownEntry = !!(prevState && prevState.spot);
-  // 号在第一次 await 之前就取：用户点下去的那一刻，上一处的回调就该作废，
-  // 而不是等这一处的简介分片回来才算数（那段时间里上一处正好迟到，最典型）。
+  // 号在点下去的那一刻就取：上一处的异步回调（简介/图集/底图等）回来时对不上号就作废。
   const seq = ++introSeq;
-  // 只等「该景点所在省」那一片简介（一省一片，6~40KB），不再等整库 680KB ——
-  // 这一句 await 直接压在用户点下去到弹窗出现之间，是详情页最贵的一段等待。
-  await loadProvDesc(prov.n);
-  // 等分片期间又点了别的景点：这一处的正文整体让位，别把旧内容画上去
-  if (seq !== introSeq) return;
-  // 图集库 292KB 已按省切分（单片 1~16KB），这里只拉该省那一片 ——
-  // await 它会让弹窗再卡一下，所以仍放后台，图集先出主图、到货后补。
+  // 简介分片按省懒加载（一省一片，6~40KB）：**先不等它**，直接用手写兜底句
+  // 把弹窗画出来，分片到货后再替换正文（见下方 loadProvDesc 回调）。
+  // 以前这里 await 这一片：弱网下一处景点要白等半秒到一秒；请求被中断/挂住时
+  // 弹窗甚至一直不出现。图集库同理由后台补齐。
   ensureGallery(prov.n);
   const isPro = PRO_SCENES[city.n + '|' + spot.n];
   const typeInfo = SPOT_TYPE[spot.t] || SPOT_TYPE.park;
@@ -1643,6 +1639,24 @@ async function openSpot(prov, city, spot, pushEntry = false) {
   const desc = realDesc(spot);
   $('#intro-desc').textContent = desc;
   renderSource(spot);
+  // 简介分片（本省那一片）在后台到货后，把正文、来源、模板解说换成真实词条；
+  // 期间用户已经翻到别的景点/关掉弹窗就丢弃（比号）。分片失败（descHas=false）
+  // 保持手写兜底句，不重绘，也不影响弹窗已经打开这件事。
+  let descWait = null;
+  if (!descHas(prov.n)) {
+    descWait = loadProvDesc(prov.n);
+    descWait.then(() => {
+      if (seq !== introSeq || !descHas(prov.n)) return;
+      const modal = $('#intro-modal');
+      if (!modal || modal.hidden) return;
+      const d = realDesc(spot);
+      $('#intro-desc').textContent = d;
+      renderSource(spot);
+      setupDescExpand();
+      const de = $('#intro-detail');
+      if (de && de.dataset.tpl === '1') de.textContent = expandDesc(spot.n, spot.t, d);
+    });
+  }
   bindCoverPicker(prov, city, spot);
   renderPanoBtn(spot, prov.n, seq);
   renderStreetBtn(spot, prov.n, seq);
@@ -1775,7 +1789,17 @@ async function openSpot(prov, city, spot, pushEntry = false) {
   // 3D 运行时从这一刻开始下（空闲时段 + 1.5s 让出带宽，见 three-loader.js）：
   // 「进入 3D 漫游」按钮就在这个弹窗里，之前翻卡片的那段时间它毫无用处，
   // 所以不再在进站时预下。没有 WebGL 的设备直接跳过——它永远点不进 3D。
-  warmUpThree({ webgl: hasWebGL() });
+  // 慢网下要先让本省简介分片落定（最多等 3s）：弹窗不再堵在简介之前后，
+  // 若 1.5s 就开下 735KB 的 3D 运行时，会把眼前这段简介挤到十几秒后才到货
+  // （500kbps 实测：简介 0.9s → 9.6s）。本省分片已在内存时不额外等待。
+  const startWarm = () => warmUpThree({ webgl: hasWebGL() });
+  if (descWait) {
+    let warmTimer = null;
+    const cap = new Promise(r => { warmTimer = setTimeout(r, 3000); });
+    Promise.race([descWait, cap]).then(() => { clearTimeout(warmTimer); startWarm(); });
+  } else {
+    startWarm();
+  }
   routeClosing = false;        // 新开一处：路由上次关弹窗的标记已经用掉了
   // 地址栏同步到具体景点，复制出去就是这一处的直达链接
   const h = spotHash(prov, city, spot);
