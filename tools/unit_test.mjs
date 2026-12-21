@@ -743,11 +743,21 @@ await test('简介库: 没有站点模板、物种词条与同名作品', async 
   const WORK = ['图书', '电视剧', '电影', '歌曲', '评书', '小说', '专辑', '游戏',
     '漫画', '动画', '纪录片', '话剧', '京剧', '歌剧', '舞剧', '音乐剧',
     '诗歌', '绝句', '期刊', '苑刊', '杂志', '剧目', '执导', '主演', '出版的'];
+  // 人工核定的别名词条（data/spot_alias.json）：词条名本来就不等于景点名，
+  // 正文出现「电影/有限公司」是正常的（长影世纪城是电影主题乐园）。与巡检第 11 项
+  // 同一口径：只对「库里存的词条名 == 别名表里的词条名」的条目豁免作品判定。
+  const rawDesc = JSON.parse(readFileSync(new URL('../data/desc_db.json', import.meta.url), 'utf8'));
+  const aliasItems = (JSON.parse(readFileSync(new URL('../data/spot_alias.json', import.meta.url), 'utf8')).items) || {};
+  const aliasTitles = new Set(Object.values(aliasItems));
+  const isAliased = (k) => {
+    const ent = rawDesc[k];
+    return Array.isArray(ent) && ent[1] && aliasTitles.has(ent[1]);
+  };
   const bad = [];
   for (const [k, txt] of Object.entries(SPOT_DESC_DB)) {
     if (txt.slice(0, 200).includes('百度百科是一部内容开放')) bad.push(k + '(站点模板)');
     else if (/[（(]\s*学名/.test(txt.slice(0, 80))) bad.push(k + '(物种)');
-    else if (WORK.some(w => txt.slice(0, 40).includes(w))) bad.push(k + '(作品)');
+    else if (!isAliased(k) && WORK.some(w => txt.slice(0, 40).includes(w))) bad.push(k + '(作品)');
   }
   assert.deepEqual(bad, [], '这些简介讲的是别的事物：' + bad.slice(0, 5).join('、'));
 });

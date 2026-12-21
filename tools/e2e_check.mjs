@@ -758,9 +758,9 @@ function check(name, ok, detail = '') {
     `${dsp.ge30}/${dsp.n} 条为词条原文，首条：${dsp.first.slice(0, 20)}`);
 
   const shardNow = JSON.parse(await cdp.eval(descShape));
-  check('景点层只拉当前省那一片简介（不下整库，单片 ≤48KB）',
+  check('景点层只拉当前省那一片简介（不下整库，单片 ≤56KB）',
     shardNow.shards === 1 && shardNow.full === false
-      && shardNow.bytes > 0 && shardNow.bytes <= 48 * 1024,
+      && shardNow.bytes > 0 && shardNow.bytes <= 56 * 1024,
     `分片请求 ${shardNow.shards} 个，${(shardNow.bytes / 1024).toFixed(1)}KB，整库已拉=${shardNow.full}`);
 
   const imgDbLoaded = await cdp.eval(

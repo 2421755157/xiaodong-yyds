@@ -51,6 +51,10 @@ from fetch_descriptions import desc_ok
 # 否则「文山老君山」会被精确命中到河南洛阳那座、「哈密鸣沙山」会命中敦煌，
 # 地域闸门正是拦这个的。裁定过的别名在 data/spot_alias.json。
 ALIAS = load_json(os.path.join(DATA, 'spot_alias.json'), {}).get('items') or {}
+# 人工拉黑账本（维基/百科词条讲的是同名别的事物）。补写前先排除：
+# 别名放开「按景点名判错」的规则后，拉黑过的景点可能又被百科词条捞回来，
+# 巡检第 11 项（已拉黑的简介不许进库）会直接报红。
+BLOCK = load_json(os.path.join(DATA, 'desc_block.json'), {})
 
 
 def alias_of(s):
@@ -113,7 +117,8 @@ def fetch_best(name, city, prov, need_city=False, alias=''):
         if CONCEPT_RE.search(a[:60]) or MULTI_RE.search(a[:60]):
             continue
         # 与 fetch_descriptions 同一道闸：消歧义页 / 同名作品机构 / 地域错位
-        if not desc_ok(a, name, city, prov):
+        # 别名是人工核定的词条名，按它搜出来的词条不再套「按景点名判错」的规则
+        if not desc_ok(a, name, city, prov, alias=bool(alias) and q == alias):
             continue
         if best is None or score > best[0]:
             best = (score, a, title, q)
@@ -149,7 +154,9 @@ def main():
     # 这里的 import 没跟着改 → 脚本一加载就 ImportError，整整 9 天补不了简介。
     # 现在统一走 common.spot_key / pick_keyed（后者严格遵守"重名不许退到裸名"）。
     dup = dup_names(spots)
-    todo = [s for s in spots if not pick_keyed(desc, s, dup)]
+    todo = [s for s in spots
+            if not pick_keyed(desc, s, dup)
+            and spot_key(s, dup) not in BLOCK and s['name'] not in BLOCK]
     wanted = [x.strip() for x in args.names.split(',') if x.strip()]
     if wanted:
         known = {spot_key(s, dup): s for s in spots}

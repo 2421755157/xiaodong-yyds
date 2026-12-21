@@ -440,7 +440,7 @@ def admin_subject(text):
     return token or None
 
 
-def desc_reject(text, city, prov, name=None):
+def desc_reject(text, city, prov, name=None, alias=False):
     """短简介能不能挂到这处景点上。返回原因；None 表示可用。
 
     text  简介正文（已清洗）
@@ -448,6 +448,10 @@ def desc_reject(text, city, prov, name=None):
     prov  景点所在省
     name  景点名。给了才判得了「同名异地清单页」——判据是名字后面跟的括号地名，
           不知道名字就无从下手；老的调用点不传也不影响其余几道闸。
+    alias 这条正文来自人工核定的别名词条（data/spot_alias.json，词条标题与景点名
+          本就不同）。「开头提到电影/游戏就当成同名作品」只对按景点名搜出来的词条
+          成立——「长影世纪城」按名搜到电影词条该拒，但它的正式词条
+          「长春市长影世纪城」正文里写「世界级电影主题娱乐园」是正经介绍，不能再拒。
     """
     if not text:
         return '空正文'
@@ -460,7 +464,7 @@ def desc_reject(text, city, prov, name=None):
         return '同名异地清单页（各地同名景点罗列）'
     if _SPECIES.search(head):
         return '物种词条（学名开头），讲的是动植物'
-    work = next((w for w in WORK_WORDS if w in head[:40]), None)
+    work = None if alias else next((w for w in WORK_WORDS if w in head[:40]), None)
     if work:
         return '同名作品词条（%s）' % work
     rail = rail_subject(text)

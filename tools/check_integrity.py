@@ -522,6 +522,13 @@ try:
     desc_db = json.loads(sd_src[sd_src.index('{', sd_head):sd_src.rindex('}') + 1])
     sd_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'),
                                  encoding='utf-8'))
+    # 别名表（人工核定的正式词条名）：按别名搜到的词条正文里出现「电影/有限公司」
+    # 或「景点名+镇/区」是正常的（长影世纪城、国安第一城…），不再套同名误命中规则；
+    # 前提是库里这条的词条名确实就是别名表里那个，随便挂一条正文照样会被拦。
+    _sd_raw = json.load(io.open(os.path.join(ROOT, 'data', 'desc_db.json'),
+                                encoding='utf-8'))
+    _sd_alias = (json.load(io.open(os.path.join(ROOT, 'data', 'spot_alias.json'),
+                                   encoding='utf-8')).get('items') or {})
     cnt = {}
     for s in sd_spots:
         cnt[s['name']] = cnt.get(s['name'], 0) + 1
@@ -532,7 +539,12 @@ try:
         txt = desc_db.get(key)
         if not txt:
             continue
-        why = desc_reject(txt, s.get('city', ''), s.get('prov', ''), name=s['name'])
+        _ent = _sd_raw.get(key)
+        _title = _ent[1] if isinstance(_ent, list) and len(_ent) > 1 else ''
+        _al = _sd_alias.get('%s|%s|%s' % (s['prov'], s['city'], s['name'])) \
+            or _sd_alias.get(s['name'])
+        why = desc_reject(txt, s.get('city', ''), s.get('prov', ''), name=s['name'],
+                          alias=bool(_al and _title == _al))
         if why:
             misplaced.append('%s %s/%s（%s）' % (s['name'], s['prov'], s['city'], why))
     if misplaced:
@@ -714,7 +726,8 @@ except Exception as e:
 # 16) 简介分片：派生文件必须和源库逐条一致
 #     前端列表层与详情页只下「当前省」那一片（一省一片：北京 12KB、江苏 33KB、
 #     最大四川 40KB），搜索才拉整库。粒度退回「8 个平衡桶」时北京也要下 85KB，
-#     所以这里同时守：每省独占一个片号（不许两个省共用）、单片不超过 48KB。
+#     所以这里同时守：每省独占一个片号（不许两个省共用）、单片不超过 56KB
+#     （一省一片粒度的退化线是 85KB；最大省广东补完简介后约 49KB，离 85KB 仍远）。
 #     分片是 js/spot-desc-db.js 的派生缓存：抓取管线更新了源库却忘了重新分片，
 #     页面就会继续显示旧简介，而且只在部分省份看得出来 —— 最难查的一类问题。
 #     这条校验把「忘了跑工具」变成硬失败。分片规则见 tools/shard_desc.py。
@@ -765,10 +778,10 @@ try:
         if _path == os.path.join(JS, 'spot-desc-shard-map.js'):
             continue
         _kb = len(_text.encode('utf-8'))
-        if _kb > 48 * 1024:
+        if _kb > 56 * 1024:
             _big.append('%s=%dKB' % (os.path.basename(_path), _kb // 1024))
     if _big:
-        problems.append('简介单片超过 48KB（粒度退化了）：%s' % '、'.join(_big[:3]))
+        problems.append('简介单片超过 56KB（粒度退化了）：%s' % '、'.join(_big[:3]))
     _lost = sd_total - sum(len(b) for b in sd_buckets)
     if _lost:
         problems.append('简介分片丢了 %d 条（源库 %d 条，分片合计 %d 条）'
@@ -1181,6 +1194,13 @@ try:
             '天津', '天津') is None),
         ('境外机构要拦住', bool(desc_reject(
             '1983 年从该校取得学位，后于 1990 年在加拿大军队服预备役。', '邢台', '河北'))),
+        # 别名词条（人工核定的正式词条名）：正文出现「电影/有限公司」不算同名作品；
+        # 不带 alias 时同样的字样仍然要拦 —— 两边都钉住，防止 alias 参数被写死成 True。
+        ('别名核定的词条提「电影」不算同名作品', desc_reject(
+            '长春市长影世纪城位于吉林省长春市净月潭风景区西侧。是中国第一家世界级电影主题娱乐园。',
+            '长春', '吉林', name='长影世纪城', alias=True) is None),
+        ('按景点名搜到的电影词条仍要拦住', bool(desc_reject(
+            '长影世纪城是一部电影，2010年上映。', '长春', '吉林', name='长影世纪城'))),
         # 图片标题的地域判定（第 27 项与 tools/upgrade_small_images.py 共用一份）
         ('图片标题是别市要拦住',
          bool(title_conflict('自贡恐龙博物馆', '恐龙博物馆', '河源', '广东'))),

@@ -180,15 +180,22 @@ def locate_title(name, city, prov):
     return None
 
 
-def desc_ok(text, name, city, prov):
+def desc_ok(text, name, city, prov, alias=False):
     """这段首段能不能挂到这个景点下面。
 
     三道关：不是消歧义页、不是同名作品/机构、（place_guard.desc_reject）
     正文讲的确实是本市这一处 —— 泛名景点（长岛 / 铁塔 / 大峡谷）栽在最后一条上。
     站点模板文字与物种词条也在 desc_reject 里，与 check_integrity 用的是同一份；
     「同名异地清单页」（南禅寺 (五台)…南禅寺 (无锡)…）要拿景点名才判得出来。
+
+    alias=True 表示词条来自人工核定的别名表（正式词条名与景点名本就不同），
+    off_topic 里「景点名 + 镇/区/县…」「开头出现 有限公司/电影/游戏…」这些
+    按景点名搜出来的同名误命中才会触发的规则不再适用：
+    「香河第一城 → 国安第一城」首段写「中信国安实业集团有限公司投资兴建」、
+    「莫尔道嘎 → 内蒙古莫尔道嘎国家森林公园」写「位于莫尔道嘎镇」都是对的。
+    地域、消歧义、清单页、物种、车站这些实体级闸门照旧。
     """
-    if not text or off_topic(text, name):
+    if not text or (not alias and off_topic(text, name)):
         return False
     # 同名的行政区词条：「飞天山」抓到的是「桥口镇，是…乡镇级行政单位」。
     # 词条名/正文主语与景点名对不上的（不是「朱家角 ← 朱家角镇」那种同地写法）
@@ -198,7 +205,7 @@ def desc_ok(text, name, city, prov):
         base = strip_admin(subj)
         if not (base and (base == name or base in name or name in base)):
             return False
-    return desc_reject(text, city, prov, name=name) is None
+    return desc_reject(text, city, prov, name=name, alias=alias) is None
 
 
 def locate_scoped(name, city, prov):

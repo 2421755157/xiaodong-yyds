@@ -88,7 +88,10 @@ tools/
 ├── build_home_stats.mjs   导出首页统计常量（省得首屏为 4 个数字拉 800KB 的库）
 ├── fill_missing_desc.py   补维基通道没抓到的简介（走百科 openapi + 城市一致性校验；
 │                          俗称景点走 data/spot_alias.json 换正式词条名，--limit 分批跑避开风控，
-│                          --names 按景点键定向补写，不必重跑整张待补清单）
+│                          --names 按景点键定向补写，不必重跑整张待补清单。别名是人工核定的
+│                          正式词条名，按别名命中的词条只过地域/消歧义/物种/车站等实体闸门，
+│                          不再套「开头见电影/有限公司就判同名作品」这类按景点名误命中才用的规则；
+│                          desc_block 里人工拉黑的景点不参与补写）
 ├── build_pinyin_db.py     生成拼音索引（gugong / bdlg 这类输入也能搜）
 ├── fetch_long_desc.py    抓历史沿革长介绍 → js/long-db-*.js（按市切片，见 shard_long.py）
 ├── shard_long.py         长介绍库一市一片 → js/long-db-*.js + js/long-shard-map.js
