@@ -288,5 +288,9 @@ export const SPOT_IMG_SHARD_21 = {
  "咸宁温泉谷": [
   "img/baike/a807a73a2788bcf1.jpg",
   3
+ ],
+ "雷山": [
+  "img/baike/b2993a87aed4c3d8.jpg",
+  2
  ]
 };

@@ -7213,5 +7213,9 @@ export const SPOT_GALLERY_DB = {
  "西安城墙": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01af5f56a920e6b5c9.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t016f9f78377fdf86d0.jpg"
+ ],
+ "新疆|巴音郭楞|塔克拉玛干": [
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01abb384148d450ed1.jpg",
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01a7f02e77b7d691b7.jpg"
  ]
 };

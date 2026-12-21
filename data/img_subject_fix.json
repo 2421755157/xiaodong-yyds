@@ -1,5 +1,5 @@
 {
- "note": "主图挂错对象的一次性修正清单：key 是「省|市|名」，url 是新图来源，why 记录原图错在哪。tools/fix_bad_subject.py 读它落库（幂等）。2026-12-02 追加 26 条「非实景图」（Logo/商标/地图/封面/商品图/拼版/同名异物），见 tools/audit_main_images.py。",
+ "note": "主图挂错对象的一次性修正清单：key 是「省|市|名」，url 是新图来源，why 记录原图错在哪。tools/fix_bad_subject.py 读它落库（幂等）。2026-12-02 追加 26 条「非实景图」（Logo/商标/地图/封面/商品图/拼版/同名异物），见 tools/audit_main_images.py。2026-12-21 追加 22 处缺主图景点的补图（18 张百科词条摘要图 + 4 张 360 实景照）并改键「塔克拉玛干」→ 巴音郭楞。",
  "items": [
   {
    "key": "山西|太原|青龙古镇",
@@ -458,12 +458,217 @@
    "title": "360图搜：阜康天山天池",
    "why": "原图是北欧/落基山式的针叶林湖泊（无博格达峰），与阜康天山天池不是一处",
    "drop_extra": true
+  },
+  {
+   "key": "梅力更",
+   "url": "https://bkimg.cdn.bcebos.com/pic/03087bf40ad162d9f2d33485b890beec8a1363276750?x-bce-process=image/format,f_auto",
+   "title": "梅力更风景区",
+   "why": "主图缺失（360 严格档只返回竖图/地图被否）：改用百科词条摘要图（内蒙古包头梅力更 900×900，人工核过）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "大青沟",
+   "url": "https://bkimg.cdn.bcebos.com/pic/3b292df5e0fe992507e9875737a85edf8cb171d4?x-bce-process=image/format,f_auto",
+   "title": "大青沟国家级自然保护区",
+   "why": "主图缺失（候选全是竖构图）：改用百科词条摘要图（通辽大青沟 500×358，人工核过）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "安徽|马鞍山|太白楼",
+   "url": "https://bkimg.cdn.bcebos.com/pic/7acb0a46f21fbe096b63e0a17d2b1b338744ebf80779?x-bce-process=image/format,f_auto",
+   "title": "太白楼",
+   "why": "主图缺失（裸名键是济宁/同名异地，导出层丢弃）：改用百科词条「太白楼」马鞍山采石矶那处摘要图（2000×1500）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true,
+   "drop_bare": "太白楼"
+  },
+  {
+   "key": "五柳",
+   "url": "https://bkimg.cdn.bcebos.com/pic/caef76094b36acaf2edd6a47e8859a1001e939013641?x-bce-process=image/format,f_auto",
+   "title": "五柳风景名胜区",
+   "why": "主图缺失：改用百科词条摘要图（宿州五柳风景名胜区 4032×2540，人工核过）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "仙女湖",
+   "url": "https://bkimg.cdn.bcebos.com/pic/94cad1c8a786c91711a920c1cf3d70cf3ac7579b?x-bce-process=image/format,f_auto",
+   "title": "仙女湖",
+   "why": "主图缺失（图搜候选是四川瓦屋山仙女湖）：改用百科词条「新余仙女湖」摘要图（940×600）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "齐故城",
+   "url": "https://bkimg.cdn.bcebos.com/pic/42166d224f4a20a42f66cd479d529822720ed032?x-bce-process=image/format,f_auto",
+   "title": "临淄齐国故城",
+   "why": "主图缺失（原候选是淄博城市拼图）：改用百科词条摘要图（临淄齐国故城国保碑 4135×2752）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "驳二特区",
+   "url": "https://bkimg.cdn.bcebos.com/pic/9825bc315c6034a85edf9be1a64a5e540923dd54d800?x-bce-process=image/format,f_auto",
+   "title": "驳二艺术特区",
+   "why": "主图缺失（原候选是高雄天际线）：改用百科词条摘要图（高雄驳二艺术特区 1920×1440）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "七股盐山",
+   "url": "https://bkimg.cdn.bcebos.com/pic/d833c895d143ad4bd11316d1ec5b4dafa40f4bfba8d3?x-bce-process=image/format,f_auto",
+   "title": "七股盐山",
+   "why": "主图缺失：改用百科词条摘要图（台南七股盐山 1920×1440，人工核过）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "故宫南院",
+   "url": "https://bkimg.cdn.bcebos.com/pic/94cad1c8a786c9177f3e561bb86967cf3bc79f3df9cf?x-bce-process=image/format,f_auto",
+   "title": "台北故宫博物院南院",
+   "why": "主图缺失（原候选是让游客与老战士合影）：改用百科词条摘要图（嘉义故宫南院 5184×3456）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "罗荣桓故居",
+   "url": "https://bkimg.cdn.bcebos.com/pic/9f2f070828381f30e924d5e73d5d5b086e061d955a72?x-bce-process=image/format,f_auto",
+   "title": "罗荣桓故居",
+   "why": "主图缺失：改用百科词条摘要图（衡阳衡东罗荣桓故居 773×488，人工核过）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "九皇山",
+   "url": "https://bkimg.cdn.bcebos.com/pic/0eb30f2442a7d9337c80faaba74bd11373f00139?x-bce-process=image/format,f_auto",
+   "title": "西羌九皇山景区",
+   "why": "主图缺失（原候选是绵阳城市拼图）：改用百科词条摘要图（北川西羌九皇山 600×396）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "鼎翔生态区",
+   "url": "https://bkimg.cdn.bcebos.com/pic/024f78f0f736afc33fa9ae19bd19ebc4b7451220?x-bce-process=image/format,f_auto",
+   "title": "盘锦苇海鼎翔旅游度假区",
+   "why": "主图缺失：改用百科词条摘要图（盘锦苇海鼎翔旅游度假区 520×343，人工核过）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "石龙山",
+   "url": "https://bkimg.cdn.bcebos.com/pic/0dd7912397dda144ad34f2ce1aeec7a20cf431ad280f?x-bce-process=image/format,f_auto",
+   "title": "黑龙江石龙山国家森林公园",
+   "why": "主图缺失（原候选是包头/七台河行政区图）：改用百科词条摘要图（七台河石龙山国家森林公园 2668×2000）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "青松岭",
+   "url": "https://bkimg.cdn.bcebos.com/pic/024f78f0f736afc31f8c853cb019ebc4b64512e2?x-bce-process=image/format,f_auto",
+   "title": "青松岭森林公园",
+   "why": "主图缺失（原候选是东海青松岭）：改用百科词条摘要图（七台河勃利青松岭森林公园 1024×768）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "红色娘子军纪念园",
+   "url": "https://bkimg.cdn.bcebos.com/pic/cf1b9d16fdfaaf51f3de31a57e0c83eef01f3a29cc2a?x-bce-process=image/format,f_auto",
+   "title": "红色娘子军纪念园",
+   "why": "主图缺失（原候选是游客合影）：改用百科词条摘要图（琼海红色娘子军纪念园 4096×3072）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "互助",
+   "url": "https://bkimg.cdn.bcebos.com/pic/e7cd7b899e510fb3c47e597bd933c895d0430cf2?x-bce-process=image/format,f_auto",
+   "title": "互助土族自治县",
+   "why": "主图缺失：改用百科词条摘要图（青海海东互助土族自治县 1280×960，人工核过）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "西大圈",
+   "url": "https://bkimg.cdn.bcebos.com/pic/1ad5ad6eddc451da81cb3e720ea44566d016082494ab?x-bce-process=image/format,f_auto",
+   "title": "西大圈旅游区",
+   "why": "主图缺失：改用百科词条摘要图（七台河勃利西大圈旅游区 3100×1780，人工核过）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "河套酒文化博物馆",
+   "url": "https://bkimg.cdn.bcebos.com/pic/94cad1c8a786c9177f3e6199556c67cf3bc79f3df948?x-bce-process=image/format,f_auto",
+   "title": "内蒙古酒文化博物馆",
+   "why": "主图缺失（「河套酒文化博物馆」无独立百科词条）：改用同一馆的百科词条「内蒙古酒文化博物馆」摘要图（巴彦淖尔杭锦后旗，600×600，馆门匾额对得上）",
+   "src": "baike-fix",
+   "conf": 3,
+   "piped": true
+  },
+  {
+   "key": "雷山",
+   "url": "https://p0.ssl.qhimgs1.com/t049eaee83a7e5708ee.jpg",
+   "title": "360图搜：大冶小雷山",
+   "why": "主图缺失；百科摘要是带百度水印的合成图，改用 360 图搜「黄石大冶小雷山」实景照（2328×1280，人工核过）",
+   "src": "qsou",
+   "conf": 2,
+   "piped": true
+  },
+  {
+   "key": "威远楼",
+   "url": "https://p0.ssl.qhimgs1.com/t046e5fd2a331790494.jpg",
+   "title": "360图搜：陇西威远楼",
+   "why": "主图缺失；百科摘要是文保碑，改用 360 图搜「陇西威远楼」实景照（3000×2000，人工核过）",
+   "src": "qsou",
+   "conf": 2,
+   "piped": true
+  },
+  {
+   "key": "江西|鹰潭|象鼻山",
+   "url": "https://p0.ssl.qhimgs1.com/t04c9a20654caf463ce.jpg",
+   "title": "360图搜：龙虎山象鼻山（航拍）",
+   "why": "主图缺失（裸名键是桂林象鼻山，本处是鹰潭龙虎山那处）：改用 360 图搜「航拍江西龙虎山象鼻山」实景照（700×525，人工核过；另一候选只有 300×400 太糊）",
+   "src": "qsou",
+   "conf": 2,
+   "piped": true,
+   "drop_bare": "象鼻山"
+  },
+  {
+   "key": "青海|海东|白马寺",
+   "url": "https://p0.ssl.qhimgs1.com/t0144b510779e6f577a.jpg",
+   "title": "360图搜：互助白马寺",
+   "why": "主图缺失（裸名键是洛阳白马寺）：改用 360 图搜「互助县白马寺」实景照（红崖下的互助白马寺，800×536，人工核过）",
+   "src": "qsou",
+   "conf": 2,
+   "piped": true,
+   "drop_bare": "白马寺"
   }
  ],
  "migrate": [
   {
    "from": "枣园",
    "to": "陕西|延安|枣园"
+  },
+  {
+   "from": "塔克拉玛干",
+   "to": "新疆|巴音郭楞|塔克拉玛干"
   }
  ]
 }

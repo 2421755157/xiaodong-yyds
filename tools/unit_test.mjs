@@ -1139,11 +1139,34 @@ await test('取图: 铜陵凤凰山拿到自己的照片，三处凤凰山不共
   assert.equal(new Set(real).size, real.length, '有照片的凤凰山共用同一张');
 });
 
-await test('取图: 导出层没有这条时回落到占位图，不凭空借图', () => {
-  // 马鞍山太白楼：同名那处在济宁，导出层整条丢掉了裸名键，这里只能拿到占位图
-  const u = si.getSpotCover('太白楼', '安徽', 'ruin',
-    spotDescKey('安徽', '马鞍山', '太白楼'));
+await test('取图: 库里没有这条时回落到占位图，不凭空借图', () => {
+  // 2026-12-21 起 1888 处景点都有主图了（太白楼补了马鞍山采石矶那张）；
+  // 这条改用一个库里不存在的名字，继续守「查无此条 → 主题占位图、不借别处的图」。
+  const u = si.getSpotCover('不存在的景点', '安徽', 'ruin', '不存在的景点');
   assert.ok(u.startsWith('data:'), '缺图应回落到主题占位图，实际：' + u.slice(0, 60));
+});
+
+await test('主图补齐: 缺图/重名异地景点都有了自己的照片', async () => {
+  const { SPOT_IMAGES_DB } = await import('../js/spot-images-db.js');
+  await si.loadSpotImages();
+  const ma = si.getSpotCover('太白楼', '安徽', 'ruin', spotDescKey('安徽', '马鞍山', '太白楼'));
+  const jn = si.getSpotCover('太白楼', '山东', 'ruin', spotDescKey('山东', '济宁', '太白楼'));
+  assert.ok(!ma.startsWith('data:') && !jn.startsWith('data:'), '两处太白楼都应有主图');
+  assert.notEqual(ma, jn, '马鞍山与济宁太白楼不能共用同一张图');
+  // 塔克拉玛干：裸名那张（且末/塔中）改键归到巴音郭楞，和田另用自己那张
+  const bygl = SPOT_IMAGES_DB['新疆|巴音郭楞|塔克拉玛干'];
+  const ht = SPOT_IMAGES_DB['新疆|和田|塔克拉玛干'];
+  assert.ok(bygl && ht && bygl[0] !== ht[0], '巴音郭楞与和田的塔克拉玛干应各有照片');
+  assert.ok(!SPOT_IMAGES_DB['塔克拉玛干'], '重名景点的裸名主图不应留在导出库');
+  // 补齐后每处景点都有主图（与巡检第 57 项同一口径）
+  const spots = JSON.parse(readFileSync(new URL('../data/spots_uniq.json', import.meta.url), 'utf8'));
+  const cnt = {};
+  for (const s of spots) cnt[s.name] = (cnt[s.name] || 0) + 1;
+  const missing = spots.filter(s => {
+    const k = cnt[s.name] > 1 ? `${s.prov}|${s.city}|${s.name}` : s.name;
+    return !SPOT_IMAGES_DB[k];
+  });
+  assert.deepEqual(missing.map(s => s.name), [], '这些景点仍没有主图');
 });
 
 // 图集 3 格 = 主图 + 2 张补充图。补充图不足时格子用「实景图加载中…」的渐变

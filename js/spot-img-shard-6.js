@@ -444,5 +444,9 @@ export const SPOT_IMG_SHARD_6 = {
  "龙凤古镇": [
   "img/baike/5ebc709d6dde0bf8.jpg",
   3
+ ],
+ "九皇山": [
+  "img/baike/1fca683f112a04cb.jpg",
+  3
  ]
 };

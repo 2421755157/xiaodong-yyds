@@ -208,5 +208,9 @@ export const SPOT_IMG_SHARD_20 = {
  "大小洞天": [
   "img/baike/7b43829d25e660d7.jpg",
   3
+ ],
+ "红色娘子军纪念园": [
+  "img/baike/176f4631e08be184.jpg",
+  3
  ]
 };

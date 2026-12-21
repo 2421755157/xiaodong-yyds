@@ -58,7 +58,7 @@ tools/
 │                          幂等，--force/--dry-run）
 ├── detail_webp.py         景点详情封面 3:1 宽幅 WebP 变体 → img/detail/<同名>.webp + data/detail_webp.json
 │                          （弹窗封面 720×240 用 object-fit:cover 居中裁切，桌面宽度下原图上下约 55%
-│                          从不上屏却整张下载：按 3:1 居中裁带再编码，全量 1865 张 146MB→58MB（-60%），
+│                          从不上屏却整张下载：按 3:1 居中裁带再编码，全量 1888 张 147MB→57MB（-61%），
 │                          宽度不缩；前端 <picture> 只在 ≥640px 取它，窄屏仍用原图；
 │                          巡检第 56 项守齐全/账本/3:1 比例/不比原图重；幂等，--force/--dry-run）
 ├── img_trim.py            裁掉图片左右「整条纯白边」（拼版图、带白框的扫描件缩到 640 宽后
@@ -72,8 +72,9 @@ tools/
 ├── build_thumbs.py       详情页「同城别处」的 240px 缩略图 → img/thumb/**@240.webp（幂等；
 │                          104×78 的格子不该下 800px 原图，前端规则见 js/thumb.js）
 ├── fix_remote_images.py   修图库：死链主图补本地图、CDN 原图换 720px 缩放地址
-├── fix_bad_subject.py    换掉「主图挂错对象」的照片（清单 img_subject_fix.json，幂等；
-│                          重名景点用 piped 写分城键，否则导出层会整条丢掉）
+├── fix_bad_subject.py    换掉「主图挂错对象」的照片，也补缺失主图（清单 img_subject_fix.json，幂等；
+│                          重名景点用 piped 写分城键，否则导出层会整条丢掉；drop_bare 清旧裸名键、
+│                          migrate 迁可用裸名图，补完由巡检第 57 项核对导出层处处有主图）
 ├── audit_main_images.py  体检主图「是不是实景照片」：Logo / 商标 / 地图 / 书封 / 商品图 /
 │                          拼版（前十色占比 + 独立颜色数），只出候选，人工看图裁定
 ├── audit_gallery_images.py 体检图组「是不是这处景点实景」：同一套判据，缩略图走 CDN 的
@@ -642,7 +643,7 @@ python tools/download_baike_img.py && python tools/merge_baike.py --names "西�
 | 青海海西 翡翠湖 | 合肥翡翠湖大学城 |
 | 云南红河 燕子洞 | 湖南慈利的燕子洞 |
 
-剔除后这些景点回退 `js/data/*.js` 里的手写一句话（1891 处景点全都有 `d` 字段），
+剔除后这些景点回退 `js/data/*.js` 里的手写一句话（1888 处景点全都有 `d` 字段），
 页面不会出现空白。**长介绍要跟着清**：短简介拉黑的景点，`clean_long_desc.py`
 会连带剔掉同源的整段正文（本轮 29 条）。
 

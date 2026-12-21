@@ -1822,6 +1822,10 @@ async function openSpot(prov, city, spot, pushEntry = false) {
 
 // ═══ 实景看板：把景点真实照片立进 3D 场景，走到跟前就看到真实样貌 ═══
 let heroBillboard = null;
+// 看板贴图是异步加载的（TextureLoader 请求 + 解码完才上传 GPU），
+// 切时辰重建后 renderer.info.memory.textures 会先少 1、过几百毫秒才补上。
+// 只读诊断钩子把它报出来，E2E 才能等到"真的传完"再比贴图总数，而不是把加载中当稳定。
+let heroBillboardState = 'none';   // 'none' | 'loading' | 'ready' | 'failed'
 
 // 看板的贴图与材质是**每次进入景点现做**的（不像场景材质那样走全局缓存），
 // 所以必须显式释放：只 dispose 几何体的话，一张 1024×768 的 GPU 贴图会一直留着。
@@ -1838,9 +1842,13 @@ function disposeBillboard(mesh) {
 }
 
 function addHeroBillboard(scene, url, spawn) {
-  if (!url || url.startsWith('data:')) return null;
+  if (!url || url.startsWith('data:')) { heroBillboardState = 'none'; return null; }
   try {
-    const tex = new THREE.TextureLoader().load(url);
+    heroBillboardState = 'loading';
+    const tex = new THREE.TextureLoader().load(url,
+      () => { heroBillboardState = 'ready'; },
+      undefined,
+      () => { heroBillboardState = 'failed'; });
     tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.MeshBasicMaterial({
       map: tex, transparent: true, side: THREE.DoubleSide, fog: false, toneMapped: false,
@@ -1865,7 +1873,7 @@ function addHeroBillboard(scene, url, spawn) {
     mesh.renderOrder = 5;
     scene.add(mesh);
     return mesh;
-  } catch (e) { return null; }
+  } catch (e) { heroBillboardState = 'failed'; return null; }
 }
 
 // ═════════ 3D 场景运行时 ═════════
@@ -1883,7 +1891,8 @@ let lastUnlockAt = 0;
 // 只读诊断钩子：E2E 用它核对「进出 3D / 切换时辰」有没有累积 GPU 资源
 // （看板贴图是每次现做的，漏 dispose 时这里的 textures 只增不减）。
 window.__nsMem = () => (renderer
-  ? { textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries }
+  ? { textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries,
+      billboard: heroBillboardState }
   : null);
 
 // 只读诊断钩子：E2E 用它核对「键盘漫游真的让人动了」。
@@ -2105,6 +2114,7 @@ function releaseScene() {
     built && built.scene && built.scene.remove(heroBillboard);
     disposeBillboard(heroBillboard);
     heroBillboard = null;
+    heroBillboardState = 'none';
   }
   if (built) {
     built.scene.traverse(o => {

@@ -1191,9 +1191,14 @@ function check(name, ok, detail = '') {
     // 视野档位切换：街区 → 全域（静态图接口没有图层参数，只能切 zoom）
     const before = mapState.src;
     await cdp.eval("(()=>{document.getElementById('map-view-city').click();return 1})()");
-    await sleep(2500);
-    const after = await cdp.eval("(document.getElementById('map-img')||{}).src || ''");
-    check('视野档位切换生效', after !== before && after.includes('zoom=11'), after.slice(-48));
+    const after = await waitFor(async () => {
+      const s = await cdp.eval("(document.getElementById('map-img')||{}).src || ''");
+      return s && s !== before && s.includes('zoom=11') ? s : '';
+    }, 6000) || '';
+    check('视野档位切换生效', after.includes('zoom=11'), after.slice(-48));
+    // 静态图是外网资源：解码耗时随网络浮动，不能固定 sleep 2.5s 就判死刑
+    await waitFor(() => cdp.eval(
+      "(()=>{const i=document.getElementById('map-img');return !!(i&&i.complete&&i.naturalWidth>0)})()"), 12000);
     const mapImg2 = await cdp.eval("(()=>{const i=document.getElementById('map-img');return i?(i.naturalWidth+'x'+i.naturalHeight):'none';})()");
     check('全域图已加载', mapImg2 !== 'none' && !/^0x/.test(mapImg2), mapImg2);
     const mapHref = await cdp.eval("(document.getElementById('map-open')||{}).href || ''");
@@ -1598,12 +1603,16 @@ function check(name, ok, detail = '') {
   //      ③ 比之前先空跑一圈预热。云、草地、屋瓦、光晕这些贴图是首次用到时才建、
   //         之后常驻模块级缓存（这是有意为之，不算泄漏）。第一次走到白天就会多出
   //         一张云贴图，若拿预热前的数当基线，回程看着就像"涨了一张"（20→21 的假失败）。
+  //      ④ 看板贴图是异步加载的（新 profile 冷启实测要 0.5~1s 才上传 GPU）：
+  //         加载中的计数会"稳定地少 1"，被误当成稳态 → 一圈回来 21→20 假失败。
+  //         必须等 __nsMem().billboard 不再是 loading 再比。
   const settleMem = async () => {
     let prev = await cdp.eval("window.__nsMem ? window.__nsMem() : null");
-    for (let i = 0; i < 15; i++) {
-      await sleep(400);
+    for (let i = 0; i < 25; i++) {
+      await sleep(200);
       const now = await cdp.eval("window.__nsMem ? window.__nsMem() : null");
       if (!now || !prev) return null;
+      if (prev.billboard === 'loading' || now.billboard === 'loading') { prev = now; continue; }
       if (now.textures === prev.textures && now.geometries === prev.geometries) return now;
       prev = now;
     }
@@ -2284,12 +2293,18 @@ function check(name, ok, detail = '') {
       && (hzHome.coverOrig || '').indexOf('img/baike/') >= 0,
     `惠州=${hzLocalCover || (hz.cover || '').slice(0, 18)} 杭州=${hzCover || (hzHome.cover || '').slice(0, 18)}`);
 
-  // 分城键没抓到本地照时，只能回落占位图，不能借同名的外地照片。
-  // 用马鞍山太白楼做样本：同名那处在济宁，导出层整条丢掉了裸名键。
+  // 2026-12-21：23 处缺主图景点全部补齐（马鞍山太白楼改用采石矶那处的词条图），
+  // 已经没有「分城键没照片」的数据样本了——「查无此条 → 占位图」的行为由 unit_test
+  // 用一个不存在的名字守着。这里改守补图后的结果：马鞍山太白楼拿到自己的本地照片，
+  // 不再回落占位图，也不借用济宁太白楼那一张。
   const tb = await openSpotByHash('安徽', '马鞍山', '太白楼', 2);
-  check('没本地照时分城景点回落到占位图',
-    tb.name === '太白楼' && (tb.cover === '' || tb.cover.indexOf('data:') === 0),
-    '封面=' + (tb.cover ? tb.cover.slice(0, 30) : '(空)'));
+  const tbJn = await openSpotByHash('山东', '济宁', '太白楼', 2);
+  check('补图后的马鞍山太白楼有自己的照片，不借济宁那张',
+    tb.name === '太白楼' && tbJn.name === '太白楼'
+      && (tb.coverOrig || '').indexOf('img/baike/') >= 0
+      && (tbJn.coverOrig || '').indexOf('img/baike/') >= 0
+      && tb.coverOrig !== tbJn.coverOrig,
+    `马鞍山=${(tb.coverOrig || tb.cover).split('/').pop()} 济宁=${(tbJn.coverOrig || tbJn.cover).split('/').pop()}`);
 
   // 2026-11-29：铜陵凤凰山原来挂的是杭州那张（标题里没有「铜陵」，闸门却放行了），
   // 换图后必须真的拿到本地实景照 —— 只改数据不重导出时这里会红。

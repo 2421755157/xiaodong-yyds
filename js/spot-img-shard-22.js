@@ -284,5 +284,9 @@ export const SPOT_IMG_SHARD_22 = {
  "齐白石故居": [
   "img/baike/f8c84e4db958a774.jpg",
   3
+ ],
+ "罗荣桓故居": [
+  "img/baike/5138dba97b19c247.jpg",
+  3
  ]
 };

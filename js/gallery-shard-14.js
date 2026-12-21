@@ -248,5 +248,9 @@ export const GALLERY_SHARD_14 = {
  "特克斯八卦城": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01277ff485f8ad7c18.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t010c5b5435d1690fd3.jpg"
+ ],
+ "新疆|巴音郭楞|塔克拉玛干": [
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01abb384148d450ed1.jpg",
+  "https://p1.ssl.qhimgs1.com/dr/720_720_/t01a7f02e77b7d691b7.jpg"
  ]
 };

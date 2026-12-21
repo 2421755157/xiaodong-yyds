@@ -320,5 +320,13 @@ export const SPOT_IMG_SHARD_9 = {
  "安徽|铜陵|凤凰山": [
   "img/baike/f7d338a9ead2d6e0.jpg",
   2
+ ],
+ "安徽|马鞍山|太白楼": [
+  "img/baike/0bd3cfc5b6f163b0.jpg",
+  3
+ ],
+ "五柳": [
+  "img/baike/3e5c83034e5a6de5.jpg",
+  3
  ]
 };

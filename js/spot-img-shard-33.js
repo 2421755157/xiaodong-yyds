@@ -260,5 +260,17 @@ export const SPOT_IMG_SHARD_33 = {
  "卜奎清真寺": [
   "img/baike/b2f127c1b050e232.jpg",
   3
+ ],
+ "石龙山": [
+  "img/baike/7e63021f50d7df3d.jpg",
+  3
+ ],
+ "青松岭": [
+  "img/baike/7513fcca86dc8a87.jpg",
+  3
+ ],
+ "西大圈": [
+  "img/baike/730179e748487919.jpg",
+  3
  ]
 };

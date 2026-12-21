@@ -184,5 +184,17 @@ export const SPOT_IMG_SHARD_2 = {
  "大召寺": [
   "img/baike/f540dd1169363fe3.jpg",
   3
+ ],
+ "梅力更": [
+  "img/baike/24f6eca957fcf0ec.jpg",
+  3
+ ],
+ "大青沟": [
+  "img/baike/c8a558c7f2b80aa1.jpg",
+  3
+ ],
+ "河套酒文化博物馆": [
+  "img/baike/414aa2c906f04ed2.jpg",
+  3
  ]
 };

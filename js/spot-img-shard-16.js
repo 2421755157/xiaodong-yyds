@@ -212,5 +212,13 @@ export const SPOT_IMG_SHARD_16 = {
  "龟峰": [
   "img/baike/4f7f277d95f960a7.jpg",
   3
+ ],
+ "仙女湖": [
+  "img/baike/c99f89cfe6fc9cea.jpg",
+  3
+ ],
+ "江西|鹰潭|象鼻山": [
+  "img/baike/b80c33b5809bc007.jpg",
+  2
  ]
 };

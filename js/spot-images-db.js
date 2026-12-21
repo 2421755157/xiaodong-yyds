@@ -7462,5 +7462,97 @@ export const SPOT_IMAGES_DB = {
  "西安城墙": [
   "img/baike/6da5266c79116561.jpg",
   3
+ ],
+ "新疆|巴音郭楞|塔克拉玛干": [
+  "img/baike/36fef9618e043d4f.jpg",
+  3
+ ],
+ "梅力更": [
+  "img/baike/24f6eca957fcf0ec.jpg",
+  3
+ ],
+ "大青沟": [
+  "img/baike/c8a558c7f2b80aa1.jpg",
+  3
+ ],
+ "安徽|马鞍山|太白楼": [
+  "img/baike/0bd3cfc5b6f163b0.jpg",
+  3
+ ],
+ "五柳": [
+  "img/baike/3e5c83034e5a6de5.jpg",
+  3
+ ],
+ "仙女湖": [
+  "img/baike/c99f89cfe6fc9cea.jpg",
+  3
+ ],
+ "齐故城": [
+  "img/baike/773b2f1c86a6f483.jpg",
+  3
+ ],
+ "驳二特区": [
+  "img/baike/34fdfd245fd245fe.jpg",
+  3
+ ],
+ "七股盐山": [
+  "img/baike/5d0831b7b9fb1090.jpg",
+  3
+ ],
+ "故宫南院": [
+  "img/baike/08adec7fcce399cc.jpg",
+  3
+ ],
+ "罗荣桓故居": [
+  "img/baike/5138dba97b19c247.jpg",
+  3
+ ],
+ "九皇山": [
+  "img/baike/1fca683f112a04cb.jpg",
+  3
+ ],
+ "鼎翔生态区": [
+  "img/baike/d1be66a8e9d2ce7f.jpg",
+  3
+ ],
+ "石龙山": [
+  "img/baike/7e63021f50d7df3d.jpg",
+  3
+ ],
+ "青松岭": [
+  "img/baike/7513fcca86dc8a87.jpg",
+  3
+ ],
+ "红色娘子军纪念园": [
+  "img/baike/176f4631e08be184.jpg",
+  3
+ ],
+ "互助": [
+  "img/baike/7454d8ef70cf00d7.jpg",
+  3
+ ],
+ "西大圈": [
+  "img/baike/730179e748487919.jpg",
+  3
+ ],
+ "河套酒文化博物馆": [
+  "img/baike/414aa2c906f04ed2.jpg",
+  3
+ ],
+ "雷山": [
+  "img/baike/b2993a87aed4c3d8.jpg",
+  2
+ ],
+ "威远楼": [
+  "img/baike/a9c2e329e3291173.jpg",
+  2
+ ],
+ "江西|鹰潭|象鼻山": [
+  "img/baike/b80c33b5809bc007.jpg",
+  2
+ ],
+ "青海|海东|白马寺": [
+  "img/baike/26903b957141054a.jpg",
+  2
  ]
 };

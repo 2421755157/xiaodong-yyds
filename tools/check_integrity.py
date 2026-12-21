@@ -2935,6 +2935,31 @@ try:
 except Exception as e:
     problems.append('详情封面变体校验失败（%s）' % e)
 
+# 57) 主图覆盖：每处景点都必须有一张已导出的主图
+#     2026-12-21 之前有 23 处景点没有主图（卡片只显渐变占位）：4 处是重名景点的裸名键
+#     被导出层丢弃（太白楼/象鼻山/白马寺/塔克拉玛干），其余是历轮体检按「图不对」
+#     撤图后没有合规替代。这一轮改用百科词条摘要图 / 图搜实景照补齐（逐张人工核过），
+#     补齐后 1888/1888 全覆盖。没有「缺图白名单」——景点表新增一处就必须配一张图，
+#     抽空会在这里直接报红。取图口径与前端一致：重名景点只认「省|市|名」分城键，
+#     不许回落到裸名（回落就会串成别处那一张）。
+try:
+    from common import spot_key as _m57_key, pick_keyed as _m57_pick  # noqa: E402
+    _m57_imgs = js_obj(os.path.join(JS, 'spot-images-db.js'), 'SPOT_IMAGES_DB')
+    _m57_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'),
+                                   encoding='utf-8'))
+    _m57_cnt = {}
+    for _s in _m57_spots:
+        _m57_cnt[_s['name']] = _m57_cnt.get(_s['name'], 0) + 1
+    _m57_dup = {n for n, c in _m57_cnt.items() if c > 1}
+    _m57_miss = [_m57_key(_s, _m57_dup) for _s in _m57_spots
+                 if not _m57_pick(_m57_imgs, _s, _m57_dup)]
+    if _m57_miss:
+        problems.append('没有主图的景点 %d 处（如 %s）→ 补图追加到 '
+                        'data/img_subject_fix.json 再跑 tools/fix_bad_subject.py + '
+                        'tools/export_db.py' % (len(_m57_miss), '、'.join(_m57_miss[:4])))
+except Exception as e:
+    problems.append('主图覆盖校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

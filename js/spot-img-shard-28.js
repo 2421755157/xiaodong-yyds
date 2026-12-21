@@ -284,5 +284,9 @@ export const SPOT_IMG_SHARD_28 = {
  "龙石风景区": [
   "img/baike/a6bb959e050d51b4.jpg",
   3
+ ],
+ "鼎翔生态区": [
+  "img/baike/d1be66a8e9d2ce7f.jpg",
+  3
  ]
 };

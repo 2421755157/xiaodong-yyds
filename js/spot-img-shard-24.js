@@ -296,5 +296,9 @@ export const SPOT_IMG_SHARD_24 = {
  "甘肃|临夏|枣园": [
   "img/baike/423779291258bd30.jpg",
   2
+ ],
+ "威远楼": [
+  "img/baike/a9c2e329e3291173.jpg",
+  2
  ]
 };

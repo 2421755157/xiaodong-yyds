@@ -344,5 +344,9 @@ export const SPOT_IMG_SHARD_10 = {
  "黑虎泉": [
   "img/baike/8e97415491a7639d.jpg",
   3
+ ],
+ "齐故城": [
+  "img/baike/773b2f1c86a6f483.jpg",
+  3
  ]
 };

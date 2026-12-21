@@ -252,5 +252,9 @@ export const SPOT_IMG_SHARD_14 = {
  "特克斯八卦城": [
   "img/baike/e56e77b44b6cb916.jpg",
   3
+ ],
+ "新疆|巴音郭楞|塔克拉玛干": [
+  "img/baike/36fef9618e043d4f.jpg",
+  3
  ]
 };

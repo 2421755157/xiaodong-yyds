@@ -152,5 +152,13 @@ export const SPOT_IMG_SHARD_31 = {
  "龙羊峡": [
   "img/baike/b9eb8340edcbf2ec.jpg",
   3
+ ],
+ "互助": [
+  "img/baike/7454d8ef70cf00d7.jpg",
+  3
+ ],
+ "青海|海东|白马寺": [
+  "img/baike/26903b957141054a.jpg",
+  2
  ]
 };

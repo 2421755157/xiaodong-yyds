@@ -132,5 +132,17 @@ export const SPOT_IMG_SHARD_4 = {
  "高跟鞋教堂": [
   "img/baike/d2dd24356bed5f25.jpg",
   3
+ ],
+ "驳二特区": [
+  "img/baike/34fdfd245fd245fe.jpg",
+  3
+ ],
+ "七股盐山": [
+  "img/baike/5d0831b7b9fb1090.jpg",
+  3
+ ],
+ "故宫南院": [
+  "img/baike/08adec7fcce399cc.jpg",
+  3
  ]
 };
