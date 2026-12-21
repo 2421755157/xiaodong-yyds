@@ -3680,6 +3680,74 @@ function check(name, ok, detail = '') {
     'animation-name=' + (tRM || '空'));
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 
+  // 16c) 顶栏（header.home-head）在窄屏 / 平板的排布与吸附
+  //      ① 原来只在 ≤720 才允许换行，721~1023 之间仍是不换行的 flex：flex 子项被压到
+  //         min-content 后，品牌「夜游神 · 山河漫游」折成两行、徽章「昵称 / 头衔」
+  //         一字一行（768 实测顶栏 363px、徽章宽 15px）。
+  //      ② ≤720 虽然换行了，但 position:sticky 让 130~173px 的顶栏永久压在 320/375
+  //         屏幕上（占 30% / 26%），滚景点列表时正文只剩四分之三。
+  //      现在 ≤1023 统一两行（品牌一行、入口一行）+ position:static，滚动后随页面离开；
+  //      ≥1024 仍是一行吸顶 85px。最坏情况用 12 字昵称 + 最高头衔（9 字）去量 —— 短名字
+  //      放得过不算数（默认测试值「测试员」3 个字比真实用户短得多）。
+  const LONG_NICK = '一二三四五六七八九十甲乙';
+  const headerAt = async (w, h) => {
+    await cdp.send('Emulation.setDeviceMetricsOverride',
+      { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+    await cdp.navigate(BASE);
+    await cdp.eval(`localStorage.setItem('other-side-wuxi-v1', JSON.stringify({
+      user:{name:${JSON.stringify(LONG_NICK)},createdAt:Date.now()}, visits:{}, covers:{},
+      footprints:Array.from({length:25},(_,i)=>({id:'hf'+i,prov:'江苏',city:'苏州',spot:'拙政园',
+        spotName:'拙政园',place:'东北街',text:'',mood:3,score:7,ts:Date.now()-i*3600e3}))}));
+      localStorage.removeItem('nr_last_nav');`);
+    await cdp.navigate(BASE);
+    await waitFor(async () => (await cdp.eval(
+      "document.querySelectorAll('#spot-grid .spot-card').length")) >= 10, 15000);
+    return JSON.parse(await cdp.eval(`(async () => {
+      const head = document.querySelector('.home-head');
+      const hb = head.getBoundingClientRect();
+      const bT = document.querySelector('.brand-text b').getBoundingClientRect();
+      const bI = document.querySelector('.brand-text i').getBoundingClientRect();
+      const badge = document.querySelector('.user-badge');
+      const uS = badge.querySelector('span').getBoundingClientRect();
+      const uE = badge.querySelector('em').getBoundingClientRect();
+      const pos = getComputedStyle(head).position;
+      const home = document.getElementById('home');
+      const out = { pos, headH: Math.round(hb.height), brandB: Math.round(bT.height),
+        brandI: Math.round(bI.height), badgeW: Math.round(badge.getBoundingClientRect().width),
+        badgeLine: Math.round(Math.max(uS.height, uE.height)),
+        nick: badge.querySelector('span').textContent.trim() };
+      home.scrollTop = 500;
+      await new Promise(r => setTimeout(r, 150));
+      const after = head.getBoundingClientRect();
+      out.scrolled = Math.round(home.scrollTop);
+      out.topAfter = Math.round(after.top);
+      out.bottomAfter = Math.round(after.bottom);
+      home.scrollTop = 0;
+      return JSON.stringify(out);
+    })()`));
+  };
+  const hd320 = await headerAt(320, 568);
+  const hd375 = await headerAt(375, 667);
+  const hd768 = await headerAt(768, 900);
+  const hd900 = await headerAt(900, 900);
+  const hd1023 = await headerAt(1023, 900);
+  const hd1280 = await headerAt(1280, 900);
+  check('窄屏/平板顶栏不再把品牌与昵称压成竖排（768 下两行 130px、昵称仍横排）',
+    hd768.brandB <= 30 && hd768.brandI <= 20 && hd768.badgeW >= 150
+      && hd768.badgeLine <= 24 && hd768.headH >= 100 && hd768.headH <= 150
+      && hd768.nick === LONG_NICK,
+    `768：顶栏 ${hd768.headH}px，品牌标题行高 ${hd768.brandB}，徽章宽 ${hd768.badgeW} / 行高 ${hd768.badgeLine}`);
+  check('顶栏在 ≤1023 改为随页面滚走（不吸顶），滚 500px 后完全离开视口',
+    [hd320, hd375, hd768, hd900, hd1023].every(x => x.pos !== 'sticky' && x.scrolled === 500 && x.bottomAfter <= 0),
+    [hd320, hd375, hd768, hd900, hd1023]
+      .map(x => `${x.pos}@bottom${x.bottomAfter}`).join(' / '),
+  );
+  check('桌面宽屏（≥1024）仍是一行吸顶 85px，原来的样子没变',
+    hd1280.pos === 'sticky' && hd1280.headH <= 90 && hd1280.topAfter === 0
+      && hd1280.brandB <= 30 && hd1280.badgeW >= 150,
+    `1280：${hd1280.pos} ${hd1280.headH}px，滚 500px 后 top=${hd1280.topAfter}`);
+  await cdp.send('Emulation.clearDeviceMetricsOverride');
+
   // 17) 3D 运行时的预热时机：主页不预支，打开景点详情才下
   //     「进入 3D 漫游」按钮只长在景点详情弹窗里（#intro-enter），在主页翻省份/
   //     城市卡片时一次都用不上。原先进站就在空闲时段预下 5 个模块 777KB

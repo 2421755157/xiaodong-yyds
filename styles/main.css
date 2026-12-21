@@ -364,6 +364,25 @@ input,textarea{font-family:inherit;color:var(--ink)}
 ::-webkit-scrollbar-thumb{background:#2a332f;border-radius:4px}
 ::-webkit-scrollbar-track{background:transparent}
 
+/* 顶栏（窄屏 / 平板）：品牌独占一行、操作按钮另起一行，并且不再吸顶。
+   两个由来已久的问题都在这里收掉：
+   ① 只在 ≤720 才允许换行，721~1023 之间 .home-head 仍是不换行的 flex，
+      flex 子项被压到 min-content 后「夜游神 · 山河漫游」折成两行、
+      「测试员 / 夜游神的常住人口」一字一行（768 实测顶栏 363px、徽章宽 15px）；
+   ② ≤720 虽然换行了，但 position:sticky 让 130~173px 的顶栏永久压在
+      320/375 屏幕上（占 30% / 26%），滚列表时正文只剩四分之三。这一行
+      只有品牌与 6 个入口，不是必须常驻的内容 —— 小屏改为随页面滚走。
+   ≥1024 仍是原来的一行吸顶（85px，长昵称下也放得下）。 */
+@media (max-width:1023px){
+  .home-head{position:static;flex-wrap:wrap;row-gap:10px}
+  .brand{width:100%}
+  .brand-text b,.brand-text i{white-space:nowrap}
+  .head-right{width:100%;flex-wrap:wrap;justify-content:flex-start;gap:8px}
+  .head-right .btn-ghost,.head-right .btn-gold{font-size:13px;padding:8px 12px}
+  .user-badge{margin-right:4px;text-align:left}
+  .user-badge span,.user-badge em{white-space:nowrap}
+}
+
 @media (max-width:720px){
   #home{padding:0 18px 40px}
   .gate-title{font-size:38px}
@@ -371,14 +390,6 @@ input,textarea{font-family:inherit;color:var(--ink)}
   .hero h2{font-size:24px}
   .gate-form{flex-direction:column;align-items:center}
   #gate-name{width:100%}
-  /* 顶栏：原来只给 .head-right 加了 flex-wrap，但它是 flex 子项、宽度不受限，
-     实际会撑出容器把品牌块顶到左边界外，最右边那个按钮还会被裁掉。
-     这里让它整行独占、自己换行，6 个控件全部可见。 */
-  .home-head{flex-wrap:wrap;row-gap:10px}
-  .brand{width:100%}
-  .head-right{width:100%;flex-wrap:wrap;justify-content:flex-start;gap:8px}
-  .head-right .btn-ghost,.head-right .btn-gold{font-size:13px;padding:8px 12px;white-space:nowrap}
-  .user-badge{margin-right:4px}
   .spot-grid{gap:16px}
 }
 
