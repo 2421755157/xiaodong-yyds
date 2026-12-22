@@ -2986,6 +2986,78 @@ try:
 except Exception as e:
     problems.append('主图覆盖校验失败（%s）' % e)
 
+# 58) 图组：不许再有 .bmp 外链；站内 img/gallery/*.webp 必须齐全、对得上账本、够小
+#     360 图床不对 BMP 重编码（/dr/ 端点原样返回）：400×266 的图 720 档 303~421KB、
+#     连 240 档也还有 99~152KB，而同样内容转 WebP(q80) 只要 11~21KB（2026-12-22 实测
+#     3 处：中华恐龙园 / 大梅沙 / 达勒特古城）。tools/localize_gallery_imgs.py 把它们
+#     转成站内 img/gallery/<md5>.webp，来源记在 data/gallery_local.json。这条守两件事：
+#       · 数据层与导出层 extra 里都不许再有 .bmp 外链（抓取/合并重跑塞回来立刻报）；
+#       · 导出层里每个站内图组文件存在、是 WebP、宽 320~640、≤60KB，账本里有源 URL
+#         且宽高对得上；账本不许有幽灵条目。
+try:
+    def _g58_bmp(u):
+        return isinstance(u, str) and u.lower().split('?', 1)[0].endswith('.bmp')
+    if not (_g58_bmp('https://p0.ssl.qhimgs1.com/dr/720_720_/t01.bmp')
+            and _g58_bmp('https://x/t01.BMP?x=1')
+            and not _g58_bmp('https://x/t01.jpg')
+            and not _g58_bmp('img/gallery/a.webp')):
+        problems.append('图组 BMP 判据自检失败（判据已失效，下面的检查是空转）')
+    _g58_db = json.load(io.open(os.path.join(ROOT, 'data', 'img_db.json'), encoding='utf-8'))
+    _g58_data_bmp = ['%s→%s' % (k, u.split('/')[-1]) for k, v in _g58_db.items()
+                     for u in (v.get('extra') or []) if _g58_bmp(u)]
+    _g58_js_bmp = ['%s→%s' % (k, u.split('/')[-1]) for k, us in gal.items()
+                   for u in (us or []) if _g58_bmp(u)]
+    if _g58_data_bmp:
+        problems.append('数据层图组还有 .bmp 外链 %d 条（如 %s）→ '
+                        'python tools/localize_gallery_imgs.py'
+                        % (len(_g58_data_bmp), _g58_data_bmp[0]))
+    if _g58_js_bmp:
+        problems.append('导出层图组还有 .bmp 外链 %d 条（如 %s）→ '
+                        'python tools/localize_gallery_imgs.py && python tools/export_db.py'
+                        % (len(_g58_js_bmp), _g58_js_bmp[0]))
+    _g58_led_path = os.path.join(ROOT, 'data', 'gallery_local.json')
+    _g58_ledger = (json.load(io.open(_g58_led_path, encoding='utf-8'))
+                   if os.path.exists(_g58_led_path) else {})
+    _g58_locals = sorted({u for us in gal.values() for u in (us or [])
+                          if isinstance(u, str) and u.startswith('img/gallery/')})
+    _g58_miss, _g58_bad, _g58_fat = [], [], []
+    for rel in _g58_locals:
+        ap = os.path.join(ROOT, rel.replace('/', os.sep))
+        if not os.path.exists(ap):
+            _g58_miss.append(rel)
+            continue
+        meta = _g58_ledger.get(rel)
+        if not meta or not meta.get('src') or not _g58_bmp(meta.get('src')):
+            _g58_bad.append('%s(账本缺失/源不对)' % rel)
+        w, h = _webp_wh(ap)
+        if w is None or h is None:
+            _g58_bad.append('%s(不是 WebP)' % rel)
+        else:
+            if not 320 <= w <= 640:
+                _g58_bad.append('%s(宽 %d)' % (rel, w))
+            if meta and (meta.get('w') != w or meta.get('h') != h):
+                _g58_bad.append('%s(账本 %sx%s ≠ 实测 %dx%d)'
+                                % (rel, meta.get('w'), meta.get('h'), w, h))
+        n = os.path.getsize(ap)
+        if n > 60 * 1024:
+            _g58_fat.append('%s %dKB' % (rel, n // 1024))
+    _g58_ghost = sorted(r for r in _g58_ledger if r not in _g58_locals)
+    if _g58_miss:
+        problems.append('站内图组文件缺失 %d 张（如 %s）→ python tools/localize_gallery_imgs.py'
+                        % (len(_g58_miss), '、'.join(_g58_miss[:3])))
+    if _g58_bad:
+        problems.append('站内图组文件/账本对不上 %d 张（如 %s）→ python tools/localize_gallery_imgs.py'
+                        % (len(_g58_bad), '、'.join(_g58_bad[:3])))
+    if _g58_fat:
+        problems.append('站内图组单张超过 60KB %d 张（如 %s）→ 检查 QUALITY/MAX_BYTES'
+                        % (len(_g58_fat), '、'.join(_g58_fat[:3])))
+    if _g58_ghost:
+        problems.append('图组站内账本有 %d 条幽灵记录（如 %s）→ '
+                        'python tools/localize_gallery_imgs.py 或清理账本'
+                        % (len(_g58_ghost), '、'.join(_g58_ghost[:3])))
+except Exception as e:
+    problems.append('图组站内图校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

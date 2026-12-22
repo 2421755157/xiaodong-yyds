@@ -452,6 +452,11 @@
 6 处景点实测 12 张补充图：**720 档 952KB → 240 档 156KB（-84%）**，单处最多省
 232KB（独龙江 265→33KB）；小档取不到时 `dropSrcset()` 退回 src 属性那一档 720，
 不留空框。E2E 守四条：1x 取 240、2x 取 480、1x 不请求 720 档、小档被掐退回 720。
+其中 3 张原本是 `.bmp`（中华恐龙园 / 大梅沙 / 达勒特古城）——360 图床不对 BMP 重编码，
+连 240 档也还有 99~152KB、720 档 303~421KB；2026-12-22 由 `tools/localize_gallery_imgs.py`
+转成站内 WebP（`img/gallery/*.webp`，11~21KB，合计 1044KB → 52KB，-95%，来源记
+`data/gallery_local.json`），巡检第 58 项守「不许再有 `.bmp` 外链 + 站内图组齐全 / ≤60KB /
+账本对得上」，E2E 守打开中华恐龙园不再请求任何 `.bmp`。
 
 省市两级的文案都来自 `js/data/*.js` 里手写的那一句，**没有省市简介库**。
 维基省市词条曾经导出过：城市词条 348 条 / 94 KB 从来没上过屏（`cityDesc` 查的是
@@ -491,8 +496,8 @@
 
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
-node tools/unit_test.mjs          # 单元测试：纯函数 157 项（无需浏览器）
-node tools/e2e_check.mjs          # 端到端：真实浏览器跑 281 项交互断言
+node tools/unit_test.mjs          # 单元测试：纯函数 159 项（无需浏览器）
+node tools/e2e_check.mjs          # 端到端：真实浏览器跑 283 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
 

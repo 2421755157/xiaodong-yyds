@@ -23,7 +23,7 @@ export const GALLERY_SHARD_15 = {
  ],
  "中华恐龙园": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t015b91f0e5d319bbb2.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01e7acb0c07cfed70d.bmp"
+  "img/gallery/383d9134903ac56d.webp"
  ],
  "中山陵": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t012ecea4e1a9c570bd.jpg",

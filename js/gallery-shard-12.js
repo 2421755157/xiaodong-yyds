@@ -119,7 +119,7 @@ export const GALLERY_SHARD_12 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04f477d746a217c5b4.jpg"
  ],
  "大梅沙": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01bcba0efc6ae6ecd5.bmp",
+  "img/gallery/75bfa6146c6ac109.webp",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t041e942e71de262748.jpg"
  ],
  "天露山": [

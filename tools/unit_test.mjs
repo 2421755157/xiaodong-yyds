@@ -1698,6 +1698,37 @@ await test('缩略图: 每张本地主图都有 240px 版本，且体积是缩�
   assert.deepEqual(fat.slice(0, 5), [], '这些缩略图瘦不下来（共 ' + fat.length + ' 张）');
 });
 
+await test('图组站内补充图: 文件齐全且是 ≤60KB 的 WebP，导出层不再有 .bmp 外链', async () => {
+  const { SPOT_GALLERY_DB } = await import('../js/spot-gallery-db.js');
+  const ledger = JSON.parse(readFileSync(new URL('../data/gallery_local.json', import.meta.url), 'utf8'));
+  const local = new Set(), bmp = [];
+  for (const [k, us] of Object.entries(SPOT_GALLERY_DB)) {
+    for (const u of us || []) {
+      if (/\.bmp(\?|$)/i.test(u)) bmp.push(k + '→' + u);
+      if (u.startsWith('img/gallery/')) local.add(u);
+    }
+  }
+  assert.deepEqual(bmp.slice(0, 5), [], '图组还有 .bmp 外链（360 图床不对 BMP 重编码）');
+  assert.ok(local.size >= 3, '站内图组文件数应至少 3 张：' + local.size);
+  const bad = [];
+  for (const rel of local) {
+    const meta = ledger[rel];
+    if (!meta || !/\.bmp(\?|$)/i.test(meta.src || '')) { bad.push(rel + ' 账本缺失/源不对'); continue; }
+    let buf;
+    try { buf = readFileSync(new URL('../' + rel, import.meta.url)); }
+    catch (e) { bad.push(rel + ' 文件缺失'); continue; }
+    if (buf.slice(0, 4).toString() !== 'RIFF' || buf.slice(8, 12).toString() !== 'WEBP') bad.push(rel + ' 不是 WebP');
+    if (buf.length > 60 * 1024) bad.push(rel + ' 过大 ' + Math.round(buf.length / 1024) + 'KB');
+  }
+  assert.deepEqual(bad, [], '站内图组文件有问题：' + bad.join('；'));
+});
+
+await test('图组站内图: 不拼 360 srcset、不改写成 img/card 变体（按同源单图原样加载）', () => {
+  const u = 'img/gallery/383d9134903ac56d.webp';
+  assert.equal(ss.galleryCdnSrcset(u), '', '站内图不该再拼 360 图床 srcset');
+  assert.equal(si.cardVariant(u), u, '不是 img/baike 主图，不该改写成 img/card');
+});
+
 await test('类型表: 每个类型都有标签、3D 模板和卡片文案', async () => {
   // 卡片上的「山岳 / 公园」和进 3D 的默认场景都来自这张表；
   // 缺项会静默退成 park，页面上就成了"什么都是公园"。

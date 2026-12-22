@@ -203,7 +203,7 @@ export const GALLERY_SHARD_14 = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0122e96923f80ec41b.jpg"
  ],
  "达勒特古城": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0173ca01ffa75927a6.bmp",
+  "img/gallery/cbeb6014535299c9.webp",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t017c39f502597b7f70.jpg"
  ],
  "达里雅布依": [

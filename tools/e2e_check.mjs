@@ -4765,6 +4765,32 @@ function check(name, ok, detail = '') {
       ? `掐断 ${cdnFailHits - cdnFailBefore} 次后实取 ${galFb.map(g => tierOf(g.cur) || 'none').join('、')}`
       : '外链未恢复');
 
+  // 19c-1a6) 图组里 3 张 .bmp 外链（360 图床不对 BMP 重编码，720 档 303~421KB、
+  //          连 240 档也有 99~152KB）已转成站内 WebP（img/gallery/*.webp，11~21KB）。
+  //          打开中华恐龙园：第 3 格应是同源 WebP 完整解码、无 srcset，且不再请求 .bmp。
+  const galWebpMark = cdp.net.length;
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?galwebp=' + Date.now() + '#/'
+    + encodeURIComponent('江苏') + '/' + encodeURIComponent('常州') + '/'
+    + encodeURIComponent('中华恐龙园'));
+  const galLocalRaw = await waitFor(() => cdp.eval(`(() => {
+    const m = document.getElementById('intro-modal');
+    if (!m || m.hidden) return '';
+    const imgs = [...document.querySelectorAll('#intro-gallery figure img')].slice(1);
+    if (imgs.length < 2 || !imgs.every(i => i.complete && i.naturalWidth > 0)) return '';
+    return JSON.stringify(imgs.map(i => ({ src: i.getAttribute('src') || '',
+      cur: i.currentSrc || '', srcset: i.getAttribute('srcset') || '',
+      full: i.getAttribute('data-full') || '', nw: i.naturalWidth })));
+  })()`), 15000);
+  const galLocal = galLocalRaw ? JSON.parse(galLocalRaw) : [];
+  const localG = galLocal.find(g => /^img\/gallery\/.+\.webp$/.test(g.src));
+  check('图组 .bmp 外链已换站内 WebP（同源完整解码、不再拼 srcset）',
+    !!localG && localG.nw > 0 && localG.cur.endsWith(localG.src)
+      && localG.srcset === '' && localG.full === localG.src,
+    localG ? localG.src + ' ' + localG.nw + 'px' : '站内图组未出现（imgs=' + galLocal.length + '）');
+  const bmpReq = cdp.net.slice(galWebpMark).filter(u => /\.bmp(\?|$)/i.test(u));
+  check('打开该景点不再请求任何 .bmp 外链', bmpReq.length === 0,
+    bmpReq.length ? bmpReq.slice(0, 2).join('、') : '0 条 .bmp 请求');
+
   // 19c-1b) 窄屏（<640px）仍用原图：竖屏容器约 1.5:1，3:1 横带会被裁得只剩中间一小块。
   await cdp.send('Emulation.setDeviceMetricsOverride',
     { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });

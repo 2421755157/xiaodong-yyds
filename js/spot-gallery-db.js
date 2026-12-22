@@ -316,7 +316,7 @@ export const SPOT_GALLERY_DB = {
  ],
  "中华恐龙园": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t015b91f0e5d319bbb2.jpg",
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t01e7acb0c07cfed70d.bmp"
+  "img/gallery/383d9134903ac56d.webp"
  ],
  "中原大佛": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0440a96a93c7e1fc3a.jpg",
@@ -1992,7 +1992,7 @@ export const SPOT_GALLERY_DB = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0464e8bbda38c5c890.jpg"
  ],
  "大梅沙": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01bcba0efc6ae6ecd5.bmp",
+  "img/gallery/75bfa6146c6ac109.webp",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t041e942e71de262748.jpg"
  ],
  "大洋湾": [
@@ -5994,7 +5994,7 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t04fa7a866ab56c193d.jpg"
  ],
  "达勒特古城": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0173ca01ffa75927a6.bmp",
+  "img/gallery/cbeb6014535299c9.webp",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t017c39f502597b7f70.jpg"
  ],
  "达里诺尔湖": [

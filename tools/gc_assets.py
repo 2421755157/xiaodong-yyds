@@ -154,6 +154,11 @@ def keep_set(refs=None):
             m = BAIKE_RE.match(v['u'])
             if m:
                 keep.add('img/thumb/baike/%s@240.webp' % m.group(1))
+            # 图组里的站内补充图（tools/localize_gallery_imgs.py 转的 BMP → WebP）：
+            # 导出前 js/ 里还没有它们，只认 runtime_refs 会把刚转好的图判成孤儿。
+            for u in (v.get('extra') or []):
+                if isinstance(u, str) and u.startswith('img/'):
+                    keep.add(u)
     # 封面缓存记着的原图（改选图时复核用）
     for v in load_json(os.path.join(DATA, 'cover_cache.json')).values():
         if isinstance(v, dict) and v.get('file'):
@@ -279,6 +284,9 @@ def selftest():
             m = BAIKE_RE.match(v['u'])
             if m and 'img/thumb/baike/%s@240.webp' % m.group(1) not in keep:
                 return False
+            for u in (v.get('extra') or []):
+                if isinstance(u, str) and u.startswith('img/') and u not in keep:
+                    return False
     return True
 
 
