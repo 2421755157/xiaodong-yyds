@@ -37,21 +37,45 @@ export function srcsetOf(url) {
   return small + ' 320w, ' + url + ' 640w';
 }
 
-/** 320 档取不到（旧版缓存 / 文件被误删）时退回去用 640，别让整张图消失。
+/** 360 图床外链（图集第 2/3 格）的四档 srcset：240w / 360w / 480w / 原档（通常 720w）。
  *
- *  返回 true 表示"已经重试过大档"，调用方别急着把 <img> 删掉；
- *  返回 false 表示这一档本来就没有可退的下一档（选中的就是 640，或压根没有 srcset），
+ *  这些补充实景图是热链（不在仓库里），地址已统一成 `https://p*.ssl.qhimgs1.com/dr/720_720_/<id>.jpg`。
+ *  详情页图集每格只有 215 CSS px 宽（手机上 ~92px），以前却一律整张 720 档
+ *  （抽样 40 张中位 67KB、最大 127KB）；而图床的 /dr/W_H_/ 端点本来就支持任意档位：
+ *  同一批图 240 档中位 12KB（总量 -83%）、360 档 25KB（-65%）、480 档 39KB（-44%）。
+ *  这里只负责给出候选，浏览器按 GALLERY_SIZES × devicePixelRatio 自己挑
+ *  （1x 桌面取 240、1.5x 取 360、2x 桌面取 480）；灯箱要看大图时仍从 data-full
+ *  取 720 档原图（用户点开才下）。只认 qhimgs 图床带 /dr/W_H_/ 的地址，
+ *  其它外链（自选封面、占位图）返回 ''。 */
+export function galleryCdnSrcset(url) {
+  if (!url || typeof url !== 'string') return '';
+  const m = /^(https?:\/\/[^/?#]+\.qhimgs\d*\.com)\/dr\/(\d+)_(\d+)_\/([^?#]+)(\?[^#]*)?/i.exec(url);
+  if (!m) return '';
+  const host = m[1], w = Number(m[2]), file = m[4] + (m[5] || '');
+  if (w <= 480) return '';                 // 本来就是小图，不再切
+  const at = n => host + '/dr/' + n + '_' + n + '_/' + file;
+  return [240, 360, 480].map(n => at(n) + ' ' + n + 'w')
+    .concat(at(w) + ' ' + w + 'w').join(', ');
+}
+
+/** srcset 里选中的那一档取不到（320 小档被误删、360 图床的 360 档抽风）时，
+ *  去掉 srcset 退回 src 属性那一档（640 WebP / 720 图床），别让整张图消失。
+ *
+ *  返回 true 表示"已经按 src 属性重试过一次"，调用方别急着把 <img> 删掉；
+ *  返回 false 表示这次失败的就是 src 属性本身、或压根没有 srcset，
  *  调用方照原逻辑走（换原图 / 显示渐变底）。
  */
 export function dropSrcset(img) {
   if (!img) return false;
   if (!img.getAttribute('srcset')) return false;
-  // currentSrc 是浏览器真正选中的那一个：只有它落小档时才值得再要一次大档
-  const wasSmall = /-320\.webp$/.test(img.currentSrc || '');
+  // currentSrc 是浏览器真正选中的那一个：与 src 属性（可能是相对路径）不是同一张，
+  // 才说明失败的是 srcset 里的候选档，值得按 src 属性再要一次大档
+  const src = img.getAttribute('src') || '';
+  const picked = img.currentSrc || '';
+  const wasAlt = !!picked && !!src && !picked.endsWith(src);
   img.removeAttribute('srcset');
   img.removeAttribute('sizes');
-  if (!wasSmall) return false;
-  const src = img.getAttribute('src');
-  if (src) img.src = src;
+  if (!wasAlt) return false;
+  img.src = src;
   return true;
 }

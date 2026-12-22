@@ -493,6 +493,71 @@ await test('按需选档: 真实景点的 320 档确实已生成，且比 640 �
   }
 });
 
+// ─────────── 图集第 2/3 格（360 图床外链）按设备像素选档 ───────────
+// 图组是 360 图床热链，地址统一是 /dr/720_720_/（中位 67KB）。图集格子只有
+// 215 CSS px，以前整张 720 档下完；图床的 /dr/W_H_/ 端点支持任意档位，
+// 前端写 srcset 让浏览器挑（240/360/480/720），灯箱再按 data-full 取 720。
+await test('图集外链选档: qhimgs 720 档地址推出 240/360/480/720 四档 srcset', () => {
+  const u = 'https://p3.ssl.qhimgs1.com/dr/720_720_/t012ecea4e1a9c570bd.jpg';
+  assert.equal(ss.galleryCdnSrcset(u),
+    'https://p3.ssl.qhimgs1.com/dr/240_240_/t012ecea4e1a9c570bd.jpg 240w, '
+    + 'https://p3.ssl.qhimgs1.com/dr/360_360_/t012ecea4e1a9c570bd.jpg 360w, '
+    + 'https://p3.ssl.qhimgs1.com/dr/480_480_/t012ecea4e1a9c570bd.jpg 480w, '
+    + 'https://p3.ssl.qhimgs1.com/dr/720_720_/t012ecea4e1a9c570bd.jpg 720w');
+  // 其它子域/图床号、带查询串同样成立（末档保留原宽度，不写死 720）
+  const u2 = 'https://p5.ssl.qhimgs2.com/dr/800_800_/t09.jpg?x=1';
+  const set2 = ss.galleryCdnSrcset(u2);
+  assert.ok(/\/dr\/240_240_\/t09\.jpg\?x=1 240w/.test(set2) && /\/dr\/800_800_\/t09\.jpg\?x=1 800w$/.test(set2),
+    'host/宽度应跟随原地址：' + set2);
+});
+
+await test('图集外链选档: 非 360 图床地址、已是小档、空值都不出 srcset', () => {
+  for (const u of ['img/card/abc.webp', 'img/baike/abc.jpg',
+    'https://example.com/dr/720_720_/t01.jpg',
+    'https://p0.ssl.qhimgs1.com/t01.jpg',
+    'https://p0.ssl.qhimgs1.com/dr/360_360_/t01.jpg',
+    'https://p0.ssl.qhimgs1.com/dr/480_480_/t01.jpg',
+    'data:image/gif;base64,AAAA', '', null, undefined]) {
+    assert.equal(ss.galleryCdnSrcset(u), '', '不该出 srcset：' + u);
+  }
+});
+
+await test('按需选档: srcset 选中的小档失败时 dropSrcset 退回 src 属性那一档', () => {
+  const mk = (srcAttr, picked) => {
+    const attrs = { src: srcAttr, srcset: 'a 240w, b 720w', sizes: '215px' };
+    return {
+      attrs, currentSrc: picked, reloaded: 0,
+      getAttribute: k => (k in attrs ? attrs[k] : null),
+      removeAttribute: k => { delete attrs[k]; },
+      get src() { return attrs.src; },
+      set src(v) { attrs.src = v; this.reloaded++; },
+    };
+  };
+  // 360 图床：选中的 240 档被掐 → 去掉 srcset 并按 src 属性（720 档）重下一次
+  const g = mk('https://p0.ssl.qhimgs1.com/dr/720_720_/t01.jpg',
+    'https://p0.ssl.qhimgs1.com/dr/240_240_/t01.jpg');
+  assert.equal(ss.dropSrcset(g), true);
+  assert.equal(g.attrs.srcset, undefined);
+  assert.equal(g.attrs.sizes, undefined);
+  assert.equal(g.reloaded, 1);
+  assert.equal(g.src, 'https://p0.ssl.qhimgs1.com/dr/720_720_/t01.jpg');
+  // 卡片图（相对路径的 src 属性）：选中的 -320 档失败同样退回 640 档
+  const c = mk('img/card/abc.webp', 'http://127.0.0.1:8765/img/card/abc-320.webp');
+  assert.equal(ss.dropSrcset(c), true);
+  assert.equal(c.reloaded, 1);
+  assert.equal(c.src, 'img/card/abc.webp');
+  // 选中的本来就是 src 属性那一档：没有下一档可退，不重发、返回 false
+  const big = mk('img/card/abc.webp', 'http://127.0.0.1:8765/img/card/abc.webp');
+  assert.equal(ss.dropSrcset(big), false);
+  assert.equal(big.reloaded, 0);
+  assert.equal(big.attrs.srcset, undefined);
+  // 压根没有 srcset：什么都不动
+  const none = mk('img/card/abc.webp', '');
+  none.removeAttribute('srcset');
+  assert.equal(ss.dropSrcset(none), false);
+  assert.equal(none.reloaded, 0);
+});
+
 // ───────────────────── lcsLen 相关性算法 ─────────────────────
 // lcsLen 未导出，用 relevanceOf 的行为间接验证：找不到的应返回 0
 

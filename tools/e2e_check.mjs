@@ -320,6 +320,8 @@ function check(name, ok, detail = '') {
       { urlPattern: '*img/detail/*', requestStage: 'Request' },
       // 坐标分片（一省一片）：只在「一次没下到、退避后能重试」那条用例里掐断。
       { urlPattern: '*coords-shard-*', requestStage: 'Request' },
+      // 图集第 2/3 格的 360 图床外链：只在「小档取不到退回 720」那条用例里掐断一次。
+      { urlPattern: '*qhimgs*.com/dr/*', requestStage: 'Request' },
     ],
   });
   let longBlockIdx = null;   // 要掐断的分片号（掐一次后自动清空）
@@ -355,9 +357,25 @@ function check(name, ok, detail = '') {
   // 坐标分片：coordBlockOnce 掐断一次，用来验证"没下到不写死，退避后自动重试"。
   let coordBlockOnce = false;
   let coordReqs = 0;
+  // 360 图床外链：cdnFailOnce 掐断一次小档（非 720 档），验证退回 720 不留空框。
+  let cdnFailOnce = false;
+  let cdnFailHits = 0;
   cdp.onFetch = async (params) => {
     try {
       const url = params.request.url || '';
+      if (/qhimgs\d*\.com\/dr\//.test(url)) {
+        if (cdnFailOnce && !/\/dr\/720_720_\//.test(url)) {
+          cdnFailOnce = false;
+          cdnFailHits++;
+          await cdp.send('Fetch.failRequest', {
+            requestId: params.requestId, errorReason: 'ConnectionReset',
+          });
+          return;
+        }
+        // 图床外链不放行前不加 Referer（原样转发，保持热链行为）
+        await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
+        return;
+      }
       if (/api\.map\.baidu\.com/.test(url)) mapReqSeen++;
       if (/spot-desc-shard-\d+\.js/.test(url)) {
         const di = Number(url.match(/spot-desc-shard-(\d+)\.js/)[1]);
@@ -4681,6 +4699,71 @@ function check(name, ok, detail = '') {
     /^img\/card\/.+\.webp$/.test(galFirst.src) && /^img\/baike\/.+\.jpg$/.test(galFirst.full)
       && galFirst.sizes,
     `格子=${galFirst.src} 灯箱原图=${galFirst.full} sizes=${galFirst.sizes}`);
+
+  // 19c-1a3) 图集第 2/3 格是 360 图床热链（/dr/720_720_/，抽样中位 67KB、最大 127KB），
+  //          可格子只有 215 CSS px 宽。现在写 240/360/480/720 四档 srcset 让浏览器
+  //          按屏挑（1x 桌面取 240 档，中位 12KB），灯箱仍按 data-full 取 720 档原图。
+  const galExtraRaw = await waitFor(() => cdp.eval(`(() => {
+    const imgs = [...document.querySelectorAll('#intro-gallery figure img')].slice(1);
+    if (imgs.length < 2 || !imgs.every(i => i.complete && i.naturalWidth > 0)) return '';
+    return JSON.stringify(imgs.map(i => ({ src: i.getAttribute('src') || '',
+      cur: i.currentSrc || '', srcset: i.getAttribute('srcset') || '',
+      sizes: i.getAttribute('sizes') || '', full: i.getAttribute('data-full') || '' })));
+  })()`), 12000);
+  const galExtra = galExtraRaw ? JSON.parse(galExtraRaw) : [];
+  const tierOf = u => ((u || '').split('/dr/')[1] || '').split('/')[0];
+  check('图集外链（第2/3格）带四档 srcset，1x 屏实取 240 档、灯箱原图仍指 720',
+    galExtra.length === 2 && galExtra.every(g =>
+      /\/dr\/240_240_\/\S+ 240w, \S+\/dr\/360_360_\/\S+ 360w, \S+\/dr\/480_480_\/\S+ 480w, \S+\/dr\/720_720_\/\S+ 720w/.test(g.srcset)
+      && /\/dr\/240_240_\//.test(g.cur) && /\/dr\/720_720_\//.test(g.src)
+      && g.full === g.src && g.sizes),
+    galExtra.length
+      ? galExtra.map(g => '格子取 ' + tierOf(g.cur) + ' / 灯箱 ' + tierOf(g.full)).join('；')
+      : '图集外链未就绪');
+
+  // 网络层核对：这次打开详情，外链只请求了 240 档，没有把 720 档也拖下来
+  const cdnExtraReq = cdp.net.slice(detailNetMark).filter(u => /qhimgs\d*\.com\/dr\//.test(u));
+  check('1x 屏打开详情不下载 720 档图集外链（只要 240 档）',
+    cdnExtraReq.length >= 2 && cdnExtraReq.every(u => /\/dr\/240_240_\//.test(u)),
+    cdnExtraReq.length ? cdnExtraReq.map(tierOf).join('、') : '无外链请求');
+
+  // 19c-1a4) 2x 屏（桌面 1280 宽、deviceScaleFactor 2）：格子 430 设备像素 → 取 480 档
+  await cdp.send('Emulation.setDeviceMetricsOverride',
+    { width: 1280, height: 900, deviceScaleFactor: 2, mobile: false });
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?dpr2=' + Date.now() + '#/'
+    + encodeURIComponent('江苏') + '/' + encodeURIComponent('南京') + '/'
+    + encodeURIComponent('中山陵'));
+  const gal2xRaw = await waitFor(() => cdp.eval(`(() => {
+    const imgs = [...document.querySelectorAll('#intro-gallery figure img')].slice(1);
+    if (imgs.length < 2 || !imgs.every(i => i.complete && i.naturalWidth > 0)) return '';
+    return JSON.stringify(imgs.map(i => i.currentSrc || ''));
+  })()`), 15000);
+  const gal2x = gal2xRaw ? JSON.parse(gal2xRaw) : [];
+  check('2x 屏图集外链改取 480 档（240 档在高分屏会糊）',
+    gal2x.length === 2 && gal2x.every(u => /\/dr\/480_480_\//.test(u)),
+    gal2x.length ? gal2x.map(tierOf).join('、') : '外链未就绪');
+
+  // 19c-1a5) 小档取不到（图床抽风/限流）：退回 src 属性那一档 720，不留空框
+  await cdp.send('Emulation.setDeviceMetricsOverride',
+    { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  cdnFailOnce = true;
+  const cdnFailBefore = cdnFailHits;
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?cdnfail=' + Date.now() + '#/'
+    + encodeURIComponent('江苏') + '/' + encodeURIComponent('南京') + '/'
+    + encodeURIComponent('中山陵'));
+  const galFbRaw = await waitFor(() => cdp.eval(`(() => {
+    const imgs = [...document.querySelectorAll('#intro-gallery figure img')].slice(1);
+    if (imgs.length < 2 || !imgs.every(i => i.complete && i.naturalWidth > 0)) return '';
+    return JSON.stringify(imgs.map(i => ({ cur: i.currentSrc || '',
+      srcset: i.getAttribute('srcset') || '' })));
+  })()`), 15000);
+  const galFb = galFbRaw ? JSON.parse(galFbRaw) : [];
+  check('图集外链小档取不到时退回 720 档（不留空框）',
+    cdnFailHits > cdnFailBefore && galFb.length === 2
+      && galFb.some(g => /\/dr\/720_720_\//.test(g.cur) && g.srcset === ''),
+    galFb.length
+      ? `掐断 ${cdnFailHits - cdnFailBefore} 次后实取 ${galFb.map(g => tierOf(g.cur) || 'none').join('、')}`
+      : '外链未恢复');
 
   // 19c-1b) 窄屏（<640px）仍用原图：竖屏容器约 1.5:1，3:1 横带会被裁得只剩中间一小块。
   await cdp.send('Emulation.setDeviceMetricsOverride',

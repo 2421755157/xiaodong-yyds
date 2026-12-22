@@ -30,7 +30,7 @@ import { enhanceDialogs, syncLayerInert } from './dialog.js';
 import { edgeState } from './scroll-edge.js';
 import { focusKeyFor } from './nav-focus.js';
 import { TL_PAGE, timelinePage } from './timeline.js';
-import { CARD_SIZES, srcsetOf, dropSrcset } from './img-srcset.js';
+import { CARD_SIZES, srcsetOf, galleryCdnSrcset, dropSrcset } from './img-srcset.js';
 
 const $ = s => document.querySelector(s);
 
@@ -1738,6 +1738,16 @@ async function openSpot(prov, city, spot, pushEntry = false) {
       img.src = view;
       if (useCard) {
         const set = srcsetOf(view);
+        if (set) {
+          img.setAttribute('srcset', set);
+          img.setAttribute('sizes', GALLERY_SIZES);
+        }
+      } else if (!isPh) {
+        // 第 2/3 格是 360 图床热链（/dr/720_720_/）：格子只有 215 CSS px，
+        // 720 档中位 67KB 是纯浪费（40 张抽样最大 127KB）。给出 240/360/480/720
+        // 四档让浏览器按屏挑（1x 取 240 档中位 12KB、2x 取 480 档 39KB）；
+        // 点开灯箱仍按 data-full 取 720 档。
+        const set = galleryCdnSrcset(view);
         if (set) {
           img.setAttribute('srcset', set);
           img.setAttribute('sizes', GALLERY_SIZES);
