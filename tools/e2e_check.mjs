@@ -310,8 +310,10 @@ function check(name, ok, detail = '') {
       // 掐断一次 long-db-N.js，模拟弱网下一次请求被中断。
       { urlPattern: '*long-db-*', requestStage: 'Request' },
       // 简介分片同理：只在「搜索不等整库」那条用例里把请求扣住不放，
-      // 用来证明名称命中不依赖这 570KB。
+      // 用来证明名称命中不依赖这 570KB；另在失败重试用例里掐断一次。
       { urlPattern: '*spot-desc-shard-*', requestStage: 'Request' },
+      // 图组分片：只在「失败后占位文案与下次打开重试」那条用例里掐断一次。
+      { urlPattern: '*gallery-shard-*', requestStage: 'Request' },
       // 景点卡片图变体（640 宽 WebP）：只在「变体取不到要退回原图」那条用例里掐断。
       { urlPattern: '*img/card/*', requestStage: 'Request' },
       // 详情页封面宽幅变体（3:1 WebP）：只在「变体取不到要退回原图」那条用例里掐断。
@@ -336,6 +338,14 @@ function check(name, ok, detail = '') {
   let descHold = false;
   let descReqSeen = 0;
   const descHeld = [];
+  // 简介分片：掐断一次后验证「列表重进/下次搜索能重发」，req 按片号计数。
+  let descBlockIdx = null;
+  let descBlockHits = 0;
+  const descReqCount = Object.create(null);
+  // 图组分片：同上，掐断一次验证占位文案与下次打开景点自动重试。
+  let galleryBlockIdx = null;
+  let galleryBlockHits = 0;
+  const galleryReqCount = Object.create(null);
   // 卡片图变体：cardBlock 期间全部判失败，用来验证"变体取不到时退回原图"。
   let cardBlock = false;
   let cardFailHits = 0;
@@ -350,8 +360,32 @@ function check(name, ok, detail = '') {
       const url = params.request.url || '';
       if (/api\.map\.baidu\.com/.test(url)) mapReqSeen++;
       if (/spot-desc-shard-\d+\.js/.test(url)) {
+        const di = Number(url.match(/spot-desc-shard-(\d+)\.js/)[1]);
         descReqSeen++;
+        descReqCount[di] = (descReqCount[di] || 0) + 1;
         if (descHold) { descHeld.push(params.requestId); return; }
+        if (descBlockIdx !== null && di === descBlockIdx) {
+          descBlockIdx = null;
+          descBlockHits++;
+          await cdp.send('Fetch.failRequest', {
+            requestId: params.requestId, errorReason: 'ConnectionReset',
+          });
+          return;
+        }
+        await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
+        return;
+      }
+      if (/gallery-shard-\d+\.js/.test(url)) {
+        const gi = Number(url.match(/gallery-shard-(\d+)\.js/)[1]);
+        galleryReqCount[gi] = (galleryReqCount[gi] || 0) + 1;
+        if (galleryBlockIdx !== null && gi === galleryBlockIdx) {
+          galleryBlockIdx = null;
+          galleryBlockHits++;
+          await cdp.send('Fetch.failRequest', {
+            requestId: params.requestId, errorReason: 'ConnectionReset',
+          });
+          return;
+        }
         await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
         return;
       }
@@ -4755,6 +4789,148 @@ function check(name, ok, detail = '') {
   check('坐标分片退避后换一处景点自动重试（不用刷新）',
     opened2 === true && coordReqs > coordReqAfterFail && !!tiantanNear,
     `重发 ${coordReqs - coordReqAfterFail} 次，坐标=${backMap ? String(backMap.loc) : '未显示'}`);
+
+  // 19f) 简介分片一次没下到，不能把这一省整趟会话判死。
+  //      desc-shard 以前把「试过」记为永久标记：进景点列表时那一片被掐断，
+  //      换市重新渲染该省列表不再发请求，卡片整趟只剩 2~4 字手写兜底。
+  //      这里掐断云南那片一次，换到同省另一市，必须重新 import 并换上词条原文。
+  await cdp.eval(`localStorage.setItem('other-side-wuxi-v1', JSON.stringify({
+    user:{name:'测试员',createdAt:Date.now()}, visits:{}, footprints:[], covers:{},
+    fortunes:{}, lastTheme:'auto'
+  })); localStorage.removeItem('nr_last_nav');`);
+  const ynShard = await cdp.eval(
+    "import('./js/spot-desc-shard-map.js').then(m => m.DESC_SHARD_OF['云南'])");
+  descBlockHits = 0;
+  descBlockIdx = ynShard;
+  descReqCount[ynShard] = 0;
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?e2e=' + Date.now() + '#/'
+    + encodeURIComponent('云南') + '/' + encodeURIComponent('昆明'));
+  const descFailSeen = await waitFor(() => descBlockHits >= 1, 15000);
+  const descAfterFail = JSON.parse(await waitFor(async () => {
+    const raw = await cdp.eval(
+      "import('./js/desc-shard.js').then(m => JSON.stringify({ has: m.descHas('云南'), tried: m.descTried('云南') }))");
+    const o = JSON.parse(raw);
+    return (o.has === false && o.tried === false) ? raw : 0;
+  }, 5000) || '{"has":true,"tried":true}');
+  check('简介分片没下到后不再被记成「已请求」（允许重试）',
+    descFailSeen && descAfterFail.has === false && descAfterFail.tried === false,
+    `掐断 ${descBlockHits} 次，has=${descAfterFail.has} tried=${descAfterFail.tried}`);
+
+  await cdp.eval("location.hash = '#/' + encodeURIComponent('云南') + '/' + encodeURIComponent('大理')");
+  const descRetry = await waitFor(async () => {
+    const raw = await cdp.eval(`import('./js/desc-shard.js').then(m => {
+      const ds = [...document.querySelectorAll('#spot-grid .spot-card p')].map(p => p.textContent.trim());
+      return JSON.stringify({ has: m.descHas('云南'),
+        n: ds.length, ge30: ds.filter(d => d.length >= 30).length });
+    })`);
+    const o = JSON.parse(raw);
+    return (o.has && o.n > 0 && o.ge30 >= Math.ceil(o.n * 0.6)) ? raw : 0;
+  }, 12000);
+  const dr = descRetry ? JSON.parse(descRetry) : null;
+  check('简介分片失败后换同省另一市会自动重试并换上词条原文',
+    !!dr && (descReqCount[ynShard] || 0) >= 2 && dr.ge30 >= Math.ceil(dr.n * 0.6),
+    dr ? `该片请求 ${descReqCount[ynShard] || 0} 次，词条摘要 ${dr.ge30}/${dr.n}`
+      : `未恢复（该片请求 ${descReqCount[ynShard] || 0} 次）`);
+
+  // 19g) 搜索拉整库时一片失败，loadAllDesc 不能照样置 allDone：
+  //      以前整趟会话搜索都少一省的正文命中，且之后再搜也不会补拉。
+  await cdp.eval(`localStorage.setItem('other-side-wuxi-v1', JSON.stringify({
+    user:{name:'测试员',createdAt:Date.now()}, visits:{}, footprints:[], covers:{},
+    fortunes:{}, lastTheme:'auto'
+  })); localStorage.removeItem('nr_last_nav');`);
+  const sdShard = await cdp.eval(
+    "import('./js/spot-desc-shard-map.js').then(m => m.DESC_SHARD_OF['山东'])");
+  descBlockHits = 0;
+  descBlockIdx = sdShard;
+  descReqCount[sdShard] = 0;
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?e2e=' + Date.now());
+  await cdp.eval(`(() => {
+    const i = document.getElementById('search-input');
+    i.value = '西湖';
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  const searchFailRaw = await waitFor(async () => {
+    const raw = await cdp.eval(`import('./js/desc-shard.js').then(m => {
+      const h = document.querySelector('.sr-head');
+      return JSON.stringify({ all: m.descAllLoaded(), has: m.descHas('山东'),
+        head: h ? h.textContent : '',
+        results: document.querySelectorAll('.sr-item').length });
+    })`);
+    const o = JSON.parse(raw);
+    return (descBlockHits >= 1 && o.has === false && o.all === false
+      && o.results > 0 && !/加载中/.test(o.head)) ? raw : 0;
+  }, 20000);
+  const sfState = searchFailRaw ? JSON.parse(searchFailRaw) : null;
+  check('简介整库一片失败时不算「整库就绪」（搜索仍继续补拉）',
+    !!sfState && sfState.all === false && sfState.has === false && sfState.results > 0,
+    sfState ? `allDone=${sfState.all} 山东片=${sfState.has} 结果 ${sfState.results} 条`
+      : '首轮搜索整库未按预期落定');
+
+  await cdp.eval(`(() => {
+    const i = document.getElementById('search-input');
+    i.value = '西湖';
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  const searchRetry = await waitFor(async () => {
+    const raw = await cdp.eval(`import('./js/desc-shard.js').then(m => JSON.stringify({
+      all: m.descAllLoaded(), has: m.descHas('山东') }))`);
+    const o = JSON.parse(raw);
+    return (o.all && o.has) ? raw : 0;
+  }, 15000);
+  check('简介整库缺片下次搜索补拉成功（山东片重发并置为整库就绪）',
+    !!searchRetry && (descReqCount[sdShard] || 0) >= 2,
+    `该片请求 ${descReqCount[sdShard] || 0} 次，${searchRetry ? '整库已就绪' : '仍未就绪'}`);
+
+  // 19h) 图组分片一次没下到：占位文案不再写「加载中」（那格不会自己变），
+  //      下次打开同省景点自动重试，图集补齐。
+  await cdp.eval(`localStorage.setItem('other-side-wuxi-v1', JSON.stringify({
+    user:{name:'测试员',createdAt:Date.now()}, visits:{}, footprints:[], covers:{},
+    fortunes:{}, lastTheme:'auto'
+  })); localStorage.removeItem('nr_last_nav');`);
+  const zjGal = await cdp.eval(
+    "import('./js/gallery-shard-map.js').then(m => m.GALLERY_SHARD_OF['浙江'])");
+  galleryBlockHits = 0;
+  galleryBlockIdx = zjGal;
+  galleryReqCount[zjGal] = 0;
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?e2e=' + Date.now() + '#/'
+    + encodeURIComponent('浙江') + '/' + encodeURIComponent('杭州') + '/' + encodeURIComponent('西湖'));
+  const galFailRaw = await waitFor(async () => {
+    const raw = await cdp.eval(`import('./js/gallery-shard.js').then(m => {
+      const modal = document.getElementById('intro-modal');
+      const labels = [...document.querySelectorAll('#intro-gallery figure')]
+        .map(f => f.getAttribute('aria-label') || '');
+      return JSON.stringify({ failed: m.galleryShardFailed('浙江'),
+        ready: m.galleryShardReady('浙江'), open: !!(modal && !modal.hidden), labels });
+    })`);
+    const o = JSON.parse(raw);
+    return (o.failed && o.open && o.labels.length === 3) ? raw : 0;
+  }, 15000);
+  const gf = galFailRaw ? JSON.parse(galFailRaw) : { failed: false, open: false, labels: [] };
+  check('图组分片没下到时占位文案改说「暂无更多实景」（不再挂着加载中）',
+    !!galFailRaw && galleryBlockHits === 1 && gf.failed === true && gf.ready === false
+      && gf.labels.some(t => /暂无更多实景/.test(t))
+      && !gf.labels.some(t => /加载中/.test(t)),
+    gf.labels.length ? `掐断 ${galleryBlockHits} 次，占位名=` + gf.labels.join(' | ')
+      : '详情未打开或未渲染图集');
+
+  await cdp.eval("location.hash = '#/' + encodeURIComponent('浙江') + '/' + encodeURIComponent('杭州') + '/' + encodeURIComponent('灵隐寺')");
+  const galRetryRaw = await waitFor(async () => {
+    const raw = await cdp.eval(`import('./js/gallery-shard.js').then(m => {
+      const name = (document.getElementById('intro-name') || {}).textContent || '';
+      const labels = [...document.querySelectorAll('#intro-gallery figure')]
+        .map(f => f.getAttribute('aria-label') || '');
+      return JSON.stringify({ name, ready: m.galleryShardReady('浙江'),
+        failed: m.galleryShardFailed('浙江'), labels });
+    })`);
+    const o = JSON.parse(raw);
+    return (o.name === '灵隐寺' && o.ready && !o.failed && o.labels.length === 3
+      && o.labels.every(t => /查看大图/.test(t))) ? raw : 0;
+  }, 12000);
+  const gr = galRetryRaw ? JSON.parse(galRetryRaw) : null;
+  check('图组分片失败后下次打开同省景点自动重试（不用刷新）',
+    !!gr && gr.ready === true && !gr.failed && (galleryReqCount[zjGal] || 0) >= 2,
+    gr ? `该片请求 ${galleryReqCount[zjGal] || 0} 次，图集名=${gr.labels.join(' | ')}`
+      : `未恢复（该片请求 ${galleryReqCount[zjGal] || 0} 次）`);
 
   console.log('\n通过 ' + results.filter(r => r.ok).length + '/' + results.length);
   const failed = results.filter(r => !r.ok);

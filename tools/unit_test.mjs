@@ -1310,6 +1310,27 @@ await test('简介分片: 省份不认识时立即返回空，不发起请求', 
   assert.equal(ds.descTried('不存在的省'), false, '未知省份不该记为「已请求」');
 });
 
+await test('简介分片: 整库加载完成后才置 descAllLoaded，视图覆盖全部省份', async () => {
+  const ds = await import('../js/desc-shard.js');
+  assert.equal(ds.descAllLoaded(), false, '只拉过浙江一片时不该算整库就绪');
+  const view = await ds.loadAllDesc();
+  assert.equal(ds.descAllLoaded(), true, '34 片全部到货后应标记整库就绪');
+  const { SPOT_DESC_DB } = await import('../js/spot-desc-db.js');
+  assert.equal(Object.keys(view).length, Object.keys(SPOT_DESC_DB).length,
+    '整库视图条数与源库不一致');
+  assert.equal(PROVINCES.every(p => ds.descHas(p.n)), true, '每个省分片都应就绪');
+  assert.equal(PROVINCES.every(p => ds.descTried(p.n)), true, '每个省分片都应记为已请求');
+});
+
+await test('图组分片: 失败状态未请求/未知省份为 false，成功也不再标失败', async () => {
+  const fresh = await import('../js/gallery-shard.js?failed-query');
+  assert.equal(fresh.galleryShardFailed('浙江'), false, '未请求前不该标记失败');
+  assert.equal(fresh.galleryShardFailed('不存在的省'), false, '未知省份不该标记失败');
+  await fresh.ensureGalleryShard('浙江');
+  assert.equal(fresh.galleryShardReady('浙江'), true);
+  assert.equal(fresh.galleryShardFailed('浙江'), false, '成功到货不该标记失败');
+});
+
 // 搜索命中采集：原先"收到 60 条就整轮退出"，而遍历顺序是省→市，
 // 热门泛名（岛/博物馆/山）光靠前几个省的**正文**就能吃满配额，
 // 后面省份"名字里就有这个词"的景点直接被丢——用户搜「刘公岛」得先搜得到才点得开。

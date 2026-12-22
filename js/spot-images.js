@@ -3,7 +3,7 @@
 //  1) 静态库 SPOT_IMAGES_DB（批量抓取，覆盖 99% 景点，真实照片）
 //  2) 运行时 Wikimedia 精搜（打开详情时补搜，替换地区泛图 / 补齐图集）
 //  3) 主题化 SVG 占位（终极降级，按类型生成渐变，非随机 picsum）
-import { ensureGalleryShard, galleryShardReady, galleryGet } from './gallery-shard.js';
+import { ensureGalleryShard, galleryShardReady, galleryShardFailed, galleryGet } from './gallery-shard.js';
 import { GALLERY_SPOT_COUNT } from './gallery-shard-map.js';
 import { spotImgShardLoad, spotImgShardReady, spotImgShardFailed, spotImgShardGet,
          spotImgShardAllReady, loadAllSpotImgs, spotImgMerged } from './spot-img-shard.js';
@@ -159,6 +159,11 @@ export function galleryReady(prov) {
   return galleryShardReady(prov);
 }
 
+// 该省图组分片这次没下到（同样不该再显示「加载中」；下次打开景点会重发）
+export function galleryFailed(prov) {
+  return galleryShardFailed(prov);
+}
+
 // ── 图片库统计（首页展示真实数据）──
 export function imageStats() {
   const db = spotImgMerged();           // 未加载任何分片时为空对象 → 统计返回 0
@@ -200,7 +205,7 @@ export function getSpotImages(spotName, provName, count = 3, type, key) {
   // 注意判的是**这一省**的分片：判全局的话，换到另一个省时会把别人那片
   // 的到货状态当成自己的，占位文案又说错。
   const noMore = spotImgShardReady(provName) || spotImgShardFailed(provName);
-  const exhausted = noMore && galleryReady(provName);
+  const exhausted = noMore && (galleryReady(provName) || galleryFailed(provName));
   while (out.length < count) {
     out.push(placeholder(spotName, type, exhausted ? '暂无更多实景' : undefined));
   }

@@ -15,7 +15,7 @@ import { analyzeToday, drawMoodCard, moodCardAlt } from './mood.js';
 import { FORTUNES, greetingFor, SPOT_MEMES, expandDesc, pickN, spotDescKey, pickSpotDesc,
          pickCoord, pickBySpotKey, tidySpace } from './lexicon.js';
 import { getSpotImages, getSpotCover, getSpotCardCover, cardVariant, detailVariant,
-         galleryReady, ensureGallery, loadSpotImages, spotImagesReady } from './spot-images.js';
+         galleryReady, galleryFailed, ensureGallery, loadSpotImages, spotImagesReady } from './spot-images.js';
 import { streetViewFor, hasStreetView, POIID_DB } from './streetview.js';
 import { staticMapUrl, hasStaticMap, MAP_VIEWS, mapViewByKey, baiduMapLink } from './staticmap.js';
 import { lazyDB } from './lazy-db.js';
@@ -1699,8 +1699,9 @@ async function openSpot(prov, city, spot, pushEntry = false) {
     gal.innerHTML = '';
     galImgs.length = 0;
     const realImgs = getSpotImages(spot.n, prov.n, 3, spot.t, SPOT_KEY.get(spot));
-    // 图集库到货后，凑不满的格子就是"真没有更多实景"了（占位图上也会这么写）。
-    const exhausted = galleryReady(prov.n);
+    // 图集库到货后，凑不满的格子就是"真没有更多实景"了（占位图上也会这么写）；
+    // 分片这次没下到也别再写「加载中」（那格不会自己变，下次打开景点才重试）。
+    const exhausted = galleryReady(prov.n) || galleryFailed(prov.n);
     for (let i = 0; i < 3; i++) {
       const fig = document.createElement('figure');
       // 占位图不可点，就别挂"查看大图"这种按钮式名称 —— 屏幕阅读器会以为能点开。
