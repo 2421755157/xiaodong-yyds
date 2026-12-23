@@ -2857,6 +2857,57 @@ function check(name, ok, detail = '') {
     contrast.length > 0 && worst.ratio >= 4.5,
     '最低 ' + worst.sel + ' ' + worst.ratio + ':1（' + worst.color + '），共测 ' + contrast.length + ' 处');
 
+  // 11a) 输入框占位提示与评分星的对比度
+  //      这两类颜色以前各写各的：占位符 #5d594f 落在输入框底上只有 2.3~2.5:1，
+  //      评分未点亮的星 #4a463e 在弹窗底只有 1.92:1（看不清自己还能打几分）。
+  //      占位提示承担文字说明，按 4.5:1 量；未点亮的星是可点的控件，按 3:1
+  //      （WCAG 1.4.11）量。直接读浏览器算出来的颜色，以后被改暗就会拦住。
+  const hint = JSON.parse(await cdp.eval(`(() => {
+    const parse = s => { const m = String(s).match(/[\\d.]+/g); return m ? m.map(Number) : null; };
+    const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    const lum = c => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+    const effBg = el => {
+      const stack = [];
+      for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+        const p = parse(getComputedStyle(n).backgroundColor);
+        if (!p) continue;
+        const a = p.length > 3 ? p[3] : 1;
+        if (a <= 0) continue;
+        stack.push([p[0], p[1], p[2], a]);
+        if (a >= 0.999) break;
+      }
+      let c = [11, 16, 15];
+      for (let i = stack.length - 1; i >= 0; i--) {
+        const [r, g, b, a] = stack[i];
+        c = [r * a + c[0] * (1 - a), g * a + c[1] * (1 - a), b * a + c[2] * (1 - a)];
+      }
+      return c;
+    };
+    const ratioOf = (fg, bg) => { const L1 = lum(fg), L2 = lum(bg);
+      return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05); };
+    const ph = [];
+    for (const el of document.querySelectorAll('input[placeholder],textarea[placeholder]')) {
+      const cs = getComputedStyle(el, '::placeholder');
+      const fg = parse(cs.color); if (!fg) continue;
+      ph.push({ sel: el.id ? '#' + el.id : el.tagName, ratio: +ratioOf(fg, effBg(el)).toFixed(2), color: cs.color });
+    }
+    const offStars = [...document.querySelectorAll('#note-stars button')].filter(b => !b.classList.contains('on'));
+    const star = offStars.length ? (() => {
+      const st = getComputedStyle(offStars[0]);
+      return { n: offStars.length, ratio: +ratioOf(parse(st.color), effBg(offStars[0])).toFixed(2), color: st.color };
+    })() : null;
+    return JSON.stringify({ ph, star });
+  })()`));
+  const worstPh = hint.ph.length
+    ? hint.ph.reduce((a, b) => (b.ratio < a.ratio ? b : a))
+    : { sel: '未找到', ratio: 0, color: '' };
+  check('输入框占位提示对比度够 4.5:1（登录/搜索/档案/两处文本框）',
+    hint.ph.length >= 5 && worstPh.ratio >= 4.5,
+    `最低 ${worstPh.sel} ${worstPh.ratio}:1（${worstPh.color}），共测 ${hint.ph.length} 处`);
+  check('评分未点亮的星仍看得清（控件对比度 ≥3:1）',
+    !!hint.star && hint.star.n >= 1 && hint.star.ratio >= 3,
+    hint.star ? `未点亮 ${hint.star.n} 颗，最低 ${hint.star.ratio}:1（${hint.star.color}）` : '未找到未点亮的星');
+
   // 11b) 单选控件的名字与状态
   //      足迹弹窗里的 5 个心情表情、10 颗星、档案里的 5 个心情、问卷的每道题，
   //      原来都只有 emoji /「★」当名字，选中态只靠 .on 换颜色。读屏用户听到的是
