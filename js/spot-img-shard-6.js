@@ -381,10 +381,6 @@ export const SPOT_IMG_SHARD_6 = {
   "img/baike/e213f675c4c75287.jpg",
   3
  ],
- "賓巴賓": [
-  "img/baike/fe93f33204053045.jpg",
-  2
- ],
  "越王楼": [
   "img/baike/3194c140d44da3ec.jpg",
   3
@@ -447,6 +443,10 @@ export const SPOT_IMG_SHARD_6 = {
  ],
  "九皇山": [
   "img/baike/1fca683f112a04cb.jpg",
+  3
+ ],
+ "賨人谷": [
+  "img/baike/2a5c2818b021893b.jpg",
   3
  ]
 };

@@ -5878,9 +5878,6 @@ export const SPOT_GALLERY_DB = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t019fa46371c13a077f.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0119c78178aa19914c.jpg"
  ],
- "賓巴賓": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04bacac4860f2bc61d.jpg"
- ],
  "贝子庙": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t0430b8b8483de41b0d.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01d3476e622f5234c9.jpg"

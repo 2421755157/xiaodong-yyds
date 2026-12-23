@@ -6079,10 +6079,6 @@ export const SPOT_IMAGES_DB = {
   "img/baike/21c7087c4b07cfe8.jpg",
   3
  ],
- "賓巴賓": [
-  "img/baike/fe93f33204053045.jpg",
-  2
- ],
  "贝子庙": [
   "img/baike/4f4b522b5ce345b8.jpg",
   3
@@ -7554,5 +7550,9 @@ export const SPOT_IMAGES_DB = {
  "青海|海东|白马寺": [
   "img/baike/26903b957141054a.jpg",
   2
+ ],
+ "賨人谷": [
+  "img/baike/2a5c2818b021893b.jpg",
+  3
  ]
 };

@@ -156,7 +156,7 @@ export const XINAN = [
         ] },
       { n: '达州', desc: '巴人，气都。', cover: 'linear-gradient(135deg,#4a3a3a,#7a5a5a)',
         spots: [
-          { n: '賓巴賓', t: 'town', d: '賨人谷。' },
+          { n: '賨人谷', t: 'town', d: '賨人谷。' },
           { n: '八台山', t: 'mountain', d: '日出。' },
           { n: '真佛山', t: 'temple', d: '儒释道。' },
           { n: '百里峡', t: 'mountain', d: '漂流。' },

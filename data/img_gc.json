@@ -1,38 +1,186 @@
 {
- "bytes": 274393,
+ "bytes": 2058249,
  "deleted": [
-  {
-   "b": 100283,
-   "p": "img/baike/3d7d0734923a30d1.jpg"
-  },
-  {
-   "b": 74649,
-   "p": "img/baike/ae7509e04d98ec3b.jpg"
-  },
   {
    "b": 73081,
    "p": "img/baike/3ce44bb721553e73.jpg"
   },
   {
-   "b": 8976,
-   "p": "img/thumb/baike/3d7d0734923a30d1@240.webp"
+   "b": 72171,
+   "p": "img/baike/af35dafac29b2298.jpg"
   },
   {
-   "b": 8716,
-   "p": "img/thumb/baike/ae7509e04d98ec3b@240.webp"
+   "b": 71311,
+   "p": "img/baike/8aee8836a7cc3f00.jpg"
   },
   {
-   "b": 8688,
-   "p": "img/thumb/baike/3ce44bb721553e73@240.webp"
+   "b": 69269,
+   "p": "img/baike/d531ce31b775ddd5.jpg"
+  },
+  {
+   "b": 67515,
+   "p": "img/baike/eee5fe7d6e81b12e.jpg"
+  },
+  {
+   "b": 67138,
+   "p": "img/cover/ct-f80b41ccb783a23a.webp"
+  },
+  {
+   "b": 67099,
+   "p": "img/baike/ea9b1a1a8290ec27.jpg"
+  },
+  {
+   "b": 66471,
+   "p": "img/baike/68bf77c4d418ad80.jpg"
+  },
+  {
+   "b": 65463,
+   "p": "img/baike/d540ec1ec3bfae91.jpg"
+  },
+  {
+   "b": 64838,
+   "p": "img/baike/6901edc9ca2b0881.jpg"
+  },
+  {
+   "b": 62554,
+   "p": "img/baike/f1876376d7dec8f5.jpg"
+  },
+  {
+   "b": 62463,
+   "p": "img/baike/cc48c782e7048e4f.jpg"
+  },
+  {
+   "b": 60833,
+   "p": "img/baike/7a20aeccfa177256.jpg"
+  },
+  {
+   "b": 59987,
+   "p": "img/baike/b34682c3cfeb4f9a.jpg"
+  },
+  {
+   "b": 59890,
+   "p": "img/baike/98ddf4ec6452ec02.jpg"
+  },
+  {
+   "b": 59698,
+   "p": "img/cover/ct-cb89f5b87c55bb37.webp"
+  },
+  {
+   "b": 59468,
+   "p": "img/baike/cd3dba6270f5f7b8.jpg"
+  },
+  {
+   "b": 59351,
+   "p": "img/baike/9c06d2f14ba7b187.jpg"
+  },
+  {
+   "b": 58748,
+   "p": "img/baike/f55670c5bc7771de.jpg"
+  },
+  {
+   "b": 57983,
+   "p": "img/baike/db1347f164e262a5.jpg"
+  },
+  {
+   "b": 56296,
+   "p": "img/card/fe93f33204053045.webp"
+  },
+  {
+   "b": 54860,
+   "p": "img/detail/fe93f33204053045.webp"
+  },
+  {
+   "b": 54770,
+   "p": "img/baike/c1e4fb2f72e25018.jpg"
+  },
+  {
+   "b": 54670,
+   "p": "img/baike/2b5107cccc081088.jpg"
+  },
+  {
+   "b": 52328,
+   "p": "img/cover/ct-70e4331d8789a232.webp"
+  },
+  {
+   "b": 51562,
+   "p": "img/baike/18684c86d45f577e.jpg"
+  },
+  {
+   "b": 47546,
+   "p": "img/cover/ct-6f4a588f6ec60f45.webp"
+  },
+  {
+   "b": 47224,
+   "p": "img/baike/d2e700b6ef30a5cf.jpg"
+  },
+  {
+   "b": 46389,
+   "p": "img/baike/04668a6b5a611613.jpg"
+  },
+  {
+   "b": 34120,
+   "p": "img/baike/bb6174a6bd4c992f.jpg"
+  },
+  {
+   "b": 32691,
+   "p": "img/baike/51ecc706b8f4777d.jpg"
+  },
+  {
+   "b": 32181,
+   "p": "img/baike/5d320117b9c3d79b.jpg"
+  },
+  {
+   "b": 31952,
+   "p": "img/baike/a20a72256c6d0d5a.jpg"
+  },
+  {
+   "b": 30860,
+   "p": "img/baike/19ceea3f69ccb020.jpg"
+  },
+  {
+   "b": 24948,
+   "p": "img/cover/ct-077f5139b1061f48.webp"
+  },
+  {
+   "b": 21403,
+   "p": "img/baike/4c2ce40b4011af5a.jpg"
+  },
+  {
+   "b": 17558,
+   "p": "img/card/fe93f33204053045-320.webp"
+  },
+  {
+   "b": 17558,
+   "p": "img/cover/ct-cb89f5b87c55bb37-320.webp"
+  },
+  {
+   "b": 17318,
+   "p": "img/cover/ct-f80b41ccb783a23a-320.webp"
+  },
+  {
+   "b": 14960,
+   "p": "img/cover/ct-70e4331d8789a232-320.webp"
+  },
+  {
+   "b": 11680,
+   "p": "img/thumb/baike/fe93f33204053045@240.webp"
+  },
+  {
+   "b": 11640,
+   "p": "img/cover/ct-6f4a588f6ec60f45-320.webp"
+  },
+  {
+   "b": 8404,
+   "p": "img/cover/ct-077f5139b1061f48-320.webp"
   }
  ],
  "pruned": {
-  "baike_img_local": 3,
-  "card_webp": 0,
-  "cover_webp": 0,
-  "detail_webp": 0
+  "baike_img_local": 77,
+  "card_webp": 1,
+  "cover_webp": 5,
+  "detail_webp": 1
  },
- "runs": 3,
- "totalBytes": 11269915,
- "ts": "2026-12-21 08:37:59"
+ "runs": 4,
+ "totalBytes": 13328164,
+ "ts": "2026-12-23 19:23:16"
 }

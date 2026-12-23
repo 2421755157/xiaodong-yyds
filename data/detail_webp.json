@@ -2479,6 +2479,14 @@
 "v": 1,
 "w": 800
 },
+"img/detail/2a5c2818b021893b.webp": {
+"bytes": 46382,
+"h": 267,
+"q": 75,
+"src": "img/baike/2a5c2818b021893b.jpg",
+"v": 1,
+"w": 800
+},
 "img/detail/2aaeee70643eb838.webp": {
 "bytes": 29718,
 "h": 267,
@@ -14990,14 +14998,6 @@
 "src": "img/baike/fe62dbb8c304ddb1.jpg",
 "v": 1,
 "w": 400
-},
-"img/detail/fe93f33204053045.webp": {
-"bytes": 54860,
-"h": 267,
-"q": 75,
-"src": "img/baike/fe93f33204053045.jpg",
-"v": 1,
-"w": 800
 },
 "img/detail/ff02dea24fc29a8e.webp": {
 "bytes": 26796,

@@ -361,9 +361,6 @@ export const GALLERY_SHARD_6 = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01d02576b456aba937.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t01dce0d0795ecf6af9.jpg"
  ],
- "賓巴賓": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04bacac4860f2bc61d.jpg"
- ],
  "越王楼": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t04aa474ba1c940bcb5.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t041724973938756fcb.jpg"
