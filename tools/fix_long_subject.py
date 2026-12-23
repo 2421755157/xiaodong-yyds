@@ -73,8 +73,10 @@ def main():
             print('drop   %s ← %s' % (key, j.get('why', '')))
             if not a.dry_run:
                 del db[key]
-                name = split_key(key)[2]
-                block[name] = '长介绍配到境外的同名事物：' + j.get('why', '')
+                # 分城键（「台湾|台南|孔庙」）只拉黑这一处：同名的曲阜孔庙正文本来就是
+                # 讲曲阜的，按裸名写账本会把曲阜那条一起判成「拉了还在」。
+                block[key if '|' in key else split_key(key)[2]] = \
+                    '长介绍配到境外的同名事物：' + j.get('why', '')
             dropped += 1
             continue
         if act != 'refetch':
@@ -128,6 +130,7 @@ def main():
         if not a.dry_run:
             db[key] = body
             block.pop(name, None)          # 旧的人工拉黑理由作废
+            block.pop(key, None)
         refetched += 1
 
     print('重抓 %d / 撤稿 %d / 保留 %d / 跳过 %d' % (refetched, dropped, kept, skipped))

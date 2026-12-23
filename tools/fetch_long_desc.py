@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import (DATA, NOISE_PAREN, PINYIN_PAREN, ZHW, clean_wiki_sections,
                     get_json, is_disambig, load_json, save_json, search_title,
                     split_key)
-from place_guard import intro_repeat, long_reject
+from place_guard import intro_repeat, long_block_reason, long_reject
 import shard_long
 
 CACHE = os.path.join(DATA, 'long_db.json')
@@ -213,7 +213,7 @@ if __name__ == '__main__':
                 return key, body
             why = long_reject(body, own,
                               ok=name in ok_set, blocked=name in blocked,
-                              name=name, long_block=long_block.get(name))
+                              name=name, long_block=long_block_reason(long_block, key))
             if why:
                 stat['wrong'] += 1
                 return key, ''

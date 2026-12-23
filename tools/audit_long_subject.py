@@ -28,7 +28,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import DATA, load_json, split_key                       # noqa: E402
-from place_guard import foreign_signal, long_reject, own_region     # noqa: E402
+from place_guard import foreign_signal, long_block_reason, long_reject, own_region  # noqa: E402
 
 JUDGE = os.path.join(DATA, 'long_subject_judge.json')
 DB = os.path.join(DATA, 'long_db.json')
@@ -94,7 +94,7 @@ def violations():
         elif act == 'drop':
             if key in db:
                 bad.append('%s 裁定为撤稿，但库里还在' % key)
-            elif not block.get(name):
+            elif not long_block_reason(block, key):
                 bad.append('%s 撤稿后没在 long_block.json 记理由（管线会再抓回来）' % key)
         elif act == 'keep':
             if key not in db:

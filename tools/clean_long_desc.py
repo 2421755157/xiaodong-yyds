@@ -37,7 +37,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import DATA, load_json, save_json          # noqa: E402
-from place_guard import long_reject                    # noqa: E402
+from place_guard import long_block_reason, long_reject   # noqa: E402
 from fetch_long_desc import export_chunks              # noqa: E402
 
 CACHE = os.path.join(DATA, 'long_db.json')
@@ -69,7 +69,7 @@ def audit(db, places, ok, blocked, long_block):
         own = [(parts[0], parts[1])] if len(parts) == 3 else places.get(name, [])
         why = long_reject(db[key], own,
                           ok=name in ok, blocked=name in blocked,
-                          name=name, long_block=long_block.get(name))
+                          name=name, long_block=long_block_reason(long_block, key))
         if why:
             bad.append((key, why))
     return bad

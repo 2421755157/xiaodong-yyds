@@ -636,7 +636,7 @@ except Exception as e:
 #     人工只能拉长介绍的记在 data/long_block.json（短简介仍保留）。
 #     校验的是导出的 js/long-db-*.js（用户实际拿到的），data 改了忘导出会在这里露馅。
 try:
-    from place_guard import long_reject                      # noqa: E402
+    from place_guard import long_block_reason, long_reject   # noqa: E402
     long_all = {}
     for _f in sorted(os.listdir(JS)):
         if not (_f.startswith('long-db-') and _f.endswith('.js')):
@@ -674,12 +674,12 @@ try:
                     _leak.append(_k)
                     continue
             _why = long_reject(_t, _own, ok=_name in _ok, blocked=_name in _blk,
-                               name=_name, long_block=_lblk.get(_name))
+                               name=_name, long_block=long_block_reason(_lblk, _k))
             if _why:
                 _bad.append('%s（%s）' % (_k, _why))
 
         # 人工拉黑账本不能「拉了还在」：说明清洗没跑，或名字写错了。
-        _blocked_left = [k for k in long_all if k.split('|')[-1] in _lblk]
+        _blocked_left = [k for k in long_all if long_block_reason(_lblk, k)]
         if _blocked_left:
             _stale = _blocked_left
         if _stale:
@@ -1212,10 +1212,55 @@ try:
          title_conflict('马鞍山濮塘自然风景区', '濮塘', '马鞍山', '安徽') == []),
         ('Commons 英文文件名不算地名',
          title_conflict('Wuwei_Wenmiao_2013.12.30_11-37-40.jpg', '文庙', '武威', '甘肃') == []),
+        # 2026-12-23 长介绍入库闸门收紧后的回归：每条都是这一轮实测放进来过的错稿
+        ('「爱琴海南部」不是海南省（火山口←圣托里尼）', bool(long_reject(
+            '圣托里尼火山口，是希腊的一个大型的、基本上被水淹没的火山口，位于爱琴海南部。',
+            [('海南', '海口')], name='火山口'))),
+        ('首句定在同省另一市要拦住（凌云山←乐山）', bool(long_reject(
+            '凌云山是中华人民共和国四川省乐山市的一个山坡，位于岷江、青衣江、大渡河交汇处。',
+            [('四川', '南充')], name='凌云山'))),
+        ('同省另一市只是路程不算（金秀圣堂山）', long_reject(
+            '金秀圣堂山位于广西壮族自治区来宾市金秀瑶族自治县，距柳州市区134公里。',
+            [('广西', '来宾')], name='金秀圣堂山') is None),
+        ('同名企业词条要拦住（中街←中街冰点）', bool(long_reject(
+            '中街冰点是一家主营冷饮食品生产企业，1946年于沈阳成立。',
+            [('辽宁', '沈阳')], name='中街'))),
+        ('同名水怪传说要拦住（铜山←铜山湖水怪）', bool(long_reject(
+            '铜山湖水怪又称泌阳龙，是指出没于中国河南驻马店铜山湖的神秘生物。',
+            [('河南', '驻马店')], name='铜山'))),
+        ('山脉词条要拦住（莲花山←莲花山脉）', bool(long_reject(
+            '莲花山脉，古称揭阳山或揭阳岭，位于中国广东省东部。',
+            [('广东', '深圳')], name='莲花山'))),
+        ('山脉的余脉讲的仍是本山，不误杀（天台山）', long_reject(
+            '天台山脉的余脉没入东海，形成舟山群岛。天台山为仙霞岭的东支。',
+            [('浙江', '台州')], name='天台山') is None),
+        ('河流通名词条要拦住（莫尔道嘎←莫尔道嘎河）', bool(long_reject(
+            '莫尔道嘎河，或称莫里勒克河，位于中华人民共和国内蒙古自治区东北部额尔古纳市境内。',
+            [('内蒙古', '呼伦贝尔')], name='莫尔道嘎'))),
+        ('行政区划词条要拦住（和顺镇）', bool(long_reject(
+            '和顺镇是云南省保山市腾冲市下辖的一个镇。',
+            [('云南', '保山')], name='和顺古镇'))),
+        ('索引/集合条目要拦住（国家体育场）', bool(long_reject(
+            '以下列出了不同的国家体育场，即是由国家或政府机构设置与经营的体育场馆：',
+            [('北京', '北京')], name='国家体育场'))),
+        ('书名号同名作品要拦住（天鹅湖）', bool(long_reject(
+            '《天鹅湖》是柴可夫斯基创作的芭蕾舞剧。',
+            [('山东', '东营')], name='天鹅湖'))),
+        ('台湾地名不算本地证据（阳明山）', bool(long_reject(
+            '阳明山国家公园是中华民国设置的国家公园，位于台北市近郊。',
+            [('湖南', '永州')], name='阳明山'))),
     ]
     for _label, _ok in _gate_cases:
         if not _ok:
             problems.append('地名校验闸门自检失败：%s' % _label)
+    # 人工拉黑账本同时认裸名与完整键：完整键只拉黑那一处（台南孔庙），不连带同名
+    # 而内容正确的曲阜孔庙；裸名拉黑该名字的全部实例。
+    from place_guard import long_block_reason                     # noqa: E402
+    if not (long_block_reason({'台湾|台南|孔庙': 'x'}, '台湾|台南|孔庙') == 'x'
+            and long_block_reason({'台湾|台南|孔庙': 'x'}, '山东|曲阜|孔庙') is None
+            and long_block_reason({'牌坊街': 'x'}, '广东|潮州|牌坊街') == 'x'
+            and long_block_reason({}, '牌坊街') is None):
+        problems.append('long_block 账本键匹配不对（裸名/完整键）— 见 place_guard.long_block_reason')
 except Exception as e:
     problems.append('闸门自检失败（%s）' % e)
 
@@ -1404,7 +1449,10 @@ try:
         and intro_repeat('现为北京市著名商业街。' + '丁。' * 40,
                          '某某巷，是北京的一条胡同。现为北京市著名商业街。')[0] == 'trim'
         and intro_repeat('现为北京市著名商业街。' + '丁。' * 40,
-                         '某某巷，是北京的一条胡同。') is None)
+                         '某某巷，是北京的一条胡同。') is None
+        # 2026-12-23：只差句末句号的整条重复（沙湖：百科摘要 114 字无句号，长介绍 115 字带句号）
+        and intro_repeat('沙湖' + '湖' * 60 + '，车费一元。',
+                         '沙湖' + '湖' * 60 + '，车费一元')[0] == 'drop')
     if not _dup_selftest:
         problems.append('长介绍重复检查自检失败（正反例判定不对）—— 闸门已失效')
 

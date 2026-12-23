@@ -50,6 +50,9 @@ _RIVAL_PROV = re.compile(
     '(' + '|'.join(PROVINCE_NAMES) + r')(?:壮族|回族|维吾尔|藏族|蒙古|傣族|彝族|'
     r'苗族|侗族|布依族|哈尼族|土家族|白族)*(?:省|市|自治区|特别行政区)')
 _RIVAL_MUNI = re.compile('|'.join(MUNICIPALITIES))
+# 台湾地区的直辖市名与「中华民国 / 日治时期」：只在「全文找不到本地证据」时判。
+_RIVAL_TW = re.compile(
+    r'中华民国|台北市|新北市|桃园市|台中市|台南市|高雄市|基隆市|新竹市|嘉义市|日治时期')
 
 # 境外国名。后面紧跟「族/人/语/半岛/海/江/河/湖/山/边界」时是民族、语言、
 # 地理接壤表述，不算讲境外。
@@ -100,6 +103,21 @@ def prov_base(prov):
     return PROV_SUFFIX.sub('', (prov or '').strip())
 
 
+# 省名被更大的非本地地名「吃掉」：「爱琴海南部」里的「海南」是爱琴海 + 南部，
+# 不是海南省。希腊圣托里尼火山口的正文就靠这两个字冒充海口火山口的本地证据，
+# 让整篇境外词条在 own_region 处直接放行。命中 token 时先看它前面的两字。
+_FOREIGN_TOKEN_OVERLAP = {'海南': ('爱琴',)}
+
+
+def _token_spans(text, token):
+    """token 在正文里的真实出现（排除被「爱琴海南部」这种跨词切开来的假命中）"""
+    for m in re.finditer(re.escape(token), text or ''):
+        before = (text or '')[max(0, m.start() - 2):m.start()]
+        if before in _FOREIGN_TOKEN_OVERLAP.get(token, ()):
+            continue
+        yield m
+
+
 def comparison_only(text, token):
     """token 的每一次出现都在比较句里 → 它不是本地证据
 
@@ -110,7 +128,7 @@ def comparison_only(text, token):
     if not token:
         return False
     seen = False
-    for m in re.finditer(re.escape(token), text):
+    for m in _token_spans(text, token):
         seen = True
         clause = re.split(r'[，。；、）」』】\n]', text[max(0, m.start() - 14):m.start()])[-1]
         if not _CMP_BEFORE.search(clause):
@@ -120,10 +138,10 @@ def comparison_only(text, token):
 
 def _own_region(text, city, prov):
     """全文里能不能找到本地证据（本市名或本省简称，且不是只被拿来比较）"""
-    if city and city in text and not comparison_only(text, city):
+    if city and any(True for _ in _token_spans(text, city)) and not comparison_only(text, city):
         return True
     pb = prov_base(prov)
-    return bool(pb and pb in text and not comparison_only(text, pb))
+    return bool(pb and any(True for _ in _token_spans(text, pb)) and not comparison_only(text, pb))
 
 
 def own_region(text, city, prov):
@@ -148,6 +166,14 @@ def mismatch(text, city, prov):
     for m in _RIVAL_MUNI.finditer(head):
         if m.group(0) not in (pb, city):
             return '首句讲的是%s的事，全文未提%s' % (m.group(0), city or prov)
+
+    # 台湾地区的「中华民国 / 日治时期 / 台北市…」：和国名同一档，只在全文找不到
+    # 本地证据时才判。永州「阳明山」配到台北的阳明山国家公园 —— 正文写
+    # 「阳明山国家公园是中华民国设置的国家公园」「位于台北都会区近郊」，
+    # 一个字没提湖南/永州；老规则只认「台湾省」这种带后缀的写法，整段照单全收。
+    m = _RIVAL_TW.search(head)
+    if m:
+        return '首句讲的是台湾的事（%s），全文未提%s' % (m.group(0), city or prov)
 
     for m in _FOREIGN.finditer(head):
         word, start, end = m.group(1), m.start(), m.end()
@@ -287,6 +313,34 @@ def rival_admin(text, city, prov):
         m = re.search(re.escape(name) + r'(?:市|县|区)', first)
         if m:
             return '首句把地点定在%s，全文未提%s' % (m.group(0), city or prov)
+
+
+# ═══ 同省不同市：省名对得上，市名从头到尾没有 ═══
+# rival_admin 只在「全文找不到任何本地证据」时才看首句，可文中只要出现一次省名
+# （「四川省乐山市」）own_region 就为真，整个函数直接跳过。南充「凌云山」拿到的
+# 词条开篇是「四川省乐山市的一个山坡」；贵港「龙潭」拿到的是「广西壮族自治区
+# 桂林市阳朔县…聚龙潭」。省名对得上、市名一字没有，游客读到的是同省另一市的沿革。
+# 判据只认首句里的「位于 / 是 / 地处 + 另一市 + 市/州」定义句，且全文未提本市；
+# 「距柳州市区 134 公里」「上游流经上饶市」这类路程/流域叙述不算。
+# （本函数不看 own_region —— 这是它与 rival_admin 的唯一区别。）
+def rival_city_def(text, city, prov):
+    """首句把地点定在同省另一座地级市、而全文一次没提本市？返回原因或 None。"""
+    if not text or not city or city in text:
+        return None
+    first = text.split('。')[0]
+    for name in city_names():
+        if name in (city, prov_base(prov)):
+            continue
+        m = re.search(re.escape(name) + r'(?:市|地区|自治州)', first)
+        if not m:
+            continue
+        before = first[:m.start()]
+        if re.search(r'距[^，。]{0,6}$', before):
+            continue
+        clause = re.split(r'[，,；;：:]', before)[-1]
+        if re.search(r'(?:位于|地处|坐落于|座落于|是|属|隶属|在)', clause):
+            return '首句把地点定在%s，全文未提%s' % (m.group(0), city)
+    return None
 
 
 # ═══ 图片标题里的「别处」 ═══
@@ -440,6 +494,40 @@ def admin_subject(text):
     return token or None
 
 
+# ═══ 索引页 / 集合条目 ═══
+# 通名景点常碰到「集合条目」：维基不是讲某一处，而是把各地同名事物列出来 ——
+# 「以下列出了不同的国家体育场，即是由国家或政府机构设置与经营的体育场馆：
+# 加济体育场…国家体育场(北京市)…」。「鸟巢水立方」按词条名「国家体育场」抓到的
+# 就是这张表。关键词判据（可以指/可能指）抓不到，清单页判据要名字重复出现也抓不到，
+# 只看开头是不是这句索引套话。
+_INDEX_HEAD = re.compile(r'^\s*(?:以下|下列)\s*(?:列出|为|是|列有|介绍)')
+
+
+def long_block_reason(long_block, key):
+    """查 data/long_block.json 的人工拉黑理由；没有则 None。
+
+    键允许两种写法：
+      · 裸名（「牌坊街」「莲花山」）→ 该名字的所有实例都不抓长介绍；
+      · 完整键「省|市|名」→ 只拉黑这一处。重名景点里常只有一处命中错词条：
+        台南「孔庙」在维基只有通名总述（各地孔庙的沿革），而曲阜「孔庙」配同一
+        词条本来就是讲曲阜的 —— 按裸名拉黑会连带把曲阜那条也判成「拉了还在」。
+        tools/fix_wrong_subject.py 写账本时用的就是完整键，以前管线只按裸名查，
+        这类记录等于没记（管线下一轮照样抓回来）。
+    """
+    if not long_block:
+        return None
+    if key in long_block:
+        return long_block[key]
+    if '|' in key:
+        return long_block.get(key.split('|')[-1])
+    return None
+
+
+def index_page(text):
+    """正文是不是「以下列出…」这种索引/集合条目？"""
+    return bool(_INDEX_HEAD.match(text or ''))
+
+
 def desc_reject(text, city, prov, name=None, alias=False):
     """短简介能不能挂到这处景点上。返回原因；None 表示可用。
 
@@ -460,6 +548,8 @@ def desc_reject(text, city, prov, name=None, alias=False):
         return '站点自述 / 索引页模板文字'
     if is_disambig(text):
         return '消歧义页'
+    if index_page(text):
+        return '索引/集合条目（罗列各地同名事物，不是这一处）'
     if is_list_page(text, name):
         return '同名异地清单页（各地同名景点罗列）'
     if _SPECIES.search(head):
@@ -495,6 +585,8 @@ def long_reject(text, places, ok=False, blocked=False, name=None, long_block=Non
         return '站点介绍 / 索引页模板文字'
     if is_disambig(text):
         return '消歧义页'
+    if index_page(text):
+        return '索引/集合条目（罗列各地同名事物，不是这一处）'
     if long_block:
         return long_block
     if is_list_page(text, name):
@@ -506,6 +598,28 @@ def long_reject(text, places, ok=False, blocked=False, name=None, long_block=Non
     rail = rail_subject(text)
     if rail:
         return rail
+    # 下面两道巡检第 53 / 37 项本来就在查（长介绍落库后会被判红），但长介绍抓取
+    # 管线从没调用过：2026-12-23 实测，缺长介绍的 364 处里能过旧闸门的 39 条，
+    # 其中有「进贤门大桥」式派生实体、「和顺镇是…下辖的一个镇」式行政区词条。
+    # 闸门与巡检用同一份判据，抓取期就拦掉，别等落库再清。
+    der = derived_subject(text, name)
+    if der:
+        return der
+    adm = admin_subject(text)
+    if adm:
+        return '行政区划词条（首句在定义%s，不是这处景点的沿革）' % adm
+    work = work_subject(text, name)
+    if work:
+        return work
+    comp = company_subject(text, name)
+    if comp:
+        return comp
+    crypto = cryptid_subject(text)
+    if crypto:
+        return crypto
+    geo = geo_entity_subject(text, name)
+    if geo:
+        return geo
     if not places:
         return None
     # 作品同名的长介绍（《冈仁波齐》是张杨执导的一部电影）：只在正文开头
@@ -516,7 +630,8 @@ def long_reject(text, places, ok=False, blocked=False, name=None, long_block=Non
             return '同名作品词条（正文开头讲的是同名的影视/歌曲）'
     reasons = []
     for prov, city in places:
-        why = mismatch(text, city, prov) or rival_admin(text, city, prov)
+        why = (mismatch(text, city, prov) or rival_admin(text, city, prov)
+               or rival_city_def(text, city, prov))
         if not why:
             return None
         reasons.append(why)
@@ -587,6 +702,10 @@ def _intro_once(long_text, d):
         return None
     if s in d:                                  # 整条都在简介里，零新信息
         return ('drop', len(s), '')
+    # 百科摘要末尾常没有句号（截断到字数上限），长介绍却是完整句：
+    # 「…车费一元」vs「…车费一元。」——只差句末标点的整条重复，按同一段话处理。
+    if (s.rstrip(_SENT_END) and s.rstrip(_SENT_END) == d.rstrip(_SENT_END)):
+        return ('drop', len(s), '')
     # 长句通道：从最长的整句重复往下试（简介末尾半段常被整段抄进长介绍）
     for cut in range(min(len(d), len(s)), _INTRO_CUT_MIN - 1, -1):
         if s[cut - 1] in _SENT_END and d.endswith(s[:cut]):
@@ -651,6 +770,79 @@ _DERIVED_SUFFIX = re.compile(
 # 放宽判据前先看这句反例：景点名出现在叙述句中段（前面有动词/虚词/标点）时不算。
 # 名字前最多留几个字的地名前缀（「连城冠豸山机场」「漳州漳浦火山岛度假村」）。
 _DERIVED_PREFIX_BAD = re.compile(r'[，。；、：,.;:（）()的有了建在于是与和将被称距到从自经为]')
+
+
+# ═══ 用作品名当标题的「同名作品」词条 ═══
+# 景点名和作品同名时，维基的词条往往是那部作品：东营「天鹅湖」抓到的是
+# 《天鹅湖》（柴可夫斯基的芭蕾舞剧），正文 1006 字讲的是芭蕾史。
+# 老的作品判据只认「是一部电影/一首歌」这类判断句（「原为…所作的芭蕾舞剧」不匹配，
+# 作品词表里也没有芭蕾舞剧），整条溜过闸门。
+# 判据只认一种最硬的形状：正文以书名号《…》开头，且书名就是景点名（或以景点名开头）。
+# 太白山 / 齐云山的正文以《水经注》《太平寰宇记》起头 —— 书名不是景点名，不受影响。
+def work_subject(text, name):
+    head = (text or '').lstrip()
+    if not name or not head.startswith('《'):
+        return None
+    end = head.find('》')
+    if not (0 < end <= 40):
+        return None
+    inner = head[1:end]
+    if inner == name or inner.startswith(name):
+        return '同名作品词条（《%s》）' % inner
+    return None
+
+
+# ═══ 同名企业 / 传说生物 ═══
+# 景点名被老字号、企业、产品借用：沈阳「中街」配到的是「中街冰点是一家主营
+# 冷饮食品生产企业，1946 年于沈阳成立…」，全文只提沈阳（所以地域闸门放行），
+# 讲的却是雪糕厂史。驻马店「铜山」配到的是「铜山湖水怪又称泌阳龙，是指出没于
+# 中国河南驻马店铜山湖的神秘生物…」，同样有本地地名，却是水怪传说。
+# 两条都只认开头的主语判断句，旧库 1437 条零命中：
+#   · 企业：景点名（+≤4 字字号）紧接「是一家/为一家…企业/公司/工厂/集团/品牌」；
+#   · 传说生物：开头 40 字出现「水怪/湖怪/野人/雪人/怪兽」且有「出没/神秘生物/传说/目击」。
+def company_subject(text, name):
+    """正文开头在给一家企业/品牌下定义？返回原因；None 表示不像。"""
+    if not text or not name:
+        return None
+    head = text[:60]
+    if not head.startswith(name):
+        return None
+    m = re.match(r'[^，。]{0,4}(?:是|为)一家?[^，。]{0,14}(?:企业|公司|工厂|集团|品牌|出版社|报社)',
+                 head[len(name):])
+    if m:
+        return '同名企业词条（%s）' % m.group(0)
+    return None
+
+
+def cryptid_subject(text):
+    """正文开头在讲传说中的水怪/湖怪/野人？返回原因；None 表示不像。"""
+    head = (text or '')[:40]
+    if not re.search(r'(?:水怪|湖怪|野人|雪人|怪兽)', head):
+        return None
+    if re.search(r'传说|神秘生物|未知生物|出没|目击', (text or '')[:100]):
+        return '传说生物词条（讲的是同名的水怪/怪兽）'
+    return None
+
+
+# 独立地理实体：景点名 + 河/脉（「莫尔道嘎河」「莲花山脉」）。只用于长介绍闸门：
+# 短简介里的「玉龙喀什河」「天露山脉」本来就在讲这处景点所在的河/山，不能误杀。
+# 名尾已带「山」的写「脉」（莲花山 + 脉 = 莲花山脉）；「天台山脉的余脉没入东海」
+# 讲的仍是天台山本身，所以「脉」后面跟「的」不算。
+_LONG_GEO_SUFFIX = re.compile(r'^(?:河|脉(?!的))')
+
+
+def geo_entity_subject(text, name):
+    """长介绍开头在给一条河/一道山脉下定义（独立地理实体）？返回原因或 None。"""
+    if not text or not name:
+        return None
+    head = text[:60]
+    i = head.find(name)
+    if i < 0 or i > 6 or _DERIVED_PREFIX_BAD.search(head[:i]):
+        return None
+    m = _LONG_GEO_SUFFIX.match(head[i + len(name):])
+    if m:
+        return '同名地理实体（%s）' % m.group(0)
+    return None
 
 
 def derived_subject(text, name):

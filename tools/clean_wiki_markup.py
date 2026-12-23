@@ -23,7 +23,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import DATA, clean_wiki_sections, load_json, save_json   # noqa: E402
-from place_guard import long_reject                                  # noqa: E402
+from place_guard import long_block_reason, long_reject                # noqa: E402
 from fetch_long_desc import export_chunks                            # noqa: E402
 
 CACHE = os.path.join(DATA, 'long_db.json')
@@ -74,7 +74,7 @@ def main():
         own = [(key.split('|')[0], key.split('|')[1])] if key.count('|') == 2 \
             else places.get(name, [])
         if long_reject(out, own, ok=name in ok_set, blocked=name in blocked,
-                       name=name, long_block=long_block.get(name)):
+                       name=name, long_block=long_block_reason(long_block, key)):
             # 裁掉的部分正好是本市地名的唯一出处时，闸门会判成「讲的是别处」。
             # 内容没错，只是证据没了：保持原样并记账，宁可留标记也不删正文。
             kept.append((key, len(body) - len(out)))

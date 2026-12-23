@@ -117,6 +117,8 @@ tools/
 │                          巡检第 54 项守账本落地与候选闭环（幂等，先 --dry-run）
 ├── rekey_long_desc.py    长介绍分城键迁移：重名景点按「省|市|名」各存一条（幂等，先 --dry-run）
 ├── place_guard.py        景点文案「张冠李戴」判定：短简介 desc_reject()、长介绍 long_reject()
+│                          （substring 重叠排除、同省异地首句、行政区划/派生实体/同名企业/
+│                          传说生物/山脉河流、索引页与同名作品；自检见巡检第 26/37/40/53 项）
 ├── fetch_panorama.py     抓真实全景图 → js/panorama-db.js（sphere/wide；导出后自动按省分片）
 ├── fetch_coords.py       抓景点坐标 → js/coords-db.js（维基 + Wikidata + Photon，无需密钥；导出后自动按省分片）
 ├── shard_detail_db.py    坐标库 / 全景库一省一片 → js/{coords,panorama}-shard-*.js + 映射表
