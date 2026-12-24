@@ -1,14 +1,32 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""通过 GitHub Git Data API 推送提交（绕过 git:// 端点）
+"""通过 GitHub Git Data API 推送本地提交（git push 通道不通时的兜底）
 
-背景：本机 github.com:443 直连不通、代理也 502，只有 api.github.com 可达。
-      常规 `git push` 因此失败。GitHub 的 Git Data API 走 api.github.com，
-      可以直接创建 blob/tree/commit 并更新分支引用。
+背景：本机 github.com 常被代理/防火墙拦死（CONNECT 502 / Empty reply），
+      api.github.com 仍然可达。常规 `git push` 走不了时，用 Git Data API
+      直接在远端建 blob/tree/commit 并快进 main。
 
-用法：python tools/push_via_api.py
+保真：每个提交都按本地 git 对象逐字节重建——
+      · 文件内容取 `git cat-file blob`（对象库字节，不是工作区字节：autocrlf 下两者不同）
+      · 提交信息保留原始字节（含末尾换行，不能 strip）
+      · author / committer 各自的姓名、邮箱、时间分别从提交对象读取
+      · 删除的文件也在 tree 里显式标 sha=null 删掉
+      这样远端生成的 commit SHA 与本地完全相同，本地/远端不分叉，核对 ref 即相等。
+      推送前要求远端 main 是本地 HEAD 的祖先（只做快进，不覆盖远端别人的提交）。
+
+用法：
+  python tools/push_via_api.py            # 推送 远端main..HEAD 并更新远端 main
+  python tools/push_via_api.py --dry-run  # 只在远端建对象并核对 SHA，不动分支引用
 """
-import base64, json, os, subprocess, sys, time, urllib.request
+import base64
+import datetime
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
 
 REPO = '2421755157/xiaodong-yyds'
 API = 'https://api.github.com'
@@ -18,7 +36,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def get_cred():
     """从 GCM 取 github.com 凭据"""
     p = subprocess.run(['git', 'credential', 'fill'], input='protocol=https\nhost=github.com\n\n',
-                       capture_output=True, text=True, timeout=60)
+                       capture_output=True, text=True, timeout=60, encoding='utf-8')
     user = pw = ''
     for line in p.stdout.splitlines():
         if line.startswith('username='):
@@ -30,7 +48,7 @@ def get_cred():
 
 def api(method, path, token, data=None, raw=False):
     url = API + path
-    body = json.dumps(data).encode() if data is not None else None
+    body = json.dumps(data).encode('utf-8') if data is not None else None
     req = urllib.request.Request(url, data=body, method=method, headers={
         'Authorization': 'Bearer ' + token,
         'User-Agent': 'workbuddy-push',
@@ -43,120 +61,154 @@ def api(method, path, token, data=None, raw=False):
     except urllib.error.HTTPError as e:
         detail = e.read().decode('utf-8', 'ignore')[:400]
         raise RuntimeError('%s %s → HTTP %s\n%s' % (method, path, e.code, detail))
-    return t if raw else json.loads(t.decode())
+    return t if raw else json.loads(t.decode('utf-8'))
+
+
+def git_bytes(*args):
+    """跑 git 并拿原始字节（不做任何编码转换/换行处理）"""
+    p = subprocess.run(['git'] + list(args), cwd=ROOT, capture_output=True)
+    if p.returncode != 0:
+        raise RuntimeError('git %s 失败: %s' % (' '.join(args), p.stderr.decode('utf-8', 'ignore').strip()))
+    return p.stdout
+
+
+def git_text(*args):
+    return git_bytes(*args).decode('utf-8').strip()
+
+
+def parse_ident(raw):
+    """解析提交对象里的身份行：Name <email> 1798096534 +0800 → API 的 author/committer 对象"""
+    who, ts = raw.rsplit(b'> ', 1)
+    name, email = who.rsplit(b' <', 1)
+    epoch, tz = ts.split()
+    sign = -1 if tz[:1] == b'-' else 1
+    off = datetime.timedelta(hours=int(tz[1:3]), minutes=int(tz[3:5])) * sign
+    dt = datetime.datetime.fromtimestamp(int(epoch), datetime.timezone(off))
+    return {'name': name.decode('utf-8'), 'email': email.decode('utf-8'), 'date': dt.isoformat()}
+
+
+def parse_commit(raw):
+    """把 git cat-file commit 的输出拆成：树、父提交、身份、原始 message 字节"""
+    head, _, body = raw.partition(b'\n\n')
+    tree = None
+    parents = []
+    ident = {}
+    for line in head.split(b'\n'):
+        if line.startswith(b'tree '):
+            tree = line[5:].decode()
+        elif line.startswith(b'parent '):
+            parents.append(line[7:].decode())
+        elif line.startswith(b'author '):
+            ident['author'] = parse_ident(line[7:])
+        elif line.startswith(b'committer '):
+            ident['committer'] = parse_ident(line[10:])
+    if tree is None or 'author' not in ident or 'committer' not in ident:
+        raise RuntimeError('提交对象格式异常，缺少必要头部')
+    return tree, parents, ident, body.decode('utf-8')
+
+
+def changed_entries(parent, commit, token):
+    """按 diff-tree 的原始输出建 tree_entries：改/增上传 blob，删标 sha=None"""
+    raw = git_bytes('diff-tree', '-r', '-z', '--raw', '--no-renames', parent, commit)
+    toks = raw.split(b'\0')
+    entries = []
+    for i in range(0, len(toks) - 1, 2):
+        if not toks[i]:
+            continue
+        meta = toks[i].decode('utf-8').lstrip(':').split()
+        path = toks[i + 1].decode('utf-8')
+        # meta = [oldmode, newmode, oldsha, newsha, status]
+        old_mode, new_mode, new_sha, status = meta[0], meta[1], meta[3], meta[4]
+        if status == 'D':
+            entries.append({'path': path, 'mode': old_mode, 'type': 'blob', 'sha': None})
+            continue
+        # 对象库里的原始字节（不是工作区文件：autocrlf 下工作区是 CRLF、库里是 LF）
+        content = git_bytes('cat-file', 'blob', new_sha)
+        blob = api('POST', '/repos/%s/git/blobs' % REPO, token, {
+            'content': base64.b64encode(content).decode('ascii'),
+            'encoding': 'base64',
+        })
+        entries.append({'path': path, 'mode': new_mode, 'type': 'blob', 'sha': blob['sha']})
+    return entries
 
 
 def main():
+    dry_run = '--dry-run' in sys.argv[1:]
     user, pw = get_cred()
     if not pw:
         print('取不到凭据')
         return 1
     print('凭据用户: %s' % user)
 
-    # 1) 读本地 HEAD 与远端 main
-    head = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT,
-                          capture_output=True, text=True).stdout.strip()
+    head = git_text('rev-parse', 'HEAD')
     ref = api('GET', '/repos/%s/git/ref/heads/main' % REPO, pw)
-    base_sha = ref['object']['sha']
+    remote_sha = ref['object']['sha']
     print('本地 HEAD  : %s' % head)
-    print('远端 main  : %s' % base_sha)
+    print('远端 main  : %s' % remote_sha)
 
-    if head == base_sha:
+    if head == remote_sha:
         print('远端已是最新，无需推送')
         return 0
 
-    # 2) 列出本次要推送的提交与文件
-    # 基准用**远端当前 commit**（可能与本地 HEAD sha 不同，是上一轮 API 推的）
-    cur_ref = api('GET', '/repos/%s/git/ref/heads/main' % REPO, pw)
-    remote_now = cur_ref['object']['sha']
-    # 用 tree sha 做 diff 基准：远端 commit 对象可能还没进本地对象库，
-    # `git diff <commit>` 会因对象不可达而返回空 → 误判成"没东西要推"
-    _rt = api('GET', '/repos/%s/git/commits/%s' % (REPO, remote_now), pw)['tree']['sha']
-    files = subprocess.run(['git', 'diff', '--name-only', _rt, head], cwd=ROOT,
-                           capture_output=True, text=True).stdout.split()
-    if not files:
-        # 上面那条 diff 在「远端的 tree 对象不在本地对象库」时会**静默返回空**
-        # （不是报错，是直接给空列表），于是会提交一个空 tree → GitHub 422。
-        # 所以这里改为：拉远端完整 tree 拿 blob sha，与本地 ls-tree 的 sha 逐个比。
-        # 只比路径存在与否是不够的——同一路径内容不同也必须推送。
-        _rt_full = api('GET', '/repos/%s/git/trees/%s?recursive=1' % (REPO, _rt), pw)
-        _remote_map = {t['path']: t['sha'] for t in _rt_full['tree'] if t['type'] == 'blob'}
-        # -z：NUL 分隔，避免中文/空格路径被引号转义或按空白切断
-        _raw = subprocess.run(['git', 'ls-tree', '-r', '-z', head], cwd=ROOT,
-                              capture_output=True).stdout.decode('utf-8')
-        files = []
-        for _rec in _raw.split('\0'):
-            if not _rec:
-                continue
-            _meta, _path = _rec.split('\t', 1)
-            _sha = _meta.split()[2]
-            if _remote_map.get(_path) != _sha:
-                files.append(_path)
-        # 远端多出来、本地没有的文件不动（保守，避免误删）
-    print('待推送文件 %d 个' % len(files))
+    # 远端提交必须已在本地对象库里，且是 HEAD 的祖先：只做快进，绝不覆盖远端
+    if subprocess.run(['git', 'cat-file', '-e', remote_sha + '^{commit}'], cwd=ROOT,
+                      capture_output=True).returncode != 0:
+        print('远端 main（%s）不在本地对象库，先 git fetch 再推' % remote_sha[:10])
+        return 1
+    if subprocess.run(['git', 'merge-base', '--is-ancestor', remote_sha, head], cwd=ROOT,
+                      capture_output=True).returncode != 0:
+        print('远端 main 有本地没有的提交，拒绝推送（请先同步远端）')
+        return 1
 
-    msg = subprocess.run(['git', 'log', '-1', '--pretty=%B', head], cwd=ROOT,
-                         capture_output=True, text=True).stdout.strip()
-    author = subprocess.run(['git', 'log', '-1', '--pretty=%an <%ae>', head], cwd=ROOT,
-                            capture_output=True, text=True).stdout.strip()
+    commits = git_text('rev-list', '--reverse', '%s..HEAD' % remote_sha).splitlines()
+    print('待推送提交 %d 个' % len(commits))
 
-    # 3) 逐个建 blob（大文件分片上传，避免单请求过大）
-    tree_entries = []
-    for i, f in enumerate(files):
-        p = os.path.join(ROOT, f)
-        if not os.path.exists(p):
-            print('  跳过已删除: %s' % f)
-            continue
-        # 必须用对象库里的字节，不能拿工作区文件：
-        # core.autocrlf=true 时工作区是 CRLF、库里是 LF，
-        # 上传工作区文件会让 blob sha 与本地 HEAD 不一致，
-        # 于是每次推送都判定"这个文件又变了"，tree 永远对不上。
-        content = subprocess.run(['git', 'cat-file', 'blob', 'HEAD:' + f],
-                                 cwd=ROOT, capture_output=True).stdout
-        if not content:
-            print('  跳过（本地无对象）: %s' % f)
-            continue
-        enc = base64.b64encode(content).decode()
-        blob = api('POST', '/repos/%s/git/blobs' % REPO, pw, {'content': enc, 'encoding': 'base64'})
-        tree_entries.append({'path': f, 'mode': '100644', 'type': 'blob', 'sha': blob['sha']})
-        if (i + 1) % 5 == 0:
-            print('  %d/%d blob 已建（%s %.0fKB）' % (i + 1, len(files), f, len(content) / 1024))
-            time.sleep(0.2)
+    parent_sha = remote_sha
+    base_tree = api('GET', '/repos/%s/git/commits/%s' % (REPO, remote_sha), pw)['tree']['sha']
+    total_files = 0
 
-    # 4) 建 tree（基于远端当前 tree）
-    parent_sha = base_sha
-    try:
-        cur = api('GET', '/repos/%s/git/ref/heads/main' % REPO, pw)
-        parent_sha = cur['object']['sha']
-    except Exception:
-        pass
-    print('parent: %s' % parent_sha)
+    for c in commits:
+        tree_local, parents, ident, msg = parse_commit(git_bytes('cat-file', 'commit', c))
+        if parents[:1] != [parent_sha]:
+            raise RuntimeError('提交 %s 的父提交 %s 与预期 %s 不一致' % (c[:10], parents[:1], parent_sha[:10]))
+        entries = changed_entries(parent_sha, c, pw)
+        total_files += len(entries)
+        if entries:
+            tree = api('POST', '/repos/%s/git/trees' % REPO, pw,
+                       {'base_tree': base_tree, 'tree': entries})
+        else:
+            tree = {'sha': base_tree}
+        if tree['sha'] != tree_local:
+            raise RuntimeError('提交 %s 的 tree 重建后不一致：远端 %s ≠ 本地 %s'
+                               % (c[:10], tree['sha'], tree_local))
+        # message 保留原始字节（含末尾换行，绝不 strip）；author/committer 分别取
+        commit_obj = api('POST', '/repos/%s/git/commits' % REPO, pw, {
+            'message': msg,
+            'tree': tree['sha'],
+            'parents': [parent_sha],
+            'author': ident['author'],
+            'committer': ident['committer'],
+        })
+        if commit_obj['sha'] != c:
+            raise RuntimeError('提交 %s 重建后 SHA 不一致：远端 %s（branch 未更新）'
+                               % (c[:10], commit_obj['sha']))
+        print('  commit %s 已重建（%d 个文件变更，SHA 与本地一致）' % (c[:10], len(entries)))
+        parent_sha = c
+        base_tree = tree['sha']
+        time.sleep(0.2)
 
-    # GET /git/commits/{sha} 返回单个 commit 对象（含 tree.sha）
-    base_tree = api('GET', '/repos/%s/git/commits/%s' % (REPO, parent_sha), pw)['tree']['sha']
-    tree = api('POST', '/repos/%s/git/trees' % REPO, pw,
-               {'base_tree': base_tree, 'tree': tree_entries})
-    print('tree 已建: %s（%d 项）' % (tree['sha'], len(tree_entries)))
+    if dry_run:
+        print('dry-run 完成：共 %d 个文件变更，未更新分支引用' % total_files)
+        return 0
 
-    # 5) 建 commit
-    # parent 用**远端当前 commit**（不是本地 HEAD）：
-    # 上一轮可能是用 API 推的，远端 sha 与本地 HEAD 不同，
-    # 用本地 HEAD 当 parent 会 422（non-fast-forward）
-    commit = api('POST', '/repos/%s/git/commits' % REPO, pw, {
-        'message': msg, 'tree': tree['sha'], 'parents': [parent_sha],
-        'author': {'name': author.split(' <')[0], 'email': author.split('<')[-1].rstrip('>'),
-                   'date': subprocess.run(['git', 'log', '-1', '--pretty=%cI', head], cwd=ROOT,
-                                          capture_output=True, text=True).stdout.strip()},
-    })
-    print('commit 已建: %s' % commit['sha'])
-
-    # 6) 更新分支引用
+    # 快进更新分支引用（force=False：远端若在此期间被别人推进会直接 422，不覆盖）
     api('PATCH', '/repos/%s/git/refs/heads/main' % REPO, pw,
-        {'sha': commit['sha'], 'force': False})
-    print('main 已更新到 %s' % commit['sha'])
-
-    # 7) 本地同步引用，避免下次误判
-    subprocess.run(['git', 'update-ref', 'refs/remotes/origin/main', commit['sha']], cwd=ROOT)
+        {'sha': head, 'force': False})
+    now = api('GET', '/repos/%s/git/ref/heads/main' % REPO, pw)['object']['sha']
+    if now != head:
+        raise RuntimeError('远端 main 更新后为 %s，与本地 HEAD %s 不一致' % (now, head))
+    print('main 已更新到 %s（与本地 HEAD 一致）' % now)
+    subprocess.run(['git', 'update-ref', 'refs/remotes/origin/main', head], cwd=ROOT)
     return 0
 
 
