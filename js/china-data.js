@@ -1,11 +1,13 @@
-// ═══ 中国省→市→景点数据 · 入口 ═══
+// ═══ 中国省→市→景点数据 · 入口（完整同步版，Node 工具 / 单测用）═══
 // 数据分区域存放于 js/data/*.js，这里合并导出。
-// 景点类型 t：mountain 山岳 / water 湖泊水景 / town 古镇 / garden 园林
-//   coast 海岸 / city 都市 / temple 寺庙 / park 公园 / ruin 遗址
-//   island 岛屿 / forest 森林 / snow 雪景 / modern 现代地标 / desert 沙漠
-//   museum 博物馆（含纪念馆/美术馆/科技馆 —— 是室内场馆，既不是公园也不是露天遗址）
-// 说明：省会及热门旅游城市景点较详；部分小城市为代表性列举，可后续校补。
+// 浏览器首屏走的是 js/china-data-lite.js（按需动态加载，欢迎页不下这 183KB）；
+// 两份入口读的是同一批 js/data/*.js，导出结构与顺序必须保持一致
+// （单测「lite 版加载后与完整版逐条一致」守着）。
+//
+// 景点类型表 t 的说明见 js/spot-types.js（表本身也搬去那里了，
+// 这样 lexicon.js / search-core.js 引类型名时不会连带把地区数据拉进首屏）。
 
+import { SPOT_TYPE } from './spot-types.js';
 import { ZHIXIA } from './data/zhixia.js';
 import { HUABEI } from './data/huabei.js';
 import { DONGBEI } from './data/dongbei.js';
@@ -16,31 +18,12 @@ import { XINAN } from './data/xinan.js';
 import { XIBEI } from './data/xibei.js';
 import { GANGAOTAI } from './data/gangaotai.js';
 
+export { SPOT_TYPE };
+
 export const PROVINCES = [
   ...ZHIXIA, ...HUABEI, ...DONGBEI, ...HUADONG,
   ...HUAZHONG, ...HUANAN, ...XINAN, ...XIBEI, ...GANGAOTAI,
 ];
-
-// 景点类型 → 中文标签 + 推荐 3D 模板
-export const SPOT_TYPE = {
-  mountain: { label: '山岳', scene: 'mountain' },
-  water:    { label: '湖泊水景', scene: 'water' },
-  town:     { label: '古镇', scene: 'town' },
-  garden:   { label: '园林', scene: 'garden' },
-  coast:    { label: '海岸', scene: 'coast' },
-  city:     { label: '都市', scene: 'city' },
-  temple:   { label: '寺庙', scene: 'temple' },
-  park:     { label: '公园', scene: 'park' },
-  ruin:     { label: '遗址古迹', scene: 'ruin' },
-  island:   { label: '岛屿', scene: 'coast' },
-  forest:   { label: '森林', scene: 'mountain' },
-  snow:     { label: '雪景', scene: 'snow' },
-  modern:   { label: '现代地标', scene: 'city' },
-  desert:   { label: '沙漠', scene: 'desert' },
-  // 博物馆/博物院/纪念馆/美术馆这类室内场馆以前散落在 park/ruin/modern 里，
-  // 卡片上一半标成「公园」。单独一类，标签才说得准。
-  museum:   { label: '博物馆', scene: 'city' },
-};
 
 // 统计
 export function stats() {

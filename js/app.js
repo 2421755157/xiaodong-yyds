@@ -6,7 +6,9 @@
 // 首屏只引零依赖的 scenes-meta.js（纯数据）与 env.js（环境探测），
 // 重活全部交给 three-loader.js 在真正需要时按需拉取。
 import { store, titleFor } from './store.js';
-import { PROVINCES, SPOT_TYPE, stats } from './china-data.js';
+// 地区数据（9 个 js/data/*.js，183KB）不再静态进入模块图：欢迎页只问一句称呼，
+// 用不到任何省市/景点数据。china-data-lite.js 先给空数组，loadProvinces() 按需拉取。
+import { PROVINCES, SPOT_TYPE, stats, loadProvinces } from './china-data-lite.js';
 import { collectHits } from './search-core.js';
 import { resolveTheme, THEME_ORDER, themeLabel, PRO_SCENES, spotSeed, setQuality } from './scenes-meta.js';
 import { isMobile, hasWebGL } from './env.js';
@@ -52,10 +54,23 @@ const PINYIN_DB = lazyDB(() => import('./pinyin-db.js'), m => m.PINYIN_DB);
 // 这里给每个 spot 对象预先绑好自己的键，省得每个调用点都手工传省市。
 // 简介库和坐标库共用同一套键（都按「省|市|名」分城存），所以只绑一次。
 const SPOT_KEY = new WeakMap();
-for (const p of PROVINCES) {
-  for (const c of p.cities) {
-    for (const s of c.spots) SPOT_KEY.set(s, spotDescKey(p.n, c.n, s.n));
+// 地区数据是异步到的（见 china-data-lite.js），所以绑键也不能在模块顶层做，
+// 由 ensureData() 在数据到齐后调一次（重复调用无害，WeakMap 会覆盖成同一个值）。
+function bindSpotKeys() {
+  for (const p of PROVINCES) {
+    for (const c of p.cities) {
+      for (const s of c.spots) SPOT_KEY.set(s, spotDescKey(p.n, c.n, s.n));
+    }
   }
+}
+
+// 地区数据是否已到齐。到齐前路由事件一律忽略（欢迎页上没有可路由的层级）。
+let dataReady = false;
+async function ensureData() {
+  if (dataReady) return;
+  await loadProvinces();     // 并发调用共用同一个 Promise（见 china-data-lite.js）
+  bindSpotKeys();
+  dataReady = true;
 }
 function realDesc(spot) {
   return pickSpotDesc(descGet, SPOT_KEY.get(spot), spot.n, spot.d);
@@ -2644,10 +2659,23 @@ function bind() {
     }
   });
 
-  const tryEnter = () => {
+  let entering = false;
+  const tryEnter = async () => {
+    if (entering) return;
+    entering = true;
     const name = $('#gate-name').value.trim() || '无名氏';
     // 进来时带的链接要先记下来：renderHome 会把层级重置、地址改写成 #/
     const wish = hashParts();
+    // 地区数据按需加载（见 china-data-lite.js）：刚在欢迎页里敲完名字的，
+    // 多半在 focus 输入框时就已经下好了；没下好就在这里等一下再渲染，
+    // 绝不能拿空 PROVINCES 去 renderHome（会出现一张卡都没有的空网格）。
+    try {
+      await ensureData();
+    } catch (e) {
+      entering = false;
+      toast('山河数据没加载下来，检查一下网络再点一次。', 4000);
+      return;
+    }
     store.setUser(name);
     renderHome();
     // 分享链接（#/省、#/省/市、#/省/市/景点）进来的人还没进过站，
@@ -2659,12 +2687,18 @@ function bind() {
     }
     show('#home');
     toast('欢迎，' + name + '。夜游神已上线，山河等你。');
+    entering = false;
     // 进站落在省网格：这里连「景点图库」也不预热（见 renderNav 的城市层分支）。
     // 省卡封面走 img/cover/，图库（122KB）要等进到城市层才用得上。
     // 3D 运行时不在这里下——它的入口只长在景点详情里，见 openSpot()。
   };
   $('#gate-enter').addEventListener('click', tryEnter);
   $('#gate-name').addEventListener('keydown', e => { if (e.key === 'Enter') tryEnter(); });
+  // 一聚焦输入框就开始在后台下地区数据（9 个文件 46KB gzip）：
+  // 打字这几秒正好盖住下载时间，点进站时通常已经就绪，不让人干等。
+  $('#gate-name').addEventListener('focus', () => {
+    if (!dataReady) loadProvinces().catch(() => {});
+  }, { once: true });
 
   $('#btn-logout').addEventListener('click', () => {
     store.clearUser();
@@ -3049,6 +3083,8 @@ function applyLocation(parts = hashParts()) {
 // 同一个动作的第二个事件，丢掉即可（不能用时间窗口：连着跳两层可能只隔几十毫秒）。
 // 这里必须同步处理：异步排队会让「换城市后立刻读列表」的调用方读到上一座城市的旧卡片。
 function onLocationChange() {
+  // 地区数据还没到（停在欢迎页）：没有可路由的层级，也不要抢先把地址改写掉
+  if (!dataReady) return;
   hashPush = false;                    // 地址栏来的变化绝不能再压一条历史
   const h = location.hash || '';
   if (h === lastLocHash) return;
@@ -3138,47 +3174,64 @@ function openDeepSpot(d) {
   openPendingSpot();
 }
 
-const deep = parseDeepSpot();
-// 省/市两级链接（#/广东、#/广东/清远）也要落地。必须在 renderHome() 之前取：
-// 它会把层级重置成省份级并通过 syncHash 把地址改写成 #/，事后再读就读不到了。
-const startParts = hashParts();
-const returning = !!store.data.user;
-applyLocation(startParts);
-// 首次访客会先看到欢迎页（只问一句「怎么称呼你」），这里不能 renderNav：
-// 省份网格一渲染就会连锁拉简介库 615KB / 省卡封面图，而这些在欢迎页上
-// 一个像素都用不到。真正进站时 renderHome() 内部会自己渲染一次。
-// （曾经的写法是无条件 renderNav()，等于让每个新访客在"登录屏"上白下 1MB。）
-if (returning || deep) renderNav();
-if (returning) {
-  renderHome();                     // 内部会把 nav 重置到省份层级
-  if (deep) openDeepSpot(deep);     // 带着分享链接进来时，别被默认定位覆盖
-  else if (startParts.length && applyLocation(startParts)) {
-    // 只有三段式景点链接曾经能直达；「#/广东/清远」这种省/市链接，以及
-    // 停在市层按刷新、从收藏夹进来，都会被重置回全国列表，地址还被改成 #/。
-    // 这里补上另外两级（applyLocation 会顺带重写地址，renderNav 里再 syncHash）。
-    renderNav();
+// 启动：先判断这次该显示欢迎页还是直接进站，再决定要不要地区数据。
+// 首次访客且不是景点直达链接 —— 欢迎页跟省市/景点数据没有半点关系，
+// 直接显示并启动星空，9 个数据文件等用户聚焦输入框或点「出门夜游」时再下。
+async function boot() {
+  // 省/市两级链接（#/广东、#/广东/清远）也要落地。必须在 renderHome() 之前取：
+  // 它会把层级重置成省份级并通过 syncHash 把地址改写成 #/，事后再读就读不到了。
+  const startParts = hashParts();
+  const returning = !!store.data.user;
+  const maybeDeep = startParts.length >= 3;
+  if (!returning && !maybeDeep) { show('#gate'); startGateParticles(); return; }
+  try {
+    await ensureData();
+  } catch (e) {
+    // 数据没下来：对首次访客退回欢迎页，再点一次会重试（china-data-lite 失败不入缓存）
+    show('#gate');
+    startGateParticles();
+    toast('山河数据没加载下来，检查一下网络再点一次。', 4000);
+    return;
   }
-  show('#home');
-} else if (deep) {
-  // 分享链接最常见的场景就是发给没来过的人。原来这类访客会先撞上
-  // "怎么称呼你"的欢迎页，根本看不到朋友分享的那处景点。
-  // 这里直接以游客身份进站，称呼之后可以在「我的」里改。
-  store.setUser('旅人');
-  renderHome();
-  openDeepSpot(deep);
-  show('#home');
-  toast('已按链接直达。称呼用的是「旅人」，可在「我的」里修改。', 4000);
-} else { show('#gate'); startGateParticles(); }
+  const deep = parseDeepSpot();
+  applyLocation(startParts);
+  // 首次访客会先看到欢迎页（只问一句「怎么称呼你」），这里不能 renderNav：
+  // 省份网格一渲染就会连锁拉简介库 615KB / 省卡封面图，而这些在欢迎页上
+  // 一个像素都用不到。真正进站时 renderHome() 内部会自己渲染一次。
+  // （曾经的写法是无条件 renderNav()，等于让每个新访客在"登录屏"上白下 1MB。）
+  if (returning || deep) renderNav();
+  if (returning) {
+    renderHome();                     // 内部会把 nav 重置到省份层级
+    if (deep) openDeepSpot(deep);     // 带着分享链接进来时，别被默认定位覆盖
+    else if (startParts.length && applyLocation(startParts)) {
+      // 只有三段式景点链接曾经能直达；「#/广东/清远」这种省/市链接，以及
+      // 停在市层按刷新、从收藏夹进来，都会被重置回全国列表，地址还被改成 #/。
+      // 这里补上另外两级（applyLocation 会顺带重写地址，renderNav 里再 syncHash）。
+      renderNav();
+    }
+    show('#home');
+  } else if (deep) {
+    // 分享链接最常见的场景就是发给没来过的人。原来这类访客会先撞上
+    // "怎么称呼你"的欢迎页，根本看不到朋友分享的那处景点。
+    // 这里直接以游客身份进站，称呼之后可以在「我的」里改。
+    store.setUser('旅人');
+    renderHome();
+    openDeepSpot(deep);
+    show('#home');
+    toast('已按链接直达。称呼用的是「旅人」，可在「我的」里修改。', 4000);
+  } else { show('#gate'); startGateParticles(); }
 
-// 分享链接直达景点：这一屏马上就要主图，空闲时先把图库（122KB）预热上。
-// 其余情况（进站停在省网格、从欢迎页进站）都不在这里下 —— 图库的预热点
-// 在 renderNav 的「进入城市层」分支，省网格上这 122KB 一个像素都用不到。
-//
-// 3D 运行时（gzip 约 194KB）**也不在这里**：它唯一的入口是景点详情弹窗里的
-// 「进入 3D 漫游」，停在省市/城市列表上的访客一次都用不到。原先进站就预下，
-// 等于让每个只是翻翻卡片的人都替一个不会被点的按钮付 777KB（实测主页空闲
-// 6s：54 个请求 1713KB，其中 3D 运行时 10 个文件 777KB）。现在挪到
-// openSpot() —— 详情打开的那一刻开始下，读完简介再点按钮仍然来得及。
-if (deep) {
-  warmUpSpotImages(deep.prov.n);
+  // 分享链接直达景点：这一屏马上就要主图，空闲时先把图库（122KB）预热上。
+  // 其余情况（进站停在省网格、从欢迎页进站）都不在这里下 —— 图库的预热点
+  // 在 renderNav 的「进入城市层」分支，省网格上这 122KB 一个像素都用不到。
+  //
+  // 3D 运行时（gzip 约 194KB）**也不在这里**：它唯一的入口是景点详情弹窗里的
+  // 「进入 3D 漫游」，停在省市/城市列表上的访客一次都用不到。原先进站就预下，
+  // 等于让每个只是翻翻卡片的人都替一个不会被点的按钮付 777KB（实测主页空闲
+  // 6s：54 个请求 1713KB，其中 3D 运行时 10 个文件 777KB）。现在挪到
+  // openSpot() —— 详情打开的那一刻开始下，读完简介再点按钮仍然来得及。
+  if (deep) {
+    warmUpSpotImages(deep.prov.n);
+  }
 }
+boot();

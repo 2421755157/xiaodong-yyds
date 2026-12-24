@@ -1528,7 +1528,9 @@ except Exception as e:
 #     这里只守**高置信**两类（名字里带场馆词就该是 museum，带长城就该是 ruin），
 #     其余地形地貌的多解情况（洪崖洞算古镇还是山岳）不硬判，交给人。
 try:
-    _ty_src = io.open(os.path.join(JS, 'china-data.js'), encoding='utf-8').read()
+    # 类型表已搬到零依赖的 spot-types.js（china-data.js 只再导出），
+    # 再读 china-data.js 会读到 `export { SPOT_TYPE }` 那行而不是表本身。
+    _ty_src = io.open(os.path.join(JS, 'spot-types.js'), encoding='utf-8').read()
     _ty_at = _ty_src.index('SPOT_TYPE')
     _ty_block = _ty_src[_ty_at:_ty_src.index('};', _ty_at)]
     _ty_types = dict(re.findall(r'(\w+):\s*\{\s*label:\s*\'([^\']+)\'', _ty_block))
@@ -3105,6 +3107,60 @@ try:
                         % (len(_g58_ghost), '、'.join(_g58_ghost[:3])))
 except Exception as e:
     problems.append('图组站内图校验失败（%s）' % e)
+
+# 59) 地区数据不许再进首屏模块图（欢迎页只问一句称呼，183KB 一个字节都用不到）
+#     2026-12 前：app.js 静态 import china-data.js，后者开头又静态 import 9 个
+#     js/data/*.js（183KB raw / 46KB gzip）—— 欢迎页的输入框要等它们下完、解析完才可用。
+#     现在浏览器走 china-data-lite.js（SPOT_TYPE 零依赖、PROVINCES 先空数组、
+#     loadProvinces() 动态 import 9 个文件），Node 工具仍走 china-data.js 同步完整版。
+#     守四件事：① 首屏链路（app/lexicon/search-core/lite）不得静态引 data/ 或完整版；
+#     ② lite 必须把 js/data 下的每个文件都动态 import 到；③ 完整版仍静态导出 PROVINCES；
+#     ④ SPOT_TYPE 表只定义一份。
+try:
+    _fd59 = {}
+    for _n in ('app.js', 'china-data-lite.js', 'china-data.js', 'lexicon.js',
+               'search-core.js', 'spot-types.js'):
+        _fd59[_n] = io.open(os.path.join(JS, _n), encoding='utf-8').read()
+
+    def _static_specs59(src):
+        """取出静态 import 的模块路径；import() 动态调用不算。"""
+        out = []
+        for m in re.finditer(r'^\s*import\s+(?:[^;\'"]*?\s+from\s+)?[\'"]([^\'"]+)[\'"]', src, re.M):
+            out.append(m.group(1))
+        return out
+
+    def _data_leak59(src):
+        return [s for s in _static_specs59(src)
+                if s.startswith('./data/') or s == './china-data.js']
+
+    _st59 = (_data_leak59("import { A } from './data/zhixia.js';") == ['./data/zhixia.js']
+             and _data_leak59("import { P } from './china-data.js';") == ['./china-data.js']
+             and _data_leak59("import { SPOT_TYPE } from './spot-types.js';") == []
+             and _data_leak59("await import('./data/zhixia.js');") == [])
+    if not _st59:
+        problems.append('首屏数据闸门自检失败（静态 import 判据没生效）—— 闸门已失效')
+    _leak59 = []
+    for _n in ('app.js', 'china-data-lite.js', 'lexicon.js', 'search-core.js'):
+        for _s in _data_leak59(_fd59[_n]):
+            _leak59.append('%s → %s' % (_n, _s))
+    if _leak59:
+        problems.append('首屏又静态拉进地区数据（%s）—— 欢迎页白下 183KB，'
+                        '请走 china-data-lite.js 的 loadProvinces()' % '、'.join(_leak59))
+    _dyn59 = set(re.findall(r"import\(['\"]\./data/([a-z]+)\.js['\"]\)",
+                             _fd59['china-data-lite.js']))
+    _all59 = {f[:-3] for f in os.listdir(os.path.join(JS, 'data')) if f.endswith('.js')}
+    if _dyn59 != _all59:
+        problems.append('china-data-lite.js 漏了/多了地区数据文件（漏 %s，多 %s）'
+                        % (sorted(_all59 - _dyn59), sorted(_dyn59 - _all59)))
+    if not re.search(r'export\s+const\s+PROVINCES\s*=\s*\[', _fd59['china-data.js']):
+        problems.append('china-data.js 丢失同步 PROVINCES 导出（Node 工具/单测依赖）')
+    _tydef59 = [f for f in os.listdir(JS) if f.endswith('.js')
+                and 'export const SPOT_TYPE' in io.open(os.path.join(JS, f), encoding='utf-8').read()]
+    if _tydef59 != ['spot-types.js']:
+        problems.append('SPOT_TYPE 表应只在 spot-types.js 定义一份，实际：%s'
+                        % ('、'.join(sorted(_tydef59)) or '无'))
+except Exception as e:
+    problems.append('首屏数据闸门校验失败（%s）' % e)
 
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:

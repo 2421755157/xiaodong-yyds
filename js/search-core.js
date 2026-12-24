@@ -16,7 +16,7 @@
 // 正文命中收满 MAX_DESC_HITS 条即止——一旦满了连 readDesc 都不再调用，
 // 省下的正是最贵的那一步（整库 1680 条正文的 includes）。
 
-import { SPOT_TYPE } from './china-data.js';
+import { SPOT_TYPE } from './spot-types.js';
 
 /** 正文命中的条数上限。名称命中不受它限制。 */
 export const MAX_DESC_HITS = 60;

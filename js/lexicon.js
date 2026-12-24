@@ -1,5 +1,5 @@
 // ═══ 抽象文案词库：情绪词 / SBTI 称号 / 判词 / 宜忌 / 签文 ═══
-import { SPOT_TYPE } from './china-data.js';
+import { SPOT_TYPE } from './spot-types.js';
 
 // 情绪关键词（粗糙但够用，主打一个"大概懂"）
 export const LEX = {

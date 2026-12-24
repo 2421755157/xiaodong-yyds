@@ -2001,6 +2001,32 @@ await test('百科缓存回填：错挂对象的简介换回景区本身，缺�
   assert.ok(!SPOT_DESC_DB['南山公园'].includes('深圳'), '南山公园简介仍是深圳词条');
 });
 
+// ── 地区数据按需加载（js/china-data-lite.js）──
+// 欢迎页不再静态拉 9 个 js/data/*.js；lite 版加载完必须和完整版一模一样，
+// 否则列表/搜索/详情会在不知不觉中少省少市少景点。
+await test('地区数据 lite 版：加载前为空，加载后与完整版逐条一致', async () => {
+  const lite = await import('../js/china-data-lite.js');
+  assert.equal(lite.PROVINCES.length, 0, '未加载前应为空数组（欢迎页不该预载）');
+  assert.equal(lite.SPOT_TYPE, SPOT_TYPE, 'SPOT_TYPE 应引用同一张表');
+  await lite.loadProvinces();
+  const shape = arr => arr.map(p => [p.n, p.c, p.cap, p.cover, p.desc,
+    p.cities.map(c => [c.n, c.desc, c.cover, c.spots.map(s => [s.n, s.t, s.d])])]);
+  assert.equal(lite.PROVINCES.length, 34);
+  assert.deepEqual(shape(lite.PROVINCES), shape(PROVINCES), 'lite 与完整版数据不一致');
+  let cities = 0, spots = 0;
+  for (const p of PROVINCES) { cities += p.cities.length; for (const c of p.cities) spots += c.spots.length; }
+  assert.deepEqual(lite.stats(), { provinces: PROVINCES.length, cities, spots });
+});
+
+await test('地区数据 lite 版：并发调用共用一次加载，重复调用不重复追加', async () => {
+  const lite = await import('../js/china-data-lite.js');
+  const [a, b] = await Promise.all([lite.loadProvinces(), lite.loadProvinces()]);
+  assert.equal(a, lite.PROVINCES);
+  assert.equal(b, lite.PROVINCES);
+  await lite.loadProvinces();
+  assert.equal(lite.PROVINCES.length, 34, '重复 loadProvinces 不应把省份追加两遍');
+});
+
 // ─────────────────────────── 汇总 ───────────────────────────
 // 注意：不要写 '\n通过 %d，失败 %d' % (...) ——
 // 全角逗号会让 util.format 把 %d 当字面量，整行输出成 NaN。

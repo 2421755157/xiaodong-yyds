@@ -322,6 +322,9 @@ function check(name, ok, detail = '') {
       { urlPattern: '*coords-shard-*', requestStage: 'Request' },
       // 图集第 2/3 格的 360 图床外链：只在「小档取不到退回 720」那条用例里掐断一次。
       { urlPattern: '*qhimgs*.com/dr/*', requestStage: 'Request' },
+      // 地区数据（9 个 js/data/*.js）：只在「欢迎页不等地区数据」那条用例里扣住，
+      // 验证停在欢迎页不发请求、聚焦才开始下、进站遇慢网不渲染空网格。
+      { urlPattern: '*js/data/*', requestStage: 'Request' },
     ],
   });
   let longBlockIdx = null;   // 要掐断的分片号（掐一次后自动清空）
@@ -360,6 +363,11 @@ function check(name, ok, detail = '') {
   // 360 图床外链：cdnFailOnce 掐断一次小档（非 720 档），验证退回 720 不留空框。
   let cdnFailOnce = false;
   let cdnFailHits = 0;
+  // 地区数据（9 个 js/data/*.js，183KB）：dataHold 期间把请求扣在 Fetch 里不放行。
+  // 默认全放行，只在「欢迎页不等地区数据」那条用例里打开。
+  let dataHold = false;
+  const dataHeld = [];
+  let dataReqSeen = 0;
   cdp.onFetch = async (params) => {
     try {
       const url = params.request.url || '';
@@ -373,6 +381,12 @@ function check(name, ok, detail = '') {
           return;
         }
         // 图床外链不放行前不加 Referer（原样转发，保持热链行为）
+        await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
+        return;
+      }
+      if (/\/js\/data\/[a-z]+\.js/.test(url)) {
+        dataReqSeen++;
+        if (dataHold) { dataHeld.push(params.requestId); return; }
         await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
         return;
       }
@@ -2758,6 +2772,7 @@ function check(name, ok, detail = '') {
     if (has(/region-desc-db\\.js/)) heavy.push('省份简介库');
     if (has(/three\\.module(?:\\.min)?\\.js/)) heavy.push('three');
     if (has(/\\/js\\/scenes\\.js/)) heavy.push('scenes.js');
+    if (has(/\\/js\\/data\\/[a-z]+\\.js/)) heavy.push('地区数据');
     if (has(/img\\/cover\\//)) heavy.push('省卡封面图');
     const kb = Math.round(rs.reduce((s, r) => s + (r.transferSize || 0), 0) / 1024);
     return JSON.stringify({
@@ -2769,7 +2784,7 @@ function check(name, ok, detail = '') {
     });
   })()`);
   const gate = JSON.parse(gateRaw);
-  check('欢迎页不下载主页资源（简介库/图库/three/封面）',
+  check('欢迎页不下载主页资源（简介库/图库/three/封面/地区数据）',
     gate.gate && !gate.home && gate.cards === 0 && gate.heavy === '',
     `停在欢迎页 ${gate.kb}KB，多下载：${gate.heavy || '无'}`);
 
@@ -2810,6 +2825,68 @@ function check(name, ok, detail = '') {
     regInfo.desc.length > 0 && regInfo.desc.length <= 30
       && /。$/.test(regInfo.desc) && !/简称|中华人民共和国/.test(regInfo.desc),
     regInfo.desc.length + ' 字：' + regInfo.desc.slice(0, 24));
+
+  // 10d) 欢迎页不再等地区数据（9 个 js/data/*.js，183KB raw / 46KB gzip）
+  //      这些文件以前是 app.js → china-data.js 的静态依赖，欢迎页的输入框要等它们
+  //      全下完、解析完才可用。现在先显示欢迎页，聚焦输入框就开始后台下，
+  //      真点「出门夜游」时数据还没到就等一下（绝不能拿空数组渲染出 0 张卡的空网格）。
+  //      把数据请求扣在 Fetch 拦截里，逐条验证：空闲不发 / 聚焦才下 / 进站会等 / 放行即出。
+  await cdp.eval('localStorage.clear()');
+  dataHold = true;
+  dataHeld.length = 0;
+  const dataSeenBefore = dataReqSeen;
+  await cdp.navigate(BASE);
+  await sleep(1200);
+  const gateIdle = JSON.parse(await cdp.eval(`(() => {
+    const rs = performance.getEntriesByType('resource');
+    return JSON.stringify({
+      gate: !document.getElementById('gate').hidden,
+      home: !document.getElementById('home').hidden,
+      cards: document.querySelectorAll('.spot-card').length,
+      dataReq: rs.filter(r => /\\/js\\/data\\/[a-z]+\\.js/.test(r.name)).length,
+    });
+  })()`));
+  const dataIdleReqs = dataReqSeen - dataSeenBefore;
+  check('欢迎页空闲时不请求地区数据（9 个 js/data 一个都不发）',
+    gateIdle.gate && !gateIdle.home && gateIdle.cards === 0
+      && gateIdle.dataReq === 0 && dataIdleReqs === 0,
+    `欢迎页=${gateIdle.gate} 发出=${dataIdleReqs} 完成=${gateIdle.dataReq}`);
+
+  await cdp.eval("document.getElementById('gate-name').focus()");
+  const dataPre = await waitFor(() => dataHeld.length >= 1, 8000);
+  check('聚焦称呼输入框就开始后台下地区数据（不用等点按钮）',
+    dataPre === true,
+    '被扣住 ' + dataHeld.length + ' 个数据文件');
+
+  await cdp.eval(`document.getElementById('gate-name').value = '测试员';
+    document.getElementById('gate-enter').click();`);
+  await sleep(400);
+  const enterWait = JSON.parse(await cdp.eval(`JSON.stringify({
+    gate: !document.getElementById('gate').hidden,
+    home: !document.getElementById('home').hidden,
+    cards: document.querySelectorAll('.spot-card').length })`));
+  check('地区数据没到齐时点进站：先等着，不渲染空网格',
+    enterWait.gate && !enterWait.home && enterWait.cards === 0,
+    `欢迎页=${enterWait.gate} 主页=${enterWait.home} 卡片=${enterWait.cards}，扣住 ${dataHeld.length} 个`);
+
+  dataHold = false;
+  for (const rid of dataHeld) await cdp.send('Fetch.continueRequest', { requestId: rid }).catch(() => {});
+  const enteredStr = await waitFor(async () => {
+    const raw = await cdp.eval(`(() => {
+      const h = document.getElementById('home');
+      if (!h || h.hidden) return '';
+      const n = document.querySelectorAll('#spot-grid .spot-card').length;
+      if (n < 30) return '';
+      return JSON.stringify({ cards: n,
+        first: ((document.querySelector('#spot-grid .spot-card h3') || {}).textContent || ''),
+        user: (JSON.parse(localStorage.getItem('other-side-wuxi-v1') || '{}').user || {}).name || '' });
+    })()`);
+    return raw || null;
+  }, 15000);
+  const enteredRaw = enteredStr ? JSON.parse(enteredStr) : null;
+  check('放行地区数据后照常进站（34 张省卡就位）',
+    !!enteredRaw && enteredRaw.cards === 34 && enteredRaw.first === '北京' && enteredRaw.user === '测试员',
+    enteredRaw ? `卡片=${enteredRaw.cards} 首卡=${enteredRaw.first} 称呼=${enteredRaw.user}` : '进站超时');
 
   // 11) 说明性文字对比度
   //     三级灰 --ink-faint 是给「还没有足迹」这类说明文字用的，13px 属于小字，
