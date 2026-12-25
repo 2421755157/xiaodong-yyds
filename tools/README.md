@@ -35,7 +35,10 @@ tools/
 ├── download_baike_img.py  下载图片到 img/baike/ 并压到 800px（同源托管）
 ├── upgrade_small_images.py 把早期 400px 主图按百科原图重制成 800px（幂等，账本 img_upgrade.json；
 │                         闸门读词条标题里的地名，换图后同步 img_db.t；--sync-titles 补历史账本）
-├── merge_baike.py         把百科图文并入 img_db / desc_db / long_db（--names 只并指定景点）
+├── merge_baike.py         把百科图文并入 img_db / desc_db / long_db（--names 只并指定景点；
+│                          写库闸门与抓取管线同源：分城键 + 省/市校验、desc_ok/long_reject、
+│                          全部拉黑账本、词条标题异市拦截、人工图不覆盖、已有图组不重刷；
+│                          对当前全库重跑 0 改动（幂等）；--selftest 构造样本自检闸门）
 ├── baidu_retry.mjs        百科 HTML 通道低频重试（自动拉起/关闭无头浏览器）
 ├── fetch_baike.mjs        百科 HTML 通道（需无头浏览器，被风控时不可用）
 ├── build_covers.py        生成省市卡片封面库 → js/cover-db.js（34 省地标 + 354 城本城实景，按分城键取图、优先 ≥720px；

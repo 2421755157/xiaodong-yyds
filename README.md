@@ -593,7 +593,7 @@ node tools/build-spot-index.mjs            # 重建景点/省市索引
 python tools/fetch_baike_api.py --all      # ★ 主通道：百科 openapi 摘要 + 图搜照片（无浏览器）
 python tools/download_baike_img.py         # 把图片下载到 img/baike/ 并压到 800px（同源托管）
 python tools/upgrade_small_images.py       # 早期 360 缩略图（400px）按百科原图重制成 800px
-python tools/merge_baike.py                # 并入 img_db / desc_db / long_db
+python tools/merge_baike.py                # 并入 img_db / desc_db / long_db（带写库闸门，重复跑幂等）
 python tools/fix_remote_images.py          # 修死链图源 + 把 CDN 原图换成 720px 缩放地址
 python tools/build_covers.py               # 生成省市卡片封面 → js/cover-db.js + img/cover/
 python tools/cover_webp.py                 # 卡片封面 WebP 变体 640/320 两档（build_covers 会自动调；幂等）
@@ -625,6 +625,17 @@ node   tools/fetch_baike.mjs --all           # 百科 HTML 通道（需无头浏
 ```
 
 详细用法与踩坑记录见 [`tools/README.md`](tools/README.md)。
+
+**合并脚本写库闸门（2026-12-25）**：`tools/merge_baike.py` 是 11 月的原型，按裸名直写
+三个库、不过 `place_guard`、不读拉黑账本、主图不校词条标题、图组每次整库重刷。当天另一条
+数据维护自动化在风控窗口重跑它，dry-run 就复现了 70 条简介（含已人工拉黑的 鴜鹭湖 /
+查干浩特 / 中华巴洛克）、290 条长介绍、63 张已核验主图和 1538 处图组被改回旧值。现在
+写入统一走 `plan()`：键只用 `common.spot_key`（重名景点「省|市|名」且素材记录的省/市
+须对得上）、简介/长介绍过 `desc_ok` / `long_reject` / `intro_repeat` 与全部人工账本、
+主图过 `title_conflict` 且不覆盖 `baike-fix`/`qsou` 人工图、已同源托管的图不降级回外链、
+已有图组不重刷。对当前全库 dry-run 简介 0 / 长介绍 0 / 主图 0（幂等）；构造样本
+`--selftest` 每道闸门各有一个反例，`check_integrity.py` 第 60 项同时校验构造样本与
+真实数据上的拟写入都必须过关。
 
 ## 项目结构
 

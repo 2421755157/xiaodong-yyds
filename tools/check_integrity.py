@@ -3162,6 +3162,66 @@ try:
 except Exception as e:
     problems.append('首屏数据闸门校验失败（%s）' % e)
 
+# 60) merge_baike 写库闸门（2026-12-25）
+#     旧版合并脚本按裸名直写 desc_db / long_db / img_db：不过 place_guard、不读
+#     拉黑账本、重名景点串城、主图不看词条标题、图组整库重刷。当天另一条数据
+#     维护自动化重跑它，dry-run 就能复现 70 条简介 + 290 条长介绍 + 63 张主图 +
+#     1538 处图组被改回旧值。现在它只通过 plan() 的闸门写库：这里 ① 跑构造样本
+#     自检（每道闸门各有一个反例）；② 拿当前真实数据再算一遍，任何拟写入都必须
+#     通过同样的闸门且不碰已有内容 / 重名裸键 / 拉黑账本。
+try:
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    import merge_baike as _mb60                               # noqa: E402
+    for _x in _mb60.selftest():
+        problems.append('merge_baike 闸门自检失败：%s' % _x)
+    _sp60 = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'), encoding='utf-8'))
+    _dup60 = _mb60.dup_names(_sp60)
+    _key60 = {_mb60.spot_key(s, _dup60) for s in _sp60}
+    _byk60 = {_mb60.spot_key(s, _dup60): s for s in _sp60}
+    _led60 = _mb60.load_ledgers()
+
+    def _j60(fn):
+        return json.load(io.open(os.path.join(ROOT, 'data', fn), encoding='utf-8'))
+
+    _img60 = _j60('img_db.json')
+    _w60, _ = _mb60.plan(_sp60, _j60('baike_api_db.json'), _j60('baike_db.json'),
+                         _j60('baike_img_local.json'), _img60, _j60('desc_db.json'),
+                         _j60('long_db.json'), _led60)
+    for _k, _v in _w60['desc'].items():
+        _s = _byk60.get(_k)
+        if not _s:
+            problems.append('merge_baike 拟写入幽灵简介键 %s' % _k)
+        elif _s['name'] in _dup60 and _k == _s['name']:
+            problems.append('merge_baike 拟写入重名裸名简介键 %s' % _k)
+        elif _mb60.in_ledger(_s['name'], _k, _led60['desc_block']) or \
+                _mb60.in_ledger(_s['name'], _k, _led60['desc_dropped']) or \
+                _mb60.in_ledger(_s['name'], _k, _led60['bb_desc_reject']):
+            problems.append('merge_baike 拟写入拉黑景点简介 %s' % _k)
+        elif not _mb60.desc_ok(_v[0], _s['name'], _s.get('city', ''), _s.get('prov', '')):
+            problems.append('merge_baike 拟写入未过闸门简介 %s' % _k)
+    for _k, _v in _w60['long'].items():
+        _s = _byk60.get(_k)
+        if not _s:
+            problems.append('merge_baike 拟写入幽灵长介绍键 %s' % _k)
+        elif _mb60.long_reject(_v, [(_s.get('prov', ''), _s.get('city', ''))],
+                               ok=(_s['name'] in _led60['long_ok']), name=_s['name']):
+            problems.append('merge_baike 拟写入未过长闸门长介绍 %s' % _k)
+        elif _s.get('city', '') not in _v:
+            problems.append('merge_baike 拟写入未提本市的长介绍 %s' % _k)
+    for _k, _v in _w60['img'].items():
+        _s = _byk60.get(_k)
+        if not _s:
+            problems.append('merge_baike 拟写入幽灵主图键 %s' % _k)
+        elif _s['name'] in _dup60 and _k == _s['name']:
+            problems.append('merge_baike 拟写入重名裸名主图键 %s' % _k)
+        else:
+            _cur = _img60.get(_k) or {}
+            if _cur and (_cur.get('src') in _mb60.MANUAL_IMG_SRC
+                         or _cur.get('u') == _v.get('u')):
+                problems.append('merge_baike 拟覆盖已有/人工核过主图 %s' % _k)
+except Exception as e:
+    problems.append('merge_baike 闸门校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)
