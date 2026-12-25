@@ -5221,6 +5221,95 @@ function check(name, ok, detail = '') {
     gr ? `该片请求 ${galleryReqCount[zjGal] || 0} 次，图集名=${gr.labels.join(' | ')}`
       : `未恢复（该片请求 ${galleryReqCount[zjGal] || 0} 次）`);
 
+  // 20) 输入法组字（中文用户的默认输入路径）：组字中的回车选字 / Esc 撤候选 / ↓ 翻候选
+  //     是发给输入法的，不是站点指令。旧行为：
+  //       · 欢迎页打昵称时按回车选字 → 直接被当成提交，用半截拼音（或空串）进了站；
+  //       · 搜索框组字中 220ms 防抖拿中间态先搜一版，按 Esc 撤候选会把输入整段清空并失焦；
+  //       · 组字定稿的 input 事件带 isComposing=true（且在 compositionend 之前），
+  //         所以必须由 compositionend 补搜一次，否则定稿后不出结果。
+  await cdp.eval('localStorage.clear(); sessionStorage.clear();');
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?e2e=' + Date.now());
+  const gateReady = await waitFor(() => cdp.eval(
+    "!document.getElementById('gate').hidden && document.getElementById('home').hidden"), 8000);
+  await cdp.eval("document.getElementById('gate-name').focus(); document.getElementById('gate-name').value = '';");
+  await cdp.send('Input.imeSetComposition', { text: 'xiaoming', selectionStart: 8, selectionEnd: 8 });
+  await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  await sleep(500);
+  const imeGate = JSON.parse(await cdp.eval(`JSON.stringify({
+    gate: !document.getElementById('gate').hidden,
+    home: !document.getElementById('home').hidden,
+    active: document.activeElement && document.activeElement.id,
+    val: document.getElementById('gate-name').value,
+    user: (JSON.parse(localStorage.getItem('other-side-wuxi-v1') || '{}').user || {}).name || '',
+  })`));
+  check('欢迎页组字中按回车只是选字（不会被当成提交送进站）',
+    !!gateReady && imeGate.gate && !imeGate.home && imeGate.active === 'gate-name'
+      && imeGate.val === 'xiaoming' && !imeGate.user,
+    `欢迎页=${imeGate.gate} 主页=${imeGate.home} 焦点=${imeGate.active} 值=${imeGate.val} 已存称呼=${imeGate.user || '无'}`);
+
+  // 选字定稿（Input.insertText 提交组字），再按回车才是真的进站
+  await cdp.send('Input.insertText', { text: '小明' });
+  await sleep(150);
+  await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  const imeEntered = await waitFor(async () => {
+    const raw = await cdp.eval(`(() => {
+      const h = document.getElementById('home');
+      if (!h || h.hidden) return '';
+      const n = document.querySelectorAll('#spot-grid .spot-card').length;
+      if (n < 30) return '';
+      return JSON.stringify({ n,
+        user: (JSON.parse(localStorage.getItem('other-side-wuxi-v1') || '{}').user || {}).name || '',
+        val: document.getElementById('gate-name').value });
+    })()`);
+    return raw || null;
+  }, 10000);
+  const ie = imeEntered ? JSON.parse(imeEntered) : null;
+  check('选字定稿后回车才进站，称呼存的是中文而不是拼音串',
+    !!ie && ie.user === '小明' && ie.n === 34 && ie.val === '小明',
+    ie ? `卡片=${ie.n} 称呼=${ie.user} 输入框=${ie.val}` : '进站超时或未进站');
+
+  // 搜索框：组字中间态不发搜索；按 Esc 撤候选不清空、不丢焦点
+  await cdp.eval("(() => { const i = document.getElementById('search-input'); i.value = ''; i.focus(); })()");
+  await cdp.send('Input.imeSetComposition', { text: '西湖', selectionStart: 2, selectionEnd: 2 });
+  await sleep(500);
+  const srComp = JSON.parse(await cdp.eval(`JSON.stringify({
+    show: document.getElementById('search-results').classList.contains('show'),
+    val: document.getElementById('search-input').value,
+    active: document.activeElement && document.activeElement.id })`));
+  check('搜索框组字中不发搜索（等选字定稿再按最终关键词搜）',
+    !srComp.show && srComp.val === '西湖' && srComp.active === 'search-input',
+    `面板=${srComp.show} 值=${srComp.val} 焦点=${srComp.active}`);
+
+  await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await sleep(250);
+  const srEsc = JSON.parse(await cdp.eval(`JSON.stringify({
+    val: document.getElementById('search-input').value,
+    active: document.activeElement && document.activeElement.id })`));
+  check('组字中按 Esc 撤候选不清空输入、不丢焦点',
+    srEsc.val === '西湖' && srEsc.active === 'search-input',
+    `值=${srEsc.val} 焦点=${srEsc.active}`);
+
+  // 定稿（compositionend）后照常按最终关键词出结果
+  await cdp.send('Input.insertText', { text: '西湖' });
+  const srDoneRaw = await waitFor(async () => {
+    const raw = await cdp.eval(`(() => {
+      const box = document.getElementById('search-results');
+      const h = box.querySelector('.sr-head');
+      const n = box.querySelectorAll('.sr-item').length;
+      return JSON.stringify({ show: box.classList.contains('show'), n,
+        head: h ? h.textContent : '', val: document.getElementById('search-input').value });
+    })()`);
+    const o = JSON.parse(raw);
+    return (o.show && o.n > 0) ? raw : 0;
+  }, 8000);
+  const sd = srDoneRaw ? JSON.parse(srDoneRaw) : null;
+  check('输入法定稿后照常出搜索结果',
+    !!sd && sd.show && sd.n > 0 && sd.val === '西湖',
+    sd ? `结果 ${sd.n} 条，值=${sd.val}，${sd.head}` : '定稿后未出结果');
+
   console.log('\n通过 ' + results.filter(r => r.ok).length + '/' + results.length);
   const failed = results.filter(r => !r.ok);
   if (failed.length) {

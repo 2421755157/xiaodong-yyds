@@ -36,6 +36,14 @@ import { CARD_SIZES, srcsetOf, galleryCdnSrcset, dropSrcset } from './img-srcset
 
 const $ = s => document.querySelector(s);
 
+// 输入法组字期间的按键（回车选字、Esc 取消候选、方向键翻候选）属于输入法，不是站点指令：
+// 中文用户在欢迎页按回车选字会被当成「提交」直接进站（称呼还是半截拼音），
+// 在搜索框按 Esc 撤掉候选会把已打的字整段清空并失焦。
+// 主流浏览器给 keydown 标 isComposing，个别输入法只给 keyCode 229 —— 两个都认。
+function isImeKey(e) {
+  return !!(e && (e.isComposing || e.keyCode === 229));
+}
+
 // ─── 3D 运行时句柄 ───
 // 由 loadThreeRuntime() 在首次进入漫游时注入。名字与原来的 import 绑定保持一致，
 // 这样下面 30 多处 THREE.xxx / new Roamer() / buildScene() 的调用完全不用改。
@@ -2643,12 +2651,28 @@ function bind() {
   // 搜索
   $('#search-btn').addEventListener('click', doSearch);
   // 实时搜索：输入即搜（防抖 220ms），回车立即搜
+  // 输入法组字期间不动：拼音/候选串不是最终关键词，等 compositionend 再按定稿搜一次
+  // （Chrome 的定稿 input 事件在 compositionend 之前、且带 isComposing=true，不能靠它兜底）
   const si = $('#search-input');
-  si.addEventListener('input', () => {
+  let searchComposing = false;
+  si.addEventListener('compositionstart', () => {
+    searchComposing = true;
+    clearTimeout(searchTimer);
+  });
+  si.addEventListener('compositionend', () => {
+    searchComposing = false;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => doSearch(), 220);
+  });
+  si.addEventListener('blur', () => { searchComposing = false; });
+  si.addEventListener('input', e => {
+    if (searchComposing || (e && e.isComposing)) return;
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => doSearch(), 220);
   });
   si.addEventListener('keydown', e => {
+    // 组字中的 Enter/Esc/↓ 都归输入法（选字、撤候选、翻候选）
+    if (searchComposing || isImeKey(e)) return;
     if (e.key === 'Enter') { clearTimeout(searchTimer); doSearch(); }
     // 输入框里按 ↓ 直接落到第一条结果，不用再摸鼠标
     else if (e.key === 'ArrowDown') {
@@ -2659,6 +2683,7 @@ function bind() {
   });
   // 快捷键：/ 聚焦搜索框，Esc 关闭结果面板
   document.addEventListener('keydown', e => {
+    if (isImeKey(e)) return;
     const tag = (e.target && e.target.tagName || '').toLowerCase();
     const typing = tag === 'input' || tag === 'textarea';
     if (e.key === '/' && !typing) { e.preventDefault(); si.focus(); si.select(); }
@@ -2701,7 +2726,11 @@ function bind() {
     // 3D 运行时不在这里下——它的入口只长在景点详情里，见 openSpot()。
   };
   $('#gate-enter').addEventListener('click', tryEnter);
-  $('#gate-name').addEventListener('keydown', e => { if (e.key === 'Enter') tryEnter(); });
+  $('#gate-name').addEventListener('keydown', e => {
+    // 组字中的回车是给输入法「选字」的，不能拿半截拼音去进站
+    if (isImeKey(e)) return;
+    if (e.key === 'Enter') tryEnter();
+  });
   // 一聚焦输入框就开始在后台下地区数据（9 个文件 46KB gzip）：
   // 打字这几秒正好盖住下载时间，点进站时通常已经就绪，不让人干等。
   $('#gate-name').addEventListener('focus', () => {
