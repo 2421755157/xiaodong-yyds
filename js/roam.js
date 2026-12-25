@@ -42,13 +42,33 @@ export class Roamer {
     this._onKeyUp = e => { this.keys.delete(e.code); };
     this._onLockChange = () => {
       this.locked = document.pointerLockElement === this.dom;
+      // 解锁指针（Esc / 窗口切走）后浏览器不会再补发按住的键的 keyup：
+      // 不清掉的话，下次锁回来人物还按着旧方向一直走。
+      if (!this.locked) this.resetInput();
       if (this.onLockChange) this.onLockChange(this.locked);
     };
+    // 窗口失焦 / 标签页切到后台：keydown 进来过但 keyup 永远不会来。
+    // 同一套清理也盖住手机切后台时系统收走的触摸。
+    this._onBlur = () => this.resetInput();
+    this._onVis = () => { if (document.hidden) this.resetInput(); };
 
     document.addEventListener('mousemove', this._onMouseMove);
     document.addEventListener('keydown', this._onKeyDown);
     document.addEventListener('keyup', this._onKeyUp);
     document.addEventListener('pointerlockchange', this._onLockChange);
+    window.addEventListener('blur', this._onBlur);
+    document.addEventListener('visibilitychange', this._onVis);
+  }
+
+  // 清空全部输入状态（按键 + 摇杆 + 视角累计增量）。
+  // 失焦、切后台、系统取消触摸、离开场景都会丢失对应的「松开」事件，
+  // 不归零就会表现为：手早就松了，人物还在自己走。
+  resetInput() {
+    this.keys.clear();
+    this.touchMove.x = 0;
+    this.touchMove.y = 0;
+    this.touchLook.x = 0;
+    this.touchLook.y = 0;
   }
 
   lock() { if (!isMobile && !this.locked) this.dom.requestPointerLock(); }
@@ -162,5 +182,7 @@ export class Roamer {
     document.removeEventListener('keydown', this._onKeyDown);
     document.removeEventListener('keyup', this._onKeyUp);
     document.removeEventListener('pointerlockchange', this._onLockChange);
+    window.removeEventListener('blur', this._onBlur);
+    document.removeEventListener('visibilitychange', this._onVis);
   }
 }

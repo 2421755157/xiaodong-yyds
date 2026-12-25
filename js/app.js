@@ -1953,6 +1953,9 @@ window.__nsCam = () => (roamer && camera
     x: +camera.position.x.toFixed(3), y: +camera.position.y.toFixed(3), z: +camera.position.z.toFixed(3),
     yaw: +roamer.yaw.toFixed(4), pitch: +roamer.pitch.toFixed(4),
     locked: !!roamer.locked, kbd: !!roamer.keyboardMode, enabled: !!roamer.enabled,
+    // 按住的键数 / 摇杆当前输入：E2E 守「失焦、系统取消触摸、离场时输入状态归零」
+    keys: roamer.keys.size,
+    mv: [+roamer.touchMove.x.toFixed(3), +roamer.touchMove.y.toFixed(3)],
   }
   : null);
 
@@ -2116,6 +2119,9 @@ async function enterSpot(prov, city, spot, opts = {}) {
   roamer.groundHeight = built.groundHeight;
   roamer.colliders = built.colliders || [];
   roamer.spawnAt(built.spawn.pos, built.spawn.yaw);
+  // 上一场残留的按键/摇杆值不能带进新场景，否则一进来人物就自己走
+  roamer.resetInput();
+  resetTouchInput?.();
   roamer.enabled = true;
 
   composer.passes = [];
@@ -2187,6 +2193,8 @@ function leaveSpot() {
   roamer.touchRunning = false;
   roamer.keyboardMode = false;
   roamer.unlock();
+  roamer.resetInput();
+  resetTouchInput?.();
   if (isMobile) $('#touch-controls').hidden = true;
   releaseScene();
   fpMarkers = [];
@@ -2864,6 +2872,10 @@ function bind() {
 }
 
 // ═════════ 触摸控制初始化 ═════════
+// 清掉摇杆/环视的触摸状态（含旋钮视觉位置）。触控被系统打断、切后台、
+// 离开场景时都调用，保证下次进来不会带着上一次的推杆值。
+let resetTouchInput = null;
+
 function initTouchControls() {
   const base = $('#joystick-base');
   const knob = $('#joystick-knob');
@@ -2871,7 +2883,22 @@ function initTouchControls() {
   if (!base || !lookZone) return;
 
   let joyId = null, joyCX = 0, joyCY = 0;
+  let lookId = null, lookLX = 0, lookLY = 0;
   const maxR = 38;
+  const releaseJoy = () => {
+    joyId = null;
+    knob.style.transform = 'translate(0,0)';
+    roamer.touchMove.x = 0;
+    roamer.touchMove.y = 0;
+  };
+  resetTouchInput = () => {
+    releaseJoy();
+    lookId = null;
+    roamer.touchLook.x = 0;
+    roamer.touchLook.y = 0;
+  };
+  window.addEventListener('blur', () => resetTouchInput());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) resetTouchInput(); });
 
   base.addEventListener('touchstart', e => {
     e.preventDefault();
@@ -2895,19 +2922,16 @@ function initTouchControls() {
     }
   }, { passive: false });
 
-  document.addEventListener('touchend', e => {
+  const endJoy = e => {
     for (const t of e.changedTouches) {
-      if (t.identifier === joyId) {
-        joyId = null;
-        knob.style.transform = 'translate(0,0)';
-        roamer.touchMove.x = 0;
-        roamer.touchMove.y = 0;
-      }
+      if (t.identifier === joyId) releaseJoy();
     }
-  });
+  };
+  document.addEventListener('touchend', endJoy);
+  // 系统打断（来电、通知栏下拉、边缘手势）只发 touchcancel 不发 touchend
+  document.addEventListener('touchcancel', endJoy);
 
   // 右侧滑动环视
-  let lookId = null, lookLX = 0, lookLY = 0;
   lookZone.addEventListener('touchstart', e => {
     e.preventDefault();
     const t = e.changedTouches[0];
@@ -2927,6 +2951,11 @@ function initTouchControls() {
   }, { passive: false });
 
   lookZone.addEventListener('touchend', e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === lookId) lookId = null;
+    }
+  });
+  lookZone.addEventListener('touchcancel', e => {
     for (const t of e.changedTouches) {
       if (t.identifier === lookId) lookId = null;
     }

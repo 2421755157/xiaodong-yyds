@@ -1926,6 +1926,58 @@ function check(name, ok, detail = '') {
     + `（比值 ${best.ratio.toFixed(2)}，第 ${best.attempt} 条车道，`
     + `两腿都畅通=${best.clean}）`);
 
+  // 输入卡死：按住 W 时窗口失焦（Alt+Tab、切标签页、通知抢焦点），浏览器
+  // 不会再补发那一下 keyup。残留的按键位会让人物一直自己往前走 —— 松手了
+  // 却停不下来，回来按 W 才能「重新松开」。失焦时输入状态必须清零。
+  await faceOutward();
+  const preBlur = await camObj();
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 });
+  await sleep(260);
+  const midBlur = await camObj();
+  await cdp.eval("window.dispatchEvent(new Event('blur'))");
+  await sleep(280);
+  const afterBlur = await camObj();
+  await sleep(420);
+  const lateBlur = await camObj();
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 });
+  const movedBeforeBlur = Math.hypot(midBlur.x - preBlur.x, midBlur.z - preBlur.z);
+  const driftAfterBlur = Math.hypot(lateBlur.x - afterBlur.x, lateBlur.z - afterBlur.z);
+  check('按住 W 时窗口失焦，人物不会自己一直走（按键状态清零）',
+    movedBeforeBlur > 0.25 && afterBlur.keys === 0 && driftAfterBlur < 0.2,
+    `失焦前走了 ${movedBeforeBlur.toFixed(2)} m，失焦后 keys=${afterBlur.keys}、`
+      + `0.42s 漂移 ${driftAfterBlur.toFixed(2)} m`);
+
+  // 手机摇杆：系统把触摸打断（来电、通知栏下拉、边缘返回手势）时浏览器派发的是
+  // touchcancel 而不是 touchend。只监听 touchend 的话，摇杆值就永远停在最后的
+  // 推向上，手指早离开了人物还在走。
+  const touchCancel = JSON.parse(await cdp.eval(`(() => {
+    try {
+      const base = document.getElementById('joystick-base');
+      const knob = document.getElementById('joystick-knob');
+      const r = base.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const mk = (x, y) => new Touch({ identifier: 41, target: base, clientX: x, clientY: y });
+      const fire = (target, type, t) => target.dispatchEvent(new TouchEvent(type, {
+        bubbles: true, cancelable: true,
+        touches: /end|cancel/.test(type) ? [] : [t],
+        changedTouches: [t],
+        targetTouches: /start|move/.test(type) ? [t] : [],
+      }));
+      fire(base, 'touchstart', mk(cx, cy));
+      fire(document, 'touchmove', mk(cx + 30, cy + 20));
+      const mid = JSON.parse(JSON.stringify(window.__nsCam())).mv;
+      fire(document, 'touchcancel', mk(cx + 30, cy + 20));
+      const end = JSON.parse(JSON.stringify(window.__nsCam())).mv;
+      return JSON.stringify({ mid, end, knob: knob.style.transform });
+    } catch (e) { return JSON.stringify({ error: String(e && e.message || e) }); }
+  })()`));
+  check('摇杆被系统打断（touchcancel）后输入归零、旋钮回中',
+    !touchCancel.error && Math.hypot(touchCancel.mid[0], touchCancel.mid[1]) > 0.2
+      && Math.hypot(touchCancel.end[0], touchCancel.end[1]) === 0
+      && /translate\(0(px)?,\s*0(px)?\)/.test(touchCancel.knob || ''),
+    touchCancel.error ? `异常 ${touchCancel.error}`
+      : `取消前摇杆=${touchCancel.mid.join('/')}，取消后=${touchCancel.end.join('/')}，旋钮="${touchCancel.knob}"`);
+
   const scrolled = JSON.parse(await cdp.eval("JSON.stringify({x:scrollX,y:scrollY})"));
   check('漫游键不会顺手滚动整页（方向键被拦下了）', scrolled.x === 0 && scrolled.y === 0,
     `scroll=${scrolled.x},${scrolled.y}`);
