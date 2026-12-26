@@ -195,7 +195,7 @@ export const SPOT_IMG_SHARD_22 = {
  ],
  "炎帝陵": [
   "img/baike/807c2636a1cf444c.jpg",
-  3
+  2
  ],
  "白水洞": [
   "img/baike/8a56208764dc03a0.jpg",

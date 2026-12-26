@@ -446,7 +446,11 @@ _SPECIES = re.compile(r'[（(]\s*学名')
 _ADMIN_DEF = re.compile(
     r'(?:下辖的一个?(?:乡镇级行政单位|行政建制镇|类似乡级单位|街道办事处|民族乡|街道|镇|乡|县|区|市辖区|县级行政区)'
     r'|所辖的一个?(?:市辖区|县级市|县|区)'
-    r'|下辖的街道办事处)')
+    r'|下辖的街道办事处'
+    # 「神农架林区是…省直辖县级行政区」既不是「下辖的一个」，也不带镇/县后缀；
+    # 行政区词条写完 "省直辖县级行政区" 就完了，补这一支，admin_subject 才能把
+    # 主语切成「神农架林区」，让 desc_ok 的「层级对得上」判断把它拦下。
+    r'|(?:省直辖)?县级行政区)')
 # 地名后面的行政区后缀（「社里乡」→ 社里、「鲅鱼圈区」→ 鲅鱼圈）
 _ADMIN_SUFFIX = re.compile(r'(?:蒙古族乡|民族乡|街道办事处|街道|镇|乡|区|县|市|苏木|林场)$')
 
@@ -528,6 +532,67 @@ def index_page(text):
     return bool(_INDEX_HEAD.match(text or ''))
 
 
+# ═══ 概念 / 门类 / 多地总述词条 ═══
+# 景点名本身是通名或概念时，词条标题对得上、地域闸门也查不出毛病，正文讲的
+# 却是概念/门类或各地同名事物的总述，而不是这一处。2026-12-25 全库排查出来的：
+#   北回归线（贵港）   ← 天文概念「北回归线，是太阳…离赤道最远的位置点」
+#   唐卡艺术（黄南）   ← 绘画门类「唐卡是藏族文化中一种…绘画艺术形式」
+#   魔鬼城（哈密）     ← 地貌通论「雅丹地貌，即风蚀脊，是一种典型的风蚀地貌」
+#   世界魔鬼城         ← 「…较著名的有世界魔鬼城景区、奇台魔鬼城、克孜尔魔鬼城…」
+#   迪士尼乐园（上海） ← 「是指迪士尼公司旗下主题乐园的总称…全世界开设有6个」
+#   炎帝陵 / 黄帝陵   ← 「现在中国境内有多处炎帝陵，分别是炎陵炎帝陵、宝鸡炎帝陵…」
+# 判据只认结构、不认具体地名（照抄地名只会把下一处同名景点又放进来）：
+#   a) 「有多处/有多座/开设有 N 个 + 景点名」「较著名的有 … X、… X」→ 多地总述；
+#   b) 「总称/统称/泛指/通称」+「旗下/全世界/全球/世界各地」→ 品类总称；
+#   c) 「基名（去掉 艺术/景区 这类通名后缀）+ 是…一种艺术形式/地貌类型/自然现象」
+#      → 概念词条（唐卡艺术 ← 唐卡）；
+#   d) 天文/地理概念词（太阳直射/黄赤交角/北回归线…）且没有一处景区用词 → 概念词条；
+#   e) 开头在给某种地貌/门类下定义、全段一次没提景点名 → 讲的不是这一处（魔鬼城）。
+# 全库扫描（1836 条简介 + 1472 条长介绍）只命中上述 8 处、零误杀：
+#   · 外八庙「承德…八座藏传佛教寺庙的总称」句中有本地名，不触发 b；
+#   · 山陕会馆「…会馆统称」没有全球/旗下字样，不触发 b；
+#   · 安岳石刻、须弥山石窟这类「本地景区对多处构成的统称」讲的是本地实体，
+#     开头有景点名/景区用词，不触发 a/e。
+_CONCEPT_SUFFIX = ('艺术', '文化', '景区', '风景区', '旅游区', '公园', '古镇', '古城',
+                   '村', '镇', '沟', '谷', '岛', '湖', '山', '河', '瀑布', '峡谷',
+                   '草原', '沙漠', '湿地', '溶洞', '寺', '庙', '塔', '桥', '街', '路')
+_ASTRO_CONCEPT = re.compile(r'(太阳直射|赤道|黄赤交角|南北回归线|南回归线|北纬\s*23|地球自转|纬度线|北半球)')
+_SITE_WORD = re.compile(r'(景区|风景区|旅游区|公园|位于|地处|坐落|占地面积|游客|开放|门票|景点|标志塔|纪念)')
+_GEOTYPE_DEF = re.compile(
+    r'^[^，。]{2,8}(?:，即[^，。]{1,10})?，(?:是|为|指)[^。]{0,30}(?:地貌|艺术形式|景观类型|自然现象)')
+
+
+def concept_subject(text, name):
+    """正文讲的是概念/门类/各地同名事物的总述，而不是这一处景点？返回原因或 None。"""
+    if not text or not name:
+        return None
+    head = text[:200]
+    if len(name) >= 2:
+        if re.search(r'(?:有多处|有多座|开设有\s*\d+\s*个|共有\s*\d+\s*[处座个])\s*' + re.escape(name), head):
+            return '同名多地总述（%s 分布在多处的总述，不是这一处）' % name
+        for m in re.finditer(r'(?:较为著名|较著名|最著名|著名)的有', text[:240]):
+            seg = text[m.end():m.end() + 100]
+            tail = name[-3:] if len(name) >= 4 else name
+            if '、' in seg and (seg.count(name) >= 2 or (seg.count(name) >= 1 and seg.count(tail) >= 3)):
+                return '同名多地总述（罗列各地同名景点）'
+        if (re.search(r'(?:总称|统称|泛指|通称)', head[:120])
+                and re.search(r'(?:旗下|全世界|全球|世界各地)', head)):
+            return '同名品类总称（全球多处，不是这一处）'
+    for suf in _CONCEPT_SUFFIX:
+        if name.endswith(suf) and len(name) - len(suf) >= 2:
+            base = name[:-len(suf)]
+            if re.search(re.escape(base)
+                         + r'(?:（[^）]*）|\([^)]*\))?(?:是|为|系|指)[^。]{0,45}'
+                           r'(?:一种[^。]{0,12})?(?:艺术形式|绘画艺术|传统技艺|地貌类型|自然现象|地理概念)',
+                         text[:170]):
+                return '概念/门类词条（讲的是%s，不是这处景点）' % base
+    if _ASTRO_CONCEPT.search(text[:160]) and not _SITE_WORD.search(text[:160]):
+        return '天文/地理概念词条（讲的是概念本身）'
+    if name not in text[:240] and _GEOTYPE_DEF.search(text[:80]):
+        return '概念/门类词条（全段未提景点名）'
+    return None
+
+
 def desc_reject(text, city, prov, name=None, alias=False):
     """短简介能不能挂到这处景点上。返回原因；None 表示可用。
 
@@ -552,6 +617,9 @@ def desc_reject(text, city, prov, name=None, alias=False):
         return '索引/集合条目（罗列各地同名事物，不是这一处）'
     if is_list_page(text, name):
         return '同名异地清单页（各地同名景点罗列）'
+    concept = concept_subject(text, name)
+    if concept:
+        return concept
     if _SPECIES.search(head):
         return '物种词条（学名开头），讲的是动植物'
     work = None if alias else next((w for w in WORK_WORDS if w in head[:40]), None)
@@ -598,6 +666,9 @@ def long_reject(text, places, ok=False, blocked=False, name=None, long_block=Non
     rail = rail_subject(text)
     if rail:
         return rail
+    concept = concept_subject(text, name)
+    if concept:
+        return concept
     # 下面两道巡检第 53 / 37 项本来就在查（长介绍落库后会被判红），但长介绍抓取
     # 管线从没调用过：2026-12-23 实测，缺长介绍的 364 处里能过旧闸门的 39 条，
     # 其中有「进贤门大桥」式派生实体、「和顺镇是…下辖的一个镇」式行政区词条。

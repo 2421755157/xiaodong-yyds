@@ -151,7 +151,7 @@ export const SPOT_IMG_SHARD_5 = {
  ],
  "长白瀑布": [
   "img/baike/4bdb42ec13a220a6.jpg",
-  3
+  2
  ],
  "防川": [
   "img/baike/f925bfc00d9dd3af.jpg",

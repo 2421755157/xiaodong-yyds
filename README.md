@@ -277,9 +277,12 @@
 | 驻马店 铜山 | 铜山湖水怪（泌阳龙）传说 | `cryptid_subject`：开头出现水怪/湖怪且有「出没/神秘生物/传说」 |
 | 深圳/汕尾 莲花山、呼伦贝尔 莫尔道嘎 | 莲花山脉 / 莫尔道嘎河 | `geo_entity_subject`：长介绍开头是景点名 + 河/脉（「天台山脉的余脉」不误杀） |
 | 台南 孔庙、漳州 火山岛、南宁 中山路、室韦、礐石、五莲山、五指石 | 通名概念 / 同名大桥、寺庙、部落、石刻 | 语义错配逐条记入 `data/long_block.json`（`long_block_reason` 支持完整键，台南孔庙不连坐曲阜孔庙） |
+| 贵港 北回归线、黄南 唐卡艺术、哈密 魔鬼城、克拉玛依 世界魔鬼城、上海 迪士尼乐园、株洲 炎帝陵、延安 黄帝陵 | 天文概念 / 绘画门类 / 雅丹地貌通论 / 各地同名事物总述 | `concept_subject`：多地总述、全球品类总称、以基名讲艺术门类、天文地理概念、未提景点名的门类定义 |
 
 `long_reject` 同时接回巡检第 37/53 项已在用的 `admin_subject`、`derived_subject`、
-`index_page` 与「书名号同名作品」判据，抓取期就拦，不必等落库后清洗。
+`concept_subject`、`index_page` 与「书名号同名作品」判据，抓取期就拦，不必等落库后清洗。
+`admin_subject` 另认「省直辖县级行政区」定义句（神农顶 ← 神农架林区）；
+`concept_subject` 与 `desc_reject`/`long_reject` 共用，同管简介与长介绍（2026-12-25）。
 `tools/fix_long_subject.py` 撤稿时按裁定键写拉黑账本（分城键不再误写成裸名）。
 巡检第 26/30 项带正反例自检（含「距柳州市区 134 公里」「天台山脉的余脉」等不误杀反例）；
 `data/baike_backfill.json` 的拒绝账本按新候选集同步收敛 8 条。
@@ -619,7 +622,7 @@ python tools/clean_desc.py                   # 简介整段讲别处（剔完自
 python tools/trim_dup_long.py                # 历史沿革别把简介再说一遍（整条重复删、整句重复裁）
 python tools/clean_wiki_markup.py            # 清掉历史沿革里的维基小节标记/存档标签（幂等）
 python tools/clean_text_residue.py           # 清掉简介/长介绍里的 HTML 实体与行首经纬度（幂等，先 --dry-run）
-python tools/fix_wrong_subject.py            # 修简介/长介绍配到同名派生实体（机场/公司/餐馆；按 data/subject_fix.json，幂等，先 --dry-run）
+python tools/fix_wrong_subject.py            # 修简介/长介绍配错对象（同名派生实体/概念门类/多地总述；按 data/subject_fix.json，幂等，先 --dry-run）
 node   tools/baidu_retry.mjs                 # 百科 HTML 通道低频重试（风控解封后自动补抓）
 node   tools/fetch_baike.mjs --all           # 百科 HTML 通道（需无头浏览器，被风控时用不了）
 ```

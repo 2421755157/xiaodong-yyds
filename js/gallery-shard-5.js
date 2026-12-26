@@ -140,10 +140,6 @@ export const GALLERY_SHARD_5 = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01b5044072883aadc6.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01f76723faf057d2d4.jpg"
  ],
- "长白瀑布": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t019569c966dd8ccd05.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t018e57f95548d32fe6.jpg"
- ],
  "防川": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t046be5afabe311270c.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t04edbe1f897e754c1a.jpg"

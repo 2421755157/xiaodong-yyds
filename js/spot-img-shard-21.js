@@ -55,7 +55,7 @@ export const SPOT_IMG_SHARD_21 = {
  ],
  "土司城": [
   "img/baike/b829ab3fea44ed2f.jpg",
-  3
+  2
  ],
  "大九湖": [
   "img/baike/d3c58d44ef0ae294.jpg",

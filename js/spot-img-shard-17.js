@@ -55,7 +55,7 @@ export const SPOT_IMG_SHARD_17 = {
  ],
  "外八庙": [
   "img/baike/dd7d24ed068f3515.jpg",
-  3
+  2
  ],
  "大境门": [
   "img/baike/a7e44d96642d7e50.jpg",

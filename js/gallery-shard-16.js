@@ -1,10 +1,6 @@
 // ═══ 景点补充图组 · 江西（分片 17/34）═══
 // 生成：tools/shard_gallery.py。源是 js/spot-gallery-db.js，一省一片，详情页按需加载。
 export const GALLERY_SHARD_16 = {
- "三宝村": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01b922e1e8ebef2a2f.jpg",
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01d146050a4f3e3ea5.jpg"
- ],
  "三清山": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t040d215640c924a9c0.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01cf3ebf7743a3b9e2.jpg"

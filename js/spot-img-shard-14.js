@@ -3,7 +3,7 @@
 export const SPOT_IMG_SHARD_14 = {
  "世界魔鬼城": [
   "img/baike/6ed4c56816eca2ed.jpg",
-  3
+  2
  ],
  "乌苏": [
   "img/baike/e9504122f3afca2c.jpg",
@@ -235,7 +235,7 @@ export const SPOT_IMG_SHARD_14 = {
  ],
  "魔鬼城": [
   "img/baike/42988d5ea802da7a.jpg",
-  3
+  2
  ],
  "鸣沙山": [
   "img/baike/8fc391421362302b.jpg",

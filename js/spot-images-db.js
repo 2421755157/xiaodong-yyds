@@ -125,7 +125,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "三宝村": [
   "img/baike/af64310e50714d5a.jpg",
-  3
+  2
  ],
  "三峡人家": [
   "img/baike/e85b083498b605e8.jpg",
@@ -209,7 +209,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "世界魔鬼城": [
   "img/baike/6ed4c56816eca2ed.jpg",
-  3
+  2
  ],
  "丙中洛": [
   "img/baike/5383385cc96293bb.jpg",
@@ -1865,7 +1865,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "土司城": [
   "img/baike/b829ab3fea44ed2f.jpg",
-  3
+  2
  ],
  "圣水寺": [
   "img/baike/b3a4595e71a73304.jpg",
@@ -1949,7 +1949,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "外八庙": [
   "img/baike/dd7d24ed068f3515.jpg",
-  3
+  2
  ],
  "外滩": [
   "img/baike/9905183c573a99d3.jpg",
@@ -4637,7 +4637,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "炎帝陵": [
   "img/baike/807c2636a1cf444c.jpg",
-  3
+  2
  ],
  "炳灵寺": [
   "img/baike/0aa3f3ac1995c948.jpg",
@@ -6573,7 +6573,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "长白瀑布": [
   "img/baike/4bdb42ec13a220a6.jpg",
-  3
+  2
  ],
  "长隆": [
   "img/baike/d897562171d33fd9.jpg",
@@ -7025,7 +7025,7 @@ export const SPOT_IMAGES_DB = {
  ],
  "魔鬼城": [
   "img/baike/42988d5ea802da7a.jpg",
-  3
+  2
  ],
  "鲁朗": [
   "img/baike/3d78fb4ce0636ebf.jpg",

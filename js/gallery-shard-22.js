@@ -190,10 +190,6 @@ export const GALLERY_SHARD_22 = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01f02262b1142bb03f.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01c8febdc9f519d864.jpg"
  ],
- "炎帝陵": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04c4f43c8c4b7d7d3d.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t04630e597bb87f4f42.jpg"
- ],
  "白水洞": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t018e079f17c3134954.jpg"
  ],

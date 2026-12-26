@@ -114,10 +114,6 @@ export const SPOT_GALLERY_DB = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01a0a136717a1613ca.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t048f3bae16c0339242.jpg"
  ],
- "三宝村": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01b922e1e8ebef2a2f.jpg",
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t01d146050a4f3e3ea5.jpg"
- ],
  "三峡人家": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01bda4790ce3bd4926.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0185f35fac83050971.jpg"
@@ -191,10 +187,6 @@ export const SPOT_GALLERY_DB = {
  ],
  "下梅": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0107981bae3f61cf0a.jpg"
- ],
- "世界魔鬼城": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01346d36056aa7047e.jpg",
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t04ec0fad70676b59b1.jpg"
  ],
  "丙中洛": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01a7298b6ec113aaee.jpg",
@@ -1792,10 +1784,6 @@ export const SPOT_GALLERY_DB = {
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01c9295b111af92261.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01f191f4b48587ad57.jpg"
  ],
- "土司城": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01bab434d73afbc50c.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0136a0c2384d38bf3e.jpg"
- ],
  "圣水寺": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01687ca915feb84f90.jpg"
  ],
@@ -1872,10 +1860,6 @@ export const SPOT_GALLERY_DB = {
  "外伶仃岛": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01a3849c4c7fdfbc88.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t01c4d965ee60a3b5a7.jpg"
- ],
- "外八庙": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t014ac41b8cbf246c21.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t047be2e737be198a80.jpg"
  ],
  "外滩": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t012378a6702726a11a.jpg",
@@ -4460,10 +4444,6 @@ export const SPOT_GALLERY_DB = {
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t04e8d667974498f193.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0494c57bf463055be4.jpg"
  ],
- "炎帝陵": [
-  "https://p3.ssl.qhimgs1.com/dr/720_720_/t04c4f43c8c4b7d7d3d.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t04630e597bb87f4f42.jpg"
- ],
  "炳灵寺": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t04e6cec19a7a852abf.jpg",
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t046f4797f83e839e03.jpg"
@@ -6353,10 +6333,6 @@ export const SPOT_GALLERY_DB = {
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01b5044072883aadc6.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01f76723faf057d2d4.jpg"
  ],
- "长白瀑布": [
-  "https://p5.ssl.qhimgs1.com/dr/720_720_/t019569c966dd8ccd05.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t018e57f95548d32fe6.jpg"
- ],
  "长隆": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01ee4a3badcec5bdda.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0142e0593db84e8eee.jpg"
@@ -6793,10 +6769,6 @@ export const SPOT_GALLERY_DB = {
  "魏源故居": [
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04c7c542aba5e6ad82.jpg",
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t047e2f94c1014c0a05.jpg"
- ],
- "魔鬼城": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01f75d9356224f3246.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01d1d03f892ffb02dc.jpg"
  ],
  "鲁朗": [
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t0451a8293feb723d65.jpg",

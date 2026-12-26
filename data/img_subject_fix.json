@@ -653,6 +653,69 @@
    "conf": 2,
    "piped": true,
    "drop_bare": "白马寺"
+  },
+  {
+   "key": "长白瀑布",
+   "url": "https://p1.ssl.qhimgs1.com/t04390d0cd7177b05b1.jpg",
+   "title": "360图搜：长白山瀑布（长白山北坡）",
+   "why": "原图 Paektu-san.jpg 是长白山/白头峰远景，不是瀑布；改用 360 图搜「长白瀑布」实景照 1920×1440（峰顶双股水流直落，人工核过）",
+   "src": "qsou",
+   "conf": 2,
+   "drop_extra": true
+  },
+  {
+   "key": "魔鬼城",
+   "url": "https://p3.ssl.qhimgs1.com/t01397c01d28e9b5d5d.jpg",
+   "title": "360图搜：新疆哈密魔鬼城",
+   "why": "原图 Downtown_Hami_City_night.jpg 是哈密市区夜景，不是五堡魔鬼城；改用 360 图搜「哈密魔鬼城」雅丹实景（人工核过）",
+   "src": "qsou",
+   "conf": 2,
+   "drop_extra": true
+  },
+  {
+   "key": "世界魔鬼城",
+   "url": "https://p2.ssl.qhimgs1.com/t04d8290deac85f497c.jpg",
+   "title": "360图搜：新疆乌尔禾世界魔鬼城（雅丹航拍）",
+   "why": "原图 Karamay_River_Jiulongtan.jpg 是克拉玛依河九龙潭，不是世界魔鬼城；改用 360 图搜「世界魔鬼城 乌尔禾」实景（人工核过）",
+   "src": "qsou",
+   "conf": 2,
+   "drop_extra": true
+  },
+  {
+   "key": "炎帝陵",
+   "url": "https://p3.ssl.qhimgs1.com/t04c4f43c8c4b7d7d3d.jpg",
+   "title": "360图搜：株洲炎帝陵",
+   "why": "原图 Mount_Langshan_in_Hunan,_Picture49.jpg 是湖南崀山丹霞，不是炎帝陵；改用 360 图搜「炎帝陵」陵殿实景（人工核过）",
+   "src": "qsou",
+   "conf": 2,
+   "drop_extra": true
+  },
+  {
+   "key": "外八庙",
+   "url": "https://p5.ssl.qhimgs1.com/t045ee0baa4b744ac3f.jpg",
+   "title": "360图搜：承德外八庙",
+   "why": "原图 Dacheng_Pavilion_1.jpg 是别处大成殿式建筑，不是承德外八庙；改用 360 图搜「外八庙」承德寺庙实景（人工核过）",
+   "src": "qsou",
+   "conf": 2,
+   "drop_extra": true
+  },
+  {
+   "key": "三宝村",
+   "url": "https://p3.ssl.qhimgs1.com/t04b0b7bd1229649ec3.jpg",
+   "title": "360图搜：景德镇三宝村（陶艺院落）",
+   "why": "原图 Changjiang_River_Seen_from_Zhushan_Bridge,_Jingdezhen.jpg 是景德镇昌江河景，不是三宝村；改用 360 图搜「三宝村」陶艺院落实景 1080×780（人工核过）",
+   "src": "qsou",
+   "conf": 2,
+   "drop_extra": true
+  },
+  {
+   "key": "土司城",
+   "url": "https://p0.ssl.qhimgs1.com/t012ff7e0d10e6e9e4a.jpg",
+   "title": "360图搜：恩施土司城",
+   "why": "原图是丽江木府（图源标题就是「木府」），不是恩施土司城；改用 360 图搜「恩施土司城」实景（人工核过）",
+   "src": "qsou",
+   "conf": 2,
+   "drop_extra": true
   }
  ],
  "migrate": [

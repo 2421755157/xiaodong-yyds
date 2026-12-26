@@ -49,10 +49,6 @@ export const GALLERY_SHARD_21 = {
   "https://p5.ssl.qhimgs1.com/dr/720_720_/t01ba51f3724d99fd4f.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t0178e854d9ec7ce738.jpg"
  ],
- "土司城": [
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01bab434d73afbc50c.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t0136a0c2384d38bf3e.jpg"
- ],
  "大九湖": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01d70f6b8b2ff8ecce.jpg",
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01f420fb4f29ccae3e.jpg"

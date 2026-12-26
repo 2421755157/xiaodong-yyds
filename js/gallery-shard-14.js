@@ -1,10 +1,6 @@
 // ═══ 景点补充图组 · 新疆（分片 15/34）═══
 // 生成：tools/shard_gallery.py。源是 js/spot-gallery-db.js，一省一片，详情页按需加载。
 export const GALLERY_SHARD_14 = {
- "世界魔鬼城": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01346d36056aa7047e.jpg",
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t04ec0fad70676b59b1.jpg"
- ],
  "乌苏": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t01de382c5f942f6fd4.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t04a349123fbe3a0a78.jpg"
@@ -228,10 +224,6 @@ export const GALLERY_SHARD_14 = {
  "高昌故城": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t045788213c44687189.jpg",
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0448ec94654edd4887.jpg"
- ],
- "魔鬼城": [
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t01f75d9356224f3246.jpg",
-  "https://p2.ssl.qhimgs1.com/dr/720_720_/t01d1d03f892ffb02dc.jpg"
  ],
  "鸣沙山": [
   "https://p1.ssl.qhimgs1.com/dr/720_720_/t0168d68a6a4e2ed81b.jpg",

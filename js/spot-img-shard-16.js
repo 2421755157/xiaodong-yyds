@@ -3,7 +3,7 @@
 export const SPOT_IMG_SHARD_16 = {
  "三宝村": [
   "img/baike/af64310e50714d5a.jpg",
-  3
+  2
  ],
  "三清山": [
   "img/baike/0cac6735140e1887.jpg",

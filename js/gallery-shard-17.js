@@ -51,10 +51,6 @@ export const GALLERY_SHARD_17 = {
  "地震遗址纪念园": [
   "https://p0.ssl.qhimgs1.com/dr/720_720_/t0195a7499bed9f19f0.jpg"
  ],
- "外八庙": [
-  "https://p1.ssl.qhimgs1.com/dr/720_720_/t014ac41b8cbf246c21.jpg",
-  "https://p0.ssl.qhimgs1.com/dr/720_720_/t047be2e737be198a80.jpg"
- ],
  "大境门": [
   "https://p3.ssl.qhimgs1.com/dr/720_720_/t04fbd34dc0e3e334b9.jpg",
   "https://p2.ssl.qhimgs1.com/dr/720_720_/t01aca87489ce31ede8.jpg"
