@@ -62,7 +62,7 @@ export const XIBEI = [
         spots: [
           { n: '南宫山', t: 'mountain', d: '冰川。' },
           { n: '瀛湖', t: 'water', d: '西北最大人工湖。' },
-          { n: '燕翔洞', t: 'mountain', d: '溶洞。' },
+          { n: '燕翔洞', t: 'cave', d: '溶洞。' },
           { n: '中坝大峡谷', t: 'mountain', d: '生态。' },
           { n: '蜀河古镇', t: 'town', d: '汉江。' },
         ] },
@@ -71,7 +71,7 @@ export const XIBEI = [
           { n: '金丝峡', t: 'mountain', d: '5A 峡谷。' },
           { n: '牛背梁', t: 'mountain', d: '羚牛。' },
           { n: '天竺山', t: 'mountain', d: '道教。' },
-          { n: '柞水溶洞', t: 'mountain', d: '喀斯特。' },
+          { n: '柞水溶洞', t: 'cave', d: '喀斯特。' },
           { n: '漫川关', t: 'town', d: '古镇。' },
         ] },
       { n: '榆林', desc: '塞上明珠，统万城。', cover: 'linear-gradient(135deg,#6a5a3a,#9a8a5a)',
@@ -193,7 +193,7 @@ export const XIBEI = [
       { n: '陇南', desc: '陇上江南。', cover: 'linear-gradient(135deg,#3a5a3a,#6a8a6a)',
         spots: [
           { n: '官鹅沟', t: 'water', d: '小九寨。' },
-          { n: '万象洞', t: 'mountain', d: '西北第一溶洞。' },
+          { n: '万象洞', t: 'cave', d: '西北第一溶洞。' },
           { n: '西峡颂', t: 'ruin', d: '汉隶。' },
           { n: '鸡峰山', t: 'mountain', d: '成县。' },
           { n: '阳坝', t: 'forest', d: '茶。' },

@@ -541,7 +541,7 @@ Node 工具与单测仍走 `china-data.js` 同步完整版（同一批数据文�
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
 node tools/unit_test.mjs          # 单元测试：纯函数 161 项（无需浏览器）
-node tools/e2e_check.mjs          # 端到端：真实浏览器跑 296 项交互断言
+node tools/e2e_check.mjs          # 端到端：真实浏览器跑 298 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
 

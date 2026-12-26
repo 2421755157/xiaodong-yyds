@@ -4116,6 +4116,30 @@ function check(name, ok, detail = '') {
     detMuseum ? `标签="${detMuseum.tag}"，正文含「公园」=${/公园类景点/.test(detMuseum.text)}`
               : '详情没打开');
 
+  // 18a2) 温泉 / 溶洞也各归其类：原先 6 处温泉是 park（卡片写「公园」），
+  //       27 处溶洞是 mountain（卡片写「山岳」）—— 名字一眼就能对上的高置信规则。
+  const cardTag = async (provCity, name) => {
+    await cdp.navigate('about:blank');
+    await cdp.navigate(BASE + '#/' + provCity.split('/').map(encodeURIComponent).join('/'));
+    await waitFor(async () => (await cdp.eval(
+      "document.querySelectorAll('#spot-grid .spot-card').length")) >= 3, 15000);
+    return waitFor(async () => {
+      const o = JSON.parse(await cdp.eval(`(() => {
+        const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+          .find(x => (((x.querySelector('h3') || {}).textContent) || '').trim() === ${JSON.stringify(name)});
+        if (!c) return JSON.stringify({ ok: false });
+        return JSON.stringify({ ok: true, tag: ((c.querySelector('.tag') || {}).textContent || '').trim() });
+      })()`));
+      return o.ok ? o : null;
+    }, 15000);
+  };
+  const spCard = await cardTag('湖北/咸宁', '咸宁温泉谷');
+  check('温泉景点卡片标「温泉」而不是「公园」',
+    !!spCard && spCard.tag === '温泉', spCard ? `标签="${spCard.tag}"` : '卡片没找到');
+  const caveCard = await cardTag('贵州/毕节', '织金洞');
+  check('溶洞景点卡片标「溶洞」而不是「山岳」',
+    !!caveCard && caveCard.tag === '溶洞', caveCard ? `标签="${caveCard.tag}"` : '卡片没找到');
+
   // 18b) 简介讲的得是这处风景，不是同名的行政区
   //      景点名常常同时是乡镇/街道/县的名字，维基对这些名字只有行政区词条。
   //      「千山」以前卡面上写着「千山区是辽宁省鞍山市下辖的一个市辖区」，

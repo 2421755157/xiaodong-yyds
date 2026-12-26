@@ -136,7 +136,7 @@ tools/
 ├── geo_bounds.py         省级行政区外接矩形（audit_coords 与 check_integrity 共用一份）
 ├── resolve_disambig.py   消歧义词条重定向（「盘山可以指：…」→ 正确条目）
 ├── check_integrity.py    静态集成检查（DOM id / import 路径 / 导出名 / 数据闸门）
-└── e2e_check.mjs         端到端测试（CDP 直连浏览器，296 项交互断言）
+└── e2e_check.mjs         端到端测试（CDP 直连浏览器，298 项交互断言）
 
 data/                     原始缓存（断点续跑用，可直接提交进仓库）
 ├── spots_uniq.json        1888 个去重景点索引
@@ -789,6 +789,18 @@ python tools/audit_gallery_images.py --sheet "$TEMP/gal.jpg"   # 出候选 + 拼
 `check_integrity.py` 第 32 项只守**高置信**两类（名字带场馆词 → museum，带长城 → ruin，
 并校验每个 `t` 都在这张表里），地形地貌那种多解情况（洪崖洞算古镇还是山岳）不硬判；
 `unit_test.mjs` 另守「每个类型都有标签/场景/卡片文案」——漏一项会静默退成 park。
+
+### 类型收尾：6 处温泉标成「公园」、27 处溶洞标成「山岳」（12-26）
+
+12-03 那轮把博物馆归了 `museum`，剩下一批高置信的错标没管：汤岗子温泉、咸宁温泉谷、
+古象温泉等 6 处是 `park`，卡片和详情首句都写「公园类景点」；崆山白云洞、本溪水洞、
+织金洞、腾龙洞等 27 处是 `mountain`，写着「山岳类景点」。
+
+处置：`SPOT_TYPE` 增加 `spring`（温泉，场景沿用 garden）与 `cave`（溶洞，场景沿用
+mountain）——只改标签与卡片占位渐变，3D 默认场景观感不变；`SPOT_MEMES` /
+`TYPE_GRAD` 各补两项，`js/data/*.js` 33 处改 `t` 后 `node tools/build-spot-index.mjs`
+重建 `spots_uniq.json`。第 32 项与单测同步守「名字带温泉 → spring、名字以洞结尾
+（白鹿洞/圆觉洞/千佛洞/窑洞/羊楼洞/洪崖洞 除外）→ cave」，E2E 加两条卡片标签断言。
 
 
 ### 坐标标在别的省：817 条里 34 条错位（12-09）

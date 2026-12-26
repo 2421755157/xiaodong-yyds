@@ -1571,13 +1571,23 @@ try:
             return 'museum'
         if '长城' in name:
             return 'ruin'
+        if '温泉' in name:
+            return 'spring'
+        # 「XX洞」多为溶洞；白鹿洞（书院）、圆觉洞（石窟）、千佛洞（石窟）、
+        # 窑洞（民居）、羊楼洞（古镇街区）、洪崖洞（吊脚楼街区）是明确例外
+        if '溶洞' in name or (name.endswith('洞') and not re.search(
+                r'(?:白鹿洞|圆觉洞|千佛洞|窑洞|羊楼洞|洪崖洞)$', name)):
+            return 'cave'
         return None
 
     # 自检：规则必须真能判定，否则改了正则就成了摆设
     _ty_selftest = (_want_type('山西博物院') == 'museum'
                     and _want_type('慕田峪长城') == 'ruin'
+                    and _want_type('汤岗子温泉') == 'spring'
+                    and _want_type('本溪水洞') == 'cave'
                     and _want_type('洪崖洞') is None
-                    and 'museum' in _ty_types)
+                    and _want_type('千佛洞') is None
+                    and 'museum' in _ty_types and 'spring' in _ty_types and 'cave' in _ty_types)
     if not _ty_selftest:
         problems.append('景点类型检查自检失败（规则或类型表没生效）—— 闸门已失效')
 

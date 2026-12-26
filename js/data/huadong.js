@@ -185,7 +185,7 @@ export const HUADONG = [
       { n: '金华', desc: '火腿，横店。', cover: 'linear-gradient(135deg,#4a4a3a,#7a7a5a)',
         spots: [
           { n: '横店影视城', t: 'town', d: '中国好莱坞。' },
-          { n: '双龙洞', t: 'mountain', d: '叶圣陶笔下。' },
+          { n: '双龙洞', t: 'cave', d: '叶圣陶笔下。' },
           { n: '诸葛八卦村', t: 'town', d: '诸葛亮后裔。' },
           { n: '仙华山', t: 'mountain', d: '少女峰。' },
           { n: '方岩', t: 'mountain', d: '胡公。' },
@@ -281,7 +281,7 @@ export const HUADONG = [
           { n: '八公山', t: 'mountain', d: '草木皆兵，豆腐。' },
           { n: '焦岗湖', t: 'water', d: '湿地。' },
           { n: '龙湖公园', t: 'park', d: '城市。' },
-          { n: '茅仙洞', t: 'mountain', d: '道教。' },
+          { n: '茅仙洞', t: 'cave', d: '道教。' },
           { n: '寿县古城', t: 'ruin', d: '宋城。' },
         ] },
       { n: '淮北', desc: '相城。', cover: 'linear-gradient(135deg,#3a3a3a,#6a6a6a)',
@@ -306,7 +306,7 @@ export const HUADONG = [
           { n: '明皇陵', t: 'ruin', d: '凤阳。' },
           { n: '小岗村', t: 'ruin', d: '大包干。' },
           { n: '狼巷迷谷', t: 'mountain', d: '喀斯特。' },
-          { n: '韭山洞', t: 'mountain', d: '溶洞。' },
+          { n: '韭山洞', t: 'cave', d: '溶洞。' },
         ] },
       { n: '阜阳', desc: '皖北。', cover: 'linear-gradient(135deg,#4a4a3a,#7a7a5a)',
         spots: [
@@ -346,12 +346,12 @@ export const HUADONG = [
           { n: '杏花村', t: 'town', d: '牧童遥指。' },
           { n: '牯牛降', t: 'mountain', d: '原始森林。' },
           { n: '升金湖', t: 'water', d: '候鸟。' },
-          { n: '大王洞', t: 'mountain', d: '溶洞。' },
+          { n: '大王洞', t: 'cave', d: '溶洞。' },
         ] },
       { n: '宣城', desc: '宣纸，敬亭山。', cover: 'linear-gradient(135deg,#3a5a3a,#6a8a6a)',
         spots: [
           { n: '敬亭山', t: 'mountain', d: '相看两不厌。' },
-          { n: '太极洞', t: 'mountain', d: '东南第一洞。' },
+          { n: '太极洞', t: 'cave', d: '东南第一洞。' },
           { n: '桃花潭', t: 'water', d: '李白汪伦。' },
           { n: '查济', t: 'town', d: '古村落。' },
           { n: '龙川', t: 'town', d: '胡氏宗祠。' },
@@ -406,7 +406,7 @@ export const HUADONG = [
         spots: [
           { n: '泰宁', t: 'town', d: '丹霞古城。' },
           { n: '大金湖', t: 'water', d: '水上丹霞。' },
-          { n: '将乐玉华洞', t: 'mountain', d: '溶洞。' },
+          { n: '将乐玉华洞', t: 'cave', d: '溶洞。' },
           { n: '沙县', t: 'town', d: '小吃文化城。' },
           { n: '寨下大峡谷', t: 'mountain', d: '丹霞。' },
         ] },
@@ -482,7 +482,7 @@ export const HUADONG = [
         spots: [
           { n: '武功山', t: 'mountain', d: '高山草甸帐篷节。' },
           { n: '安源', t: 'ruin', d: '罢工。' },
-          { n: '孽龙洞', t: 'mountain', d: '溶洞。' },
+          { n: '孽龙洞', t: 'cave', d: '溶洞。' },
           { n: '杨岐山', t: 'mountain', d: '普通寺。' },
           { n: '麻山', t: 'park', d: '乡村。' },
         ] },
@@ -602,7 +602,7 @@ export const HUADONG = [
           { n: '周村', t: 'town', d: '旱码头。' },
           { n: '聊斋城', t: 'park', d: '蒲松龄。' },
           { n: '原山', t: 'forest', d: '国家森林公园。' },
-          { n: '开元溶洞', t: 'mountain', d: '马踏湖。' },
+          { n: '开元溶洞', t: 'cave', d: '马踏湖。' },
         ] },
       { n: '日照', desc: '日出先照。', cover: 'linear-gradient(135deg,#2a5a6a,#5a8a9a)',
         spots: [

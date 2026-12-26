@@ -172,7 +172,7 @@ export const HUANAN = [
         spots: [
           { n: '六祖故里', t: 'temple', d: '新兴。' },
           { n: '天露山', t: 'mountain', d: '生态。' },
-          { n: '蟠龙洞', t: 'mountain', d: '宝石花。' },
+          { n: '蟠龙洞', t: 'cave', d: '宝石花。' },
           { n: '大王山', t: 'mountain', d: '森林公园。' },
           { n: '金水台', t: 'park', d: '温泉。' },
         ] },
@@ -241,7 +241,7 @@ export const HUANAN = [
       { n: '河池', desc: '长寿巴马。', cover: 'linear-gradient(135deg,#3a5a3a,#6a8a6a)',
         spots: [
           { n: '巴马', t: 'town', d: '长寿之乡。' },
-          { n: '百魔洞', t: 'mountain', d: '磁疗。' },
+          { n: '百魔洞', t: 'cave', d: '磁疗。' },
           { n: '水晶宫', t: 'mountain', d: '溶洞。' },
           { n: '凤山', t: 'mountain', d: '世界地质公园。' },
           { n: '七百弄', t: 'mountain', d: '喀斯特。' },
@@ -283,7 +283,7 @@ export const HUANAN = [
           { n: '金秀圣堂山', t: 'mountain', d: '瑶族。' },
           { n: '莫土司衙署', t: 'ruin', d: '土司。' },
           { n: '莲花山', t: 'mountain', d: '丹霞。' },
-          { n: '古象温泉', t: 'park', d: '象州。' },
+          { n: '古象温泉', t: 'spring', d: '象州。' },
           { n: '百崖大峡谷', t: 'mountain', d: '生态。' },
         ] },
       { n: '贺州', desc: '客家，黄姚。', cover: 'linear-gradient(135deg,#4a4a3a,#7a7a5a)',
@@ -329,7 +329,7 @@ export const HUANAN = [
         spots: [
           { n: '东坡书院', t: 'ruin', d: '苏轼贬儋。' },
           { n: '海花岛', t: 'modern', d: '人工岛。' },
-          { n: '石花水洞', t: 'mountain', d: '溶洞。' },
+          { n: '石花水洞', t: 'cave', d: '溶洞。' },
           { n: '千年古盐田', t: 'ruin', d: '洋浦。' },
           { n: '松涛水库', t: 'water', d: '天湖。' },
         ] },

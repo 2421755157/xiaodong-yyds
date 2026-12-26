@@ -1751,15 +1751,22 @@ await test('类型表: 每个类型都有标签、3D 模板和卡片文案', asy
   }
   assert.deepEqual(bad, [], '类型表有缺项：' + bad.join('；'));
   assert.ok(SPOT_TYPE.museum && SPOT_TYPE.museum.label === '博物馆', '博物馆类型不见了');
+  assert.ok(SPOT_TYPE.spring && SPOT_TYPE.spring.label === '温泉', '温泉类型不见了');
+  assert.ok(SPOT_TYPE.cave && SPOT_TYPE.cave.label === '溶洞', '溶洞类型不见了');
 });
 
-await test('类型标注: 场馆类景点标 museum，长城标 ruin', async () => {
-  // 类型是手写在 js/data/*.js 里的，这一条守住"新加的场馆又抄成 park"。
+await test('类型标注: 场馆类景点标 museum，长城标 ruin，温泉标 spring，溶洞标 cave', async () => {
+  // 类型是手写在 js/data/*.js 里的，这一条守住"新加的景点又抄成 park/mountain"。
   const venue = /(博物馆|博物院|纪念馆|陈列馆|美术馆|展览馆|科技馆)$/;
+  const nonCave = /(?:白鹿洞|圆觉洞|千佛洞|窑洞|羊楼洞|洪崖洞)$/;
   const wrong = [];
   for (const p of PROVINCES) for (const c of p.cities) for (const s of c.spots) {
     if (venue.test(s.n) && s.t !== 'museum') wrong.push(p.n + '/' + c.n + '/' + s.n + '=' + s.t);
     else if (s.n.includes('长城') && s.t !== 'ruin') wrong.push(p.n + '/' + c.n + '/' + s.n + '=' + s.t);
+    else if (s.n.includes('温泉') && s.t !== 'spring') wrong.push(p.n + '/' + c.n + '/' + s.n + '=' + s.t);
+    else if ((s.n.includes('溶洞') || (s.n.endsWith('洞') && !nonCave.test(s.n))) && s.t !== 'cave') {
+      wrong.push(p.n + '/' + c.n + '/' + s.n + '=' + s.t);
+    }
   }
   assert.deepEqual(wrong.slice(0, 5), [], '这些景点的类型标错了（共 ' + wrong.length + ' 处）');
 });
@@ -1767,6 +1774,10 @@ await test('类型标注: 场馆类景点标 museum，长城标 ruin', async () 
 await test('详细解说: 类型中文名取自 SPOT_TYPE（博物馆不会再写成公园）', async () => {
   assert.ok(expandDesc('山西博物院', 'museum', '晋文化全景。')
     .startsWith('山西博物院是博物馆类景点。'), '仍在用旧标签');
+  assert.ok(expandDesc('汤岗子温泉', 'spring', '百年汤池。')
+    .startsWith('汤岗子温泉是温泉类景点。'), '温泉仍在用公园标签');
+  assert.ok(expandDesc('本溪水洞', 'cave', '地下暗河。')
+    .startsWith('本溪水洞是溶洞类景点。'), '溶洞仍在用山岳标签');
   assert.ok(expandDesc('某处', 'no-such-type', 'x。').startsWith('某处是风景类景点。'),
     '未知类型应退成「风景」而不是印出 key');
 });

@@ -37,7 +37,7 @@ export const HUABEI = [
         ] },
       { n: '邢台', desc: '商周古都，郭守敬故里。', cover: 'linear-gradient(135deg,#4a3a3a,#7a5a5a)',
         spots: [
-          { n: '崆山白云洞', t: 'mountain', d: '北方喀斯特溶洞奇观。' },
+          { n: '崆山白云洞', t: 'cave', d: '北方喀斯特溶洞奇观。' },
           { n: '前南峪', t: 'mountain', d: '太行山生态样板。' },
           { n: '天河山', t: 'mountain', d: '中国爱情山，牛郎织女传说。' },
           { n: '大开元寺', t: 'temple', d: '唐代古刹。' },
@@ -124,7 +124,7 @@ export const HUABEI = [
           { n: '五台山', t: 'mountain', d: '佛教四大名山之首。' },
           { n: '雁门关', t: 'ruin', d: '中华第一关，杨家将。' },
           { n: '芦芽山', t: 'mountain', d: '万年冰洞奇观。' },
-          { n: '禹王洞', t: 'mountain', d: '喀斯特溶洞。' },
+          { n: '禹王洞', t: 'cave', d: '喀斯特溶洞。' },
           { n: '老牛湾', t: 'water', d: '黄河长城握手处。' },
         ] },
       { n: '临汾', desc: '尧都，壶口瀑布。', cover: 'linear-gradient(135deg,#5a3a2a,#8a5a3a)',

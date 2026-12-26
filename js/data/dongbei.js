@@ -25,7 +25,7 @@ export const DONGBEI = [
         spots: [
           { n: '千山', t: 'mountain', d: '东北明珠，佛教道教名山。' },
           { n: '玉佛苑', t: 'temple', d: '世界最大玉佛。' },
-          { n: '汤岗子温泉', t: 'park', d: '皇家温泉。' },
+          { n: '汤岗子温泉', t: 'spring', d: '皇家温泉。' },
           { n: '二一九公园', t: 'park', d: '城市绿肺。' },
           { n: '岫岩', t: 'mountain', d: '玉都。' },
         ] },
@@ -55,7 +55,7 @@ export const DONGBEI = [
         ] },
       { n: '本溪', desc: '枫叶之都，水洞。', cover: 'linear-gradient(135deg,#3a4a3a,#6a7a6a)',
         spots: [
-          { n: '本溪水洞', t: 'mountain', d: '世界最长地下充水溶洞。' },
+          { n: '本溪水洞', t: 'cave', d: '世界最长地下充水溶洞。' },
           { n: '关门山', t: 'forest', d: '东北小黄山，枫叶。' },
           { n: '老秃顶子', t: 'mountain', d: '辽宁屋脊。' },
           { n: '五女山', t: 'ruin', d: '高句丽开国都城。' },
@@ -89,7 +89,7 @@ export const DONGBEI = [
         spots: [
           { n: '辽阳白塔', t: 'ruin', d: '东北第一高古塔。' },
           { n: '广佑寺', t: 'temple', d: '世界最大木质坐佛。' },
-          { n: '弓长岭温泉', t: 'park', d: '滑雪温泉。' },
+          { n: '弓长岭温泉', t: 'spring', d: '滑雪温泉。' },
           { n: '东京城', t: 'ruin', d: '清太祖都城。' },
           { n: '龙石风景区', t: 'forest', d: '城市森林。' },
         ] },
@@ -114,7 +114,7 @@ export const DONGBEI = [
           { n: '牛河梁遗址', t: 'ruin', d: '红山文化，中华文明源。' },
           { n: '凤凰山', t: 'mountain', d: '东北佛教第一山。' },
           { n: '鸟化石公园', t: 'park', d: '世界第一只鸟飞起处。' },
-          { n: '槐树洞', t: 'mountain', d: '自然景观。' },
+          { n: '槐树洞', t: 'cave', d: '自然景观。' },
           { n: '北塔博物馆', t: 'museum', d: '北魏至辽古塔。' },
         ] },
     ] },
