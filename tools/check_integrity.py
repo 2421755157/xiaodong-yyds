@@ -3169,12 +3169,13 @@ try:
 
     def _data_leak59(src):
         return [s for s in _static_specs59(src)
-                if s.startswith('./data/') or s == './china-data.js']
+                if s.startswith('./data/') or s in ('./china-data.js', './spot-index.js')]
 
     _st59 = (_data_leak59("import { A } from './data/zhixia.js';") == ['./data/zhixia.js']
              and _data_leak59("import { P } from './china-data.js';") == ['./china-data.js']
              and _data_leak59("import { SPOT_TYPE } from './spot-types.js';") == []
-             and _data_leak59("await import('./data/zhixia.js');") == [])
+             and _data_leak59("await import('./data/zhixia.js');") == []
+             and _data_leak59("await import('./spot-index.js');") == [])
     if not _st59:
         problems.append('首屏数据闸门自检失败（静态 import 判据没生效）—— 闸门已失效')
     _leak59 = []
@@ -3182,7 +3183,7 @@ try:
         for _s in _data_leak59(_fd59[_n]):
             _leak59.append('%s → %s' % (_n, _s))
     if _leak59:
-        problems.append('首屏又静态拉进地区数据（%s）—— 欢迎页白下 183KB，'
+        problems.append('首屏又静态拉进地区数据（%s）—— 欢迎页白下，'
                         '请走 china-data-lite.js 的 loadProvinces()' % '、'.join(_leak59))
     _dyn59 = set(re.findall(r"import\(['\"]\./data/([a-z]+)\.js['\"]\)",
                              _fd59['china-data-lite.js']))
@@ -3259,6 +3260,101 @@ try:
                 problems.append('merge_baike 拟覆盖已有/人工核过主图 %s' % _k)
 except Exception as e:
     problems.append('merge_baike 闸门校验失败（%s）' % e)
+
+# 61) 省/市目录 js/spot-index.js（2026-12-28）
+#     省网格 / 城市网格只需要省、市两级的卡片字段与每市景点数，不需要 1888 处
+#     景点本身（183KB raw / 46KB gzip）。目录由 tools/build-spot-index.mjs 从
+#     js/data/*.js 生成，浏览器进站先只下它（43KB raw / 9KB gzip），点进某市或
+#     搜索时才 loadSpots() 下完整景点表。这里守五件事：
+#     ① 目录必须是合法 JSON、结构只到「市 + 景点数」（spots 是整数而不是数组）；
+#     ② 省/市/景点数量与 data/spots_uniq.json 对得上；
+#     ③ `node tools/build-spot-index.mjs --check` 通过（改了 js/data 没重跑就报）；
+#     ④ 浏览器入口必须动态 import 它（不能静态进首屏），且 9 个 js/data 只在
+#        loadSpots() 里 dynamic import，loadProvinces() 里不许出现；
+#     ⑤ 判据自检：spots 写成数组 / 数量对不上时必须报错（防空转）。
+try:
+    _idx_path = os.path.join(JS, 'spot-index.js')
+    _idx_src = io.open(_idx_path, encoding='utf-8').read()
+    _m61 = re.search(r'export\s+const\s+REGION_INDEX\s*=\s*(\[[\s\S]*\]);', _idx_src)
+    _idx = json.loads(_m61.group(1)) if _m61 else None
+
+    def _idx_issues61(idx, spots_json):
+        """目录结构 + 和 spots_uniq 的数量核对。返回问题列表（空 = 合格）。"""
+        out = []
+        if not isinstance(idx, list) or len(idx) != 34:
+            out.append('省份数不是 34')
+            return out
+        want = {}
+        for s in spots_json:
+            want[(s['prov'], s['city'])] = want.get((s['prov'], s['city']), 0) + 1
+        got = {}
+        for p in idx:
+            for k in ('n', 'c', 'cap', 'cover', 'desc'):
+                if not isinstance(p.get(k), str) or not p[k]:
+                    out.append('%s 缺字段 %s' % (p.get('n'), k))
+            for c in p.get('cities', []):
+                n = c.get('spots')
+                if not isinstance(n, int) or isinstance(n, bool) or n <= 0:
+                    out.append('%s/%s 的 spots 不是正整数（目录不该带景点对象）' % (p.get('n'), c.get('n')))
+                    continue
+                for k in ('cover', 'desc'):
+                    if not isinstance(c.get(k), str) or not c[k]:
+                        out.append('%s/%s 缺字段 %s' % (p.get('n'), c.get('n'), k))
+                got[(p['n'], c['n'])] = n
+        if got != want:
+            miss = sorted(set(want) - set(got))
+            extra = sorted(set(got) - set(want))
+            diff = sorted(k for k in set(got) & set(want) if got[k] != want[k])
+            out.append('与 spots_uniq 对不上：缺市 %d、多市 %d、数量不符 %d'
+                       % (len(miss), len(extra), len(diff)))
+        return out
+
+    _sp61 = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'), encoding='utf-8'))
+    # ⑤ 判据自检：把目录里某市的 spots 换成数组（=把景点塞回目录）必须能被抓出
+    _bad61 = json.loads(json.dumps(_idx)) if _idx else [{}]
+    try:
+        _bad61[0]['cities'][0]['spots'] = ['故宫']
+    except Exception:
+        pass
+    _st61 = (bool(_bad61) and bool(_idx_issues61(_bad61, _sp61)))
+    if not _st61:
+        problems.append('省/市目录闸门自检失败（spots 写成数组也判合格）—— 闸门已失效')
+    if _idx is None:
+        problems.append('js/spot-index.js 解析失败（缺 export const REGION_INDEX = [...]）')
+    else:
+        for _x in _idx_issues61(_idx, _sp61):
+            problems.append('js/spot-index.js: %s' % _x)
+    if os.path.getsize(_idx_path) > 64 * 1024:
+        problems.append('js/spot-index.js 超过 64KB（%dB）—— 目录里混进了景点表？'
+                        % os.path.getsize(_idx_path))
+    # ③ 与 js/data/*.js 同步（由生成脚本自己核对，避免两处解析口径）
+    try:
+        import subprocess
+        _r61 = subprocess.run(['node', os.path.join(ROOT, 'tools', 'build-spot-index.mjs'), '--check'],
+                              cwd=ROOT, capture_output=True, text=True, timeout=30)
+        if _r61.returncode != 0:
+            problems.append('js/spot-index.js 与 js/data/*.js 不一致（%s）→ '
+                            'node tools/build-spot-index.mjs' % (_r61.stderr or _r61.stdout).strip()[:80])
+    except Exception as e:
+        problems.append('js/spot-index.js 同步检查失败（%s）' % e)
+    # ④ 加载分层：目录必须走动态 import；9 个 js/data 只在 loadSpots() 里引
+    _lite61 = io.open(os.path.join(JS, 'china-data-lite.js'), encoding='utf-8').read()
+    if not re.search(r"import\(\s*['\"]\./spot-index\.js['\"]\s*\)", _lite61):
+        problems.append('china-data-lite.js 没有动态 import ./spot-index.js')
+    if not re.search(r'export\s+function\s+loadSpots\s*\(', _lite61) or \
+            not re.search(r'export\s+function\s+loadProvinces\s*\(', _lite61):
+        problems.append('china-data-lite.js 缺 loadProvinces() / loadSpots() 两级入口')
+    _lp61 = _lite61.split('export function loadProvinces')[1].split('export function loadSpots')[0] \
+        if 'export function loadProvinces' in _lite61 and 'export function loadSpots' in _lite61 else ''
+    if './data/' in _lp61:
+        problems.append('loadProvinces() 里又去 import js/data 了 —— 省/市层会白下 183KB 景点表')
+    _ls61 = _lite61.split('export function loadSpots')[1] if 'export function loadSpots' in _lite61 else ''
+    if './data/' not in _ls61:
+        problems.append('loadSpots() 没有加载 js/data/*.js')
+    if not re.search(r'\bensureSpots\b', io.open(os.path.join(JS, 'app.js'), encoding='utf-8').read()):
+        problems.append('app.js 缺 ensureSpots()（景点层/搜索没有按需加载景点表）')
+except Exception as e:
+    problems.append('省/市目录校验失败（%s）' % e)
 
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:

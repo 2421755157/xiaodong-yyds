@@ -7,8 +7,9 @@
 // 重活全部交给 three-loader.js 在真正需要时按需拉取。
 import { store, titleFor } from './store.js';
 // 地区数据（9 个 js/data/*.js，183KB）不再静态进入模块图：欢迎页只问一句称呼，
-// 用不到任何省市/景点数据。china-data-lite.js 先给空数组，loadProvinces() 按需拉取。
-import { PROVINCES, SPOT_TYPE, stats, loadProvinces } from './china-data-lite.js';
+// 用不到任何省市/景点数据。china-data-lite.js 先给空数组，进站先只拉省/市目录
+// （js/spot-index.js，43KB），点进城市或搜索时才拉完整景点表（loadSpots）。
+import { PROVINCES, SPOT_TYPE, stats, loadProvinces, loadSpots } from './china-data-lite.js';
 import { collectHits } from './search-core.js';
 import { resolveTheme, THEME_ORDER, themeLabel, PRO_SCENES, spotSeed, setQuality } from './scenes-meta.js';
 import { isMobile, hasWebGL } from './env.js';
@@ -73,12 +74,25 @@ function bindSpotKeys() {
 }
 
 // 地区数据是否已到齐。到齐前路由事件一律忽略（欢迎页上没有可路由的层级）。
+// 分两级：dataReady = 省/市目录已到（省、市两级可渲染可路由）；spotsReady = 完整
+// 景点表已到（景点层、搜索、景点直达才需要，见 ensureSpots）。
 let dataReady = false;
+let spotsReady = false;
 async function ensureData() {
   if (dataReady) return;
   await loadProvinces();     // 并发调用共用同一个 Promise（见 china-data-lite.js）
-  bindSpotKeys();
   dataReady = true;
+}
+// 完整景点表：等 9 个 js/data/*.js 到齐并把景点原地填进目录骨架（loadSpots），
+// 然后才给景点绑简介/坐标键（SPOT_KEY 只对真景点对象有效）。
+async function ensureSpots() {
+  if (spotsReady) return;
+  await loadSpots();
+  dataReady = true;
+  if (!spotsReady) {
+    bindSpotKeys();
+    spotsReady = true;
+  }
 }
 function realDesc(spot) {
   return pickSpotDesc(descGet, SPOT_KEY.get(spot), spot.n, spot.d);
@@ -449,6 +463,27 @@ function renderHomeStats(st) {
   ].map(([k, v]) => '<div class="stat-cell"><b>' + v + '</b><span>' + k + '</span></div>').join('');
 }
 
+// 从城市网格下钻到某市的景点列表。景点表（js/data/*.js）此时可能还没下——
+// 省/市目录只有每市景点数。先下完再换层；等下过程中用户点了别处（nav 被换掉）
+// 就作废，不把人从正在看的地方拽走。已就绪时同步切换（原来的一步到位）。
+function openCitySpots(p, c) {
+  if (spotsReady) {
+    hashPush = true; navFocus = { key: null };
+    nav = { level: 'spot', prov: p, city: c };
+    renderNav();
+    return;
+  }
+  const from = nav;
+  ensureSpots().then(() => {
+    if (nav !== from) return;
+    hashPush = true; navFocus = { key: null };
+    nav = { level: 'spot', prov: p, city: c };
+    renderNav();
+  }).catch(() => {
+    if (nav === from) toast('景点数据没加载下来，检查一下网络再点一次。', 4000);
+  });
+}
+
 // 面包屑 + 内容区
 // 之所以是 async：景点列表要用真实封面，需等图库就绪（约 120KB）。
 // 省/市层用本地封面图，不等 —— 首屏关键路径上没有任何图库开销，
@@ -551,12 +586,7 @@ async function renderNav() {
         key: 'c:' + c.n,
         cover: true,
         priority: i < 4,
-        onOpen: () => {
-          hashPush = true;
-          navFocus = { key: null };
-          nav = { level: 'spot', prov: nav.prov, city: c };
-          renderNav();
-        },
+        onOpen: () => openCitySpots(nav.prov, c),
       });
     });
   } else {
@@ -903,6 +933,21 @@ function doSearch() {
     searchSig = '';
     clearTimeout(descPassTimer);
     setSearchStatus('');
+    return;
+  }
+  // 停在省/市层时只下了省/市目录，还没有 1888 处景点名：先把景点表拉下来
+  // （聚焦搜索框时已开始预取，通常到这儿已经好了），到货后按同一关键词再搜。
+  if (!spotsReady) {
+    if (!box.classList.contains('show') || !/正在检索/.test(box.textContent)) {
+      box.innerHTML = '<div class="sr-head">正在检索「' + escHtml(q) + '」…</div>';
+      box.classList.add('show');
+      setSearchStatus('正在检索');
+    }
+    ensureSpots().then(() => {
+      if ($('#search-input').value.trim() === q) doSearch();
+    }).catch(() => {
+      if ($('#search-input').value.trim() === q) toast('景点数据没加载下来，检查一下网络再试。', 4000);
+    });
     return;
   }
   // 纯英文输入按拼音匹配：手机上常直接敲拼音，且不确定字怎么写。
@@ -2654,6 +2699,11 @@ function bind() {
   // 输入法组字期间不动：拼音/候选串不是最终关键词，等 compositionend 再按定稿搜一次
   // （Chrome 的定稿 input 事件在 compositionend 之前、且带 isComposing=true，不能靠它兜底）
   const si = $('#search-input');
+  // 聚焦搜索框就开始预取完整景点表：打字的这一两秒正好盖住下载，
+  // 真正敲下去时名称命中不用等（点进某座城市那条路也有自己的 ensureSpots）。
+  si.addEventListener('focus', () => {
+    if (!spotsReady) ensureSpots().catch(() => {});
+  });
   let searchComposing = false;
   si.addEventListener('compositionstart', () => {
     searchComposing = true;
@@ -2700,10 +2750,12 @@ function bind() {
     // 进来时带的链接要先记下来：renderHome 会把层级重置、地址改写成 #/
     const wish = hashParts();
     // 地区数据按需加载（见 china-data-lite.js）：刚在欢迎页里敲完名字的，
-    // 多半在 focus 输入框时就已经下好了；没下好就在这里等一下再渲染，
+    // 多半在 focus 输入框时就已经下好了省/市目录；没下好就在这里等一下再渲染，
     // 绝不能拿空 PROVINCES 去 renderHome（会出现一张卡都没有的空网格）。
+    // 带着「市/景点」层级的链接进来时再多等一步完整景点表（loadSpots）。
     try {
       await ensureData();
+      if (needsSpots(wish)) await ensureSpots();
     } catch (e) {
       entering = false;
       toast('山河数据没加载下来，检查一下网络再点一次。', 4000);
@@ -3101,6 +3153,28 @@ function hashParts() {
     .map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
 }
 
+// 上次浏览位置是不是景点层（nr_last_nav 里有市名 = 当时在景点列表/详情）。
+function lastNavHasSpot() {
+  try {
+    const last = JSON.parse(localStorage.getItem('nr_last_nav') || 'null');
+    return !!(last && last.p && last.c);
+  } catch (e) { return false; }
+}
+
+// 这个地址（或没有地址时的「上次位置」）要落到景点层吗？
+// 只有景点层才需要完整景点表：一级（#/省）是城市网格、空地址落在全国/城市层，
+// 用省/市目录就够。三级地址要查景点名，二级地址是某市景点列表，都要 loadSpots。
+// 调用前 PROVINCES 必须已加载（ensureData 之后）。
+function needsSpots(parts) {
+  if (parts && parts.length) {
+    const p = PROVINCES.find(x => x.n === parts[0]);
+    if (!p) return lastNavHasSpot();      // 地址无效 → applyLocation 退回上次位置
+    if (parts.length === 1) return false;
+    return !!p.cities.find(x => x.n === parts[1]);
+  }
+  return lastNavHasSpot();
+}
+
 // parts 可显式传入：启动阶段 renderHome() 会把地址改写成 #/，
 // 调用方必须在它之前先把链接取下来，事后用这份快照定位。
 function applyLocation(parts = hashParts()) {
@@ -3147,6 +3221,17 @@ function onLocationChange() {
   const h = location.hash || '';
   if (h === lastLocHash) return;
   lastLocHash = h;
+  // 目标落在景点层但完整景点表还没下（浏览器后退到景点层、或手改地址到某市/
+  // 某景点）：先下完再路由。期间地址又变了（h 对不上）就作废，交给新的那次。
+  if (!spotsReady && needsSpots(hashParts())) {
+    ensureSpots().then(() => {
+      if ((location.hash || '') === h) applyRoute();
+    }).catch(() => {
+      if (lastLocHash === h) lastLocHash = '';
+      toast('景点数据没加载下来，检查一下网络再试。', 4000);
+    });
+    return;
+  }
   applyRoute();
 }
 function viewKey() {
@@ -3244,6 +3329,9 @@ async function boot() {
   if (!returning && !maybeDeep) { show('#gate'); startGateParticles(); return; }
   try {
     await ensureData();
+    // 上次停在景点层 / 三段式景点链接：落点要用到完整景点表，进站前先备好；
+    // 只停在全国/城市层就只用省/市目录（43KB），不白下 183KB 景点表。
+    if (needsSpots(startParts)) await ensureSpots();
   } catch (e) {
     // 数据没下来：对首次访客退回欢迎页，再点一次会重试（china-data-lite 失败不入缓存）
     show('#gate');

@@ -26,7 +26,8 @@ tools/
 ├── webp_core.py           WebP 变体公共骨架：card_webp / cover_webp / detail_webp 共用的裁白边、缩放/裁切、
 │                          逐级降质编码、320 小档路径与账本读写（SMALL_W/Q/SCHEME 只此一份；
 │                          巡检第 55 项禁止派生工具再抄一份编码骨架/常量）
-├── build-spot-index.mjs   从 js/china-data.js 生成景点/省市索引
+├── build-spot-index.mjs   从 js/china-data.js 生成景点/省市索引 + 省/市目录 js/spot-index.js
+│                          （--check 只校验不写盘；巡检第 61 项会替你跑）
 ├── fetch_descriptions.py  抓简介（景点 + 省市）→ spot-desc-db.js（省市词条只留缓存）
 │                          （导出后自动重跑 shard_desc.py；region 只导出省份条目）
 ├── shard_desc.py         简介库一省一片（34 片）→ js/spot-desc-shard-*.js（列表/详情只下本省那一片；骨架见 shard_common.py）
@@ -174,7 +175,7 @@ node tools/e2e_check.mjs           # 283/283 才提交（需先起服务与浏�
 
 ```bash
 # 0) 重建索引（改了 js/data/*.js 之后跑）
-node tools/build-spot-index.mjs
+node tools/build-spot-index.mjs            # 同时重生成 js/spot-index.js（省/市目录）
 
 # 1) 补简介（会跳过已有的，只抓缺失的；断点续跑）
 python tools/fetch_descriptions.py --spots 100      # 本轮最多补 100 个景点

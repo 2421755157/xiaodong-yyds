@@ -2013,19 +2013,34 @@ await test('百科缓存回填：错挂对象的简介换回景区本身，缺�
 });
 
 // ── 地区数据按需加载（js/china-data-lite.js）──
-// 欢迎页不再静态拉 9 个 js/data/*.js；lite 版加载完必须和完整版一模一样，
+// 欢迎页不再静态拉 9 个 js/data/*.js；进站先只下省/市目录（js/spot-index.js），
+// 点进城市或搜索才下完整景点表。两步合起来必须和完整版一模一样，
 // 否则列表/搜索/详情会在不知不觉中少省少市少景点。
-await test('地区数据 lite 版：加载前为空，加载后与完整版逐条一致', async () => {
+await test('地区数据 lite 版：先只下省/市目录（不含景点），loadSpots 后与完整版逐条一致', async () => {
   const lite = await import('../js/china-data-lite.js');
   assert.equal(lite.PROVINCES.length, 0, '未加载前应为空数组（欢迎页不该预载）');
   assert.equal(lite.SPOT_TYPE, SPOT_TYPE, 'SPOT_TYPE 应引用同一张表');
   await lite.loadProvinces();
-  const shape = arr => arr.map(p => [p.n, p.c, p.cap, p.cover, p.desc,
-    p.cities.map(c => [c.n, c.desc, c.cover, c.spots.map(s => [s.n, s.t, s.d])])]);
   assert.equal(lite.PROVINCES.length, 34);
-  assert.deepEqual(shape(lite.PROVINCES), shape(PROVINCES), 'lite 与完整版数据不一致');
+  assert.equal(lite.spotsLoaded(), false, '目录阶段不该已加载景点表');
+  // 目录阶段：省/市卡片字段与完整版一致，每市景点数（.length）正确
+  const meta = arr => arr.map(p => [p.n, p.c, p.cap, p.cover, p.desc,
+    p.cities.map(c => [c.n, c.desc, c.cover, c.spots.length])]);
+  assert.deepEqual(meta(lite.PROVINCES), meta(PROVINCES), '省/市目录与完整版不一致');
+  const bj = lite.PROVINCES.find(p => p.n === '北京');
+  assert.equal(bj.cities[0].spots.filter(Boolean).length, 0, '目录阶段不应带景点对象（省/市层用不到）');
   let cities = 0, spots = 0;
   for (const p of PROVINCES) { cities += p.cities.length; for (const c of p.cities) spots += c.spots.length; }
+  assert.deepEqual(lite.stats(), { provinces: PROVINCES.length, cities, spots });
+  // 第二步：loadSpots 原地填入，nav 持有的省/市对象引用必须保持不变
+  const provRef = bj, cityRef = bj.cities[0];
+  await lite.loadSpots();
+  assert.equal(lite.spotsLoaded(), true);
+  assert.equal(lite.PROVINCES.find(p => p.n === '北京'), provRef, '骨架省份对象引用应保持不变');
+  assert.equal(provRef.cities[0], cityRef, '骨架城市对象引用应保持不变');
+  const shape = arr => arr.map(p => [p.n, p.c, p.cap, p.cover, p.desc,
+    p.cities.map(c => [c.n, c.desc, c.cover, c.spots.map(s => [s.n, s.t, s.d])])]);
+  assert.deepEqual(shape(lite.PROVINCES), shape(PROVINCES), 'lite 与完整版数据不一致');
   assert.deepEqual(lite.stats(), { provinces: PROVINCES.length, cities, spots });
 });
 
@@ -2036,6 +2051,32 @@ await test('地区数据 lite 版：并发调用共用一次加载，重复调�
   assert.equal(b, lite.PROVINCES);
   await lite.loadProvinces();
   assert.equal(lite.PROVINCES.length, 34, '重复 loadProvinces 不应把省份追加两遍');
+  const before = lite.PROVINCES.find(p => p.n === '北京').cities[0].spots.length;
+  await Promise.all([lite.loadSpots(), lite.loadSpots()]);
+  const after = lite.PROVINCES.find(p => p.n === '北京').cities[0].spots.length;
+  assert.equal(after, before, '重复 loadSpots 不应把景点填两遍');
+});
+
+await test('省/市目录 js/spot-index.js：只带数量不带景点，省数/市数/景点数与完整版一致', async () => {
+  const idx = (await import('../js/spot-index.js')).REGION_INDEX;
+  assert.equal(idx.length, PROVINCES.length);
+  let cities = 0, spots = 0;
+  for (let i = 0; i < idx.length; i++) {
+    const p = PROVINCES[i];
+    assert.equal(idx[i].n, p.n);
+    assert.equal(idx[i].cities.length, p.cities.length);
+    for (let j = 0; j < p.cities.length; j++) {
+      const c = idx[i].cities[j];
+      assert.equal(typeof c.spots, 'number', '每市只存景点数（整数），不存景点对象：' + c.n);
+      assert.equal(c.spots, p.cities[j].spots.length, c.n + ' 景点数');
+      assert.equal(c.n, p.cities[j].n);
+      assert.equal(c.desc, p.cities[j].desc);
+      assert.equal(c.cover, p.cities[j].cover);
+      cities++; spots += c.spots;
+    }
+  }
+  assert.equal(cities, PROVINCES.reduce((a, p) => a + p.cities.length, 0));
+  assert.equal(spots, PROVINCES.reduce((a, p) => a + p.cities.reduce((b, c) => b + c.spots.length, 0), 0));
 });
 
 // ─────────────────────────── 汇总 ───────────────────────────

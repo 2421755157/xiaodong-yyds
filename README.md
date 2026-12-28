@@ -410,7 +410,8 @@
 | `three.module.min.js` + 后期处理 addons | 169 KB | 打开景点详情时开始下（3D 入口只在那里）；主页不预下 |
 | `spot-img-shard-*.js`（1888 处景点主图，一省一片共 34 片） | ≤2.6 KB/片（中位 1.5 KB） | 进入「城市层」时空闲预热**本省那一片**（下一层景点列表要用它画主图）；省网格一个字节都不下，不再整库下 36 KB |
 | `app.js` | 46 KB | 首屏 |
-| 省市数据 `js/data/*.js`（9 个，183 KB raw） | 45 KB | **不进首屏**：聚焦称呼输入框时后台预取；点「出门夜游」时还没到就等它就绪再进站（`js/china-data-lite.js`） |
+| 省/市目录 `js/spot-index.js`（34 省 354 市，43 KB raw，`tools/build-spot-index.mjs` 生成） | 9 KB | **不进首屏**：聚焦称呼输入框时后台预取；进站到省/城市网格只下它（`loadProvinces()`） |
+| 完整景点表 `js/data/*.js`（9 个，183 KB raw） | 45 KB | **进站、进城市网格都不下**：点进某座城市（`loadSpots()`）、聚焦搜索框或开始搜索时才加载；带市/景点层级的链接进站前先备好（`js/china-data-lite.js`） |
 | 其余首屏模块 | 50 KB | 首屏 |
 | `styles/main.css` | 11 KB | 首屏 |
 | `scenes-meta.js`（场景映射/时辰/种子） | 1.7 KB | 首屏（零依赖纯数据） |
@@ -430,6 +431,22 @@
 景点分享链接启动时先等数据再到齐渲染（与原先静态依赖的时序等价）。
 Node 工具与单测仍走 `china-data.js` 同步完整版（同一批数据文件），
 单测比对 lite 与完整版逐条一致；巡检第 59 项守「首屏链路不得静态引 data/ 或完整版」。
+
+**再细一层（2026-12-28）：省市目录与完整景点表分开下**。省/城市网格只用到省、市两级
+卡片字段（名称、封面渐变、省会、一句话简介、每市景点数），用不到 1888 处景点的条目
+（景点条目占 9 个 `js/data/*.js` 近四成体积）。`tools/build-spot-index.mjs` 从同一份
+数据生成轻量目录 `js/spot-index.js`（34 省 354 市，只有字段与计数，43 KB raw / 9 KB gzip）：
+- `loadProvinces()` 只动态 import 这个目录，建出省/市骨架（`city.spots` 先放定长空数组，
+  省/市层只读 `.length` 显示「× 处」）；
+- `loadSpots()` 才 import 9 个 `js/data/*.js`，把景点数组**原地**填回骨架
+  （`sc.spots = fc.spots`，省/市骨架对象引用不变，外层已存的引用不用换）；
+- 触发时机：点进某座城市、聚焦搜索框/开始搜索、或带市/景点层级的链接进站；
+  停在省网格或城市网格时一个 `js/data/*.js` 都不请求（进站少下 36 KB gzip，城市网格同样）。
+
+巡检第 61 项守目录：逐省逐市数量与 `data/spots_uniq.json` 完全一致、`--check` 能抓出
+「改了 `js/data/*.js` 没重跑生成器」，且 `china-data-lite.js` 的 `loadProvinces` 段
+不得出现 `./data/`。E2E 第 21 节守四条路径（进省网格 / 进城市网格不下景点表，
+点进城市与停在省网格直接搜索才下并正常出结果）。
 
 **卡片封面**（图片，不计入上表）：省卡与城市卡在 2x 屏只占 560~600 设备像素，却一直
 直接引用 720~800 宽的 JPEG 原图（城市封面干脆复用景点 800px 主图）。现在统一
@@ -540,7 +557,7 @@ Node 工具与单测仍走 `china-data.js` 同步完整版（同一批数据文�
 
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
-node tools/unit_test.mjs          # 单元测试：纯函数 161 项（无需浏览器）
+node tools/unit_test.mjs          # 单元测试：纯函数 162 项（无需浏览器）
 node tools/e2e_check.mjs          # 端到端：真实浏览器跑 298 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
@@ -592,7 +609,7 @@ XSS 转义、图片去重，以及**按需加载后的「未就绪」状态**—
 （省市文案是手写的一句话，不进管线；维基省市词条只留在 `data/region_db.json`）：
 
 ```bash
-node tools/build-spot-index.mjs            # 重建景点/省市索引
+node tools/build-spot-index.mjs            # 重建景点/省市索引 + 省/市目录 js/spot-index.js（--check 只校验）
 python tools/fetch_baike_api.py --all      # ★ 主通道：百科 openapi 摘要 + 图搜照片（无浏览器）
 python tools/download_baike_img.py         # 把图片下载到 img/baike/ 并压到 800px（同源托管）
 python tools/upgrade_small_images.py       # 早期 360 缩略图（400px）按百科原图重制成 800px
@@ -657,7 +674,8 @@ node   tools/fetch_baike.mjs --all           # 百科 HTML 通道（需无头浏
 │   ├── roam.js         # 第一人称控制器（WASD + 触摸）
 │   ├── scenes.js       # 程序化 3D 场景生成（按需加载）
 │   ├── china-data.js   # 全国省市景点数据（同步完整版，Node 工具 / 单测用）
-│   ├── china-data-lite.js # 浏览器入口：PROVINCES 先空数组，loadProvinces() 动态 import 9 个 js/data/*.js
+│   ├── china-data-lite.js # 浏览器入口：loadProvinces() 只下省/市目录（spot-index.js）建骨架，loadSpots() 才下 9 个 js/data/*.js 原地填景点
+│   ├── spot-index.js   # 省/市目录（34 省 354 市，只有卡片字段与每市景点数；build-spot-index.mjs 生成）
 │   ├── spot-types.js   # 景点类型表（零依赖，首屏模块只引它）
 │   ├── mood.js         # SBTI 情绪分析 + Canvas 卡片
 │   ├── lexicon.js      # 文案词库（签文、判词、热梗）

@@ -322,9 +322,11 @@ function check(name, ok, detail = '') {
       { urlPattern: '*coords-shard-*', requestStage: 'Request' },
       // 图集第 2/3 格的 360 图床外链：只在「小档取不到退回 720」那条用例里掐断一次。
       { urlPattern: '*qhimgs*.com/dr/*', requestStage: 'Request' },
-      // 地区数据（9 个 js/data/*.js）：只在「欢迎页不等地区数据」那条用例里扣住，
-      // 验证停在欢迎页不发请求、聚焦才开始下、进站遇慢网不渲染空网格。
+      // 地区数据（9 个 js/data/*.js）与省/市目录（js/spot-index.js）：只在
+      // 「欢迎页不等地区数据」那条用例里扣住，验证停在欢迎页不发请求、聚焦才下目录、
+      // 进站遇慢网不渲染空网格。目录先到就能渲染省市两级，景点表单独记数。
       { urlPattern: '*js/data/*', requestStage: 'Request' },
+      { urlPattern: '*js/spot-index.js', requestStage: 'Request' },
     ],
   });
   let longBlockIdx = null;   // 要掐断的分片号（掐一次后自动清空）
@@ -363,11 +365,13 @@ function check(name, ok, detail = '') {
   // 360 图床外链：cdnFailOnce 掐断一次小档（非 720 档），验证退回 720 不留空框。
   let cdnFailOnce = false;
   let cdnFailHits = 0;
-  // 地区数据（9 个 js/data/*.js，183KB）：dataHold 期间把请求扣在 Fetch 里不放行。
-  // 默认全放行，只在「欢迎页不等地区数据」那条用例里打开。
+  // 地区数据（9 个 js/data/*.js，183KB）+ 省/市目录（js/spot-index.js，43KB）：
+  // dataHold 期间把这两类请求都扣在 Fetch 里不放行，默认全放行。
   let dataHold = false;
   const dataHeld = [];
-  let dataReqSeen = 0;
+  let dataReqSeen = 0;      // 两类合计
+  let dataFileReqSeen = 0;  // 仅 js/data/*.js（完整景点表）
+  let indexReqSeen = 0;     // 仅 js/spot-index.js（省/市目录）
   cdp.onFetch = async (params) => {
     try {
       const url = params.request.url || '';
@@ -384,8 +388,10 @@ function check(name, ok, detail = '') {
         await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
         return;
       }
-      if (/\/js\/data\/[a-z]+\.js/.test(url)) {
+      if (/\/js\/data\/[a-z]+\.js/.test(url) || /\/js\/spot-index\.js(\?|$)/.test(url)) {
+        const isIndex = /\/js\/spot-index\.js/.test(url);
         dataReqSeen++;
+        if (isIndex) indexReqSeen++; else dataFileReqSeen++;
         if (dataHold) { dataHeld.push(params.requestId); return; }
         await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
         return;
@@ -2878,15 +2884,16 @@ function check(name, ok, detail = '') {
       && /。$/.test(regInfo.desc) && !/简称|中华人民共和国/.test(regInfo.desc),
     regInfo.desc.length + ' 字：' + regInfo.desc.slice(0, 24));
 
-  // 10d) 欢迎页不再等地区数据（9 个 js/data/*.js，183KB raw / 46KB gzip）
-  //      这些文件以前是 app.js → china-data.js 的静态依赖，欢迎页的输入框要等它们
-  //      全下完、解析完才可用。现在先显示欢迎页，聚焦输入框就开始后台下，
-  //      真点「出门夜游」时数据还没到就等一下（绝不能拿空数组渲染出 0 张卡的空网格）。
-  //      把数据请求扣在 Fetch 拦截里，逐条验证：空闲不发 / 聚焦才下 / 进站会等 / 放行即出。
+  // 10d) 欢迎页不等地区数据，进站先只下省/市目录（js/spot-index.js 43KB），
+  //      9 个 js/data/*.js（183KB raw / 46KB gzip 的完整景点表）等点进某市或搜索再下。
+  //      把目录与景点表请求都扣在 Fetch 拦截里，逐条验证：空闲不发 / 聚焦只下目录 /
+  //      目录没到进站会等 / 放行即出 34 张省卡且景点表一个文件都没动。
   await cdp.eval('localStorage.clear()');
   dataHold = true;
   dataHeld.length = 0;
   const dataSeenBefore = dataReqSeen;
+  const idxSeenBefore = indexReqSeen;
+  const dfSeenBefore = dataFileReqSeen;
   await cdp.navigate(BASE);
   await sleep(1200);
   const gateIdle = JSON.parse(await cdp.eval(`(() => {
@@ -2896,19 +2903,20 @@ function check(name, ok, detail = '') {
       home: !document.getElementById('home').hidden,
       cards: document.querySelectorAll('.spot-card').length,
       dataReq: rs.filter(r => /\\/js\\/data\\/[a-z]+\\.js/.test(r.name)).length,
+      idxReq: rs.filter(r => /\\/js\\/spot-index\\.js/.test(r.name)).length,
     });
   })()`));
   const dataIdleReqs = dataReqSeen - dataSeenBefore;
-  check('欢迎页空闲时不请求地区数据（9 个 js/data 一个都不发）',
+  check('欢迎页空闲时不请求地区数据（省/市目录与 9 个 js/data 一个都不发）',
     gateIdle.gate && !gateIdle.home && gateIdle.cards === 0
-      && gateIdle.dataReq === 0 && dataIdleReqs === 0,
-    `欢迎页=${gateIdle.gate} 发出=${dataIdleReqs} 完成=${gateIdle.dataReq}`);
+      && gateIdle.dataReq === 0 && gateIdle.idxReq === 0 && dataIdleReqs === 0,
+    `欢迎页=${gateIdle.gate} 发出=${dataIdleReqs} 完成=${gateIdle.dataReq}+${gateIdle.idxReq}`);
 
   await cdp.eval("document.getElementById('gate-name').focus()");
   const dataPre = await waitFor(() => dataHeld.length >= 1, 8000);
-  check('聚焦称呼输入框就开始后台下地区数据（不用等点按钮）',
-    dataPre === true,
-    '被扣住 ' + dataHeld.length + ' 个数据文件');
+  check('聚焦称呼输入框就只后台下省/市目录（不用等点按钮，也不下景点表）',
+    dataPre === true && indexReqSeen - idxSeenBefore >= 1 && dataFileReqSeen === dfSeenBefore,
+    `被扣住 ${dataHeld.length} 个，目录 ${indexReqSeen - idxSeenBefore} 个，景点表 ${dataFileReqSeen - dfSeenBefore} 个`);
 
   await cdp.eval(`document.getElementById('gate-name').value = '测试员';
     document.getElementById('gate-enter').click();`);
@@ -2939,6 +2947,25 @@ function check(name, ok, detail = '') {
   check('放行地区数据后照常进站（34 张省卡就位）',
     !!enteredRaw && enteredRaw.cards === 34 && enteredRaw.first === '北京' && enteredRaw.user === '测试员',
     enteredRaw ? `卡片=${enteredRaw.cards} 首卡=${enteredRaw.first} 称呼=${enteredRaw.user}` : '进站超时');
+  // 省网格只靠省/市目录渲染：34 张卡、卡片上的「N 市」「每市景点数」都要对，
+  // 但 9 个 js/data/*.js 一个都不该被请求（那是点进某市/搜索才用的 183KB 景点表）
+  await sleep(800);
+  const provOnly = JSON.parse(await cdp.eval(`(() => {
+    const cards = [...document.querySelectorAll('#spot-grid .spot-card')];
+    const meta = cards.map(c => (c.querySelector('.spot-meta b') || {}).textContent || '');
+    const rs = performance.getEntriesByType('resource');
+    return JSON.stringify({
+      cards: cards.length,
+      withCities: meta.filter(t => /^\\d+$/.test(t)).length,
+      dataReq: rs.filter(r => /\\/js\\/data\\/[a-z]+\\.js/.test(r.name)).length,
+      idxReq: rs.filter(r => /\\/js\\/spot-index\\.js/.test(r.name)).length,
+    });
+  })()`));
+  check('省网格只用省/市目录渲染（34 张省卡齐全，不下 183KB 景点表）',
+    provOnly.cards === 34 && provOnly.withCities === 34
+      && provOnly.dataReq === 0 && provOnly.idxReq >= 1 && dataFileReqSeen === dfSeenBefore,
+    `省卡=${provOnly.cards} 市数=${provOnly.withCities} 目录=${provOnly.idxReq} 次，`
+      + `景点表请求=${provOnly.dataReq}（网络层 ${dataFileReqSeen - dfSeenBefore}）`);
 
   // 11) 说明性文字对比度
   //     三级灰 --ink-faint 是给「还没有足迹」这类说明文字用的，13px 属于小字，
@@ -4157,7 +4184,9 @@ function check(name, ok, detail = '') {
       const p = c.querySelector('.spot-body p');
       return JSON.stringify({ ok: true, text: ((p || {}).textContent || '').trim() });
     })()`));
-    return o.ok ? o : null;
+    // 卡片先用手写一句话占位，本省简介分片到了才换成词条原文：等真简介出现再判
+    // （分片永远不到时 fallback 不含「千山」→ 超时照旧判红）
+    return (o.ok && /千山/.test(o.text)) ? o : null;
   }, 15000);
   check('景点简介讲的是这处风景，不是同名的行政区（千山不再写「市辖区」）',
     !!qsCard && !/市辖区|下辖的一个/.test(qsCard.text) && /千山/.test(qsCard.text),
@@ -4204,7 +4233,8 @@ function check(name, ok, detail = '') {
       const p = c.querySelector('.spot-body p');
       return JSON.stringify({ ok: true, text: ((p || {}).textContent || '').trim() });
     })()`));
-    return o.ok ? o : null;
+    // 同上：等本省简介分片把真词条换上来（fallback 的通用套话不含「鸟巢」→ 超时判红）
+    return (o.ok && /鸟巢|国家体育场/.test(o.text)) ? o : null;
   }, 15000);
   check('俗称景点补上了真简介（鸟巢水立方不再显示通用套话）',
     !!aliasCard && /鸟巢|国家体育场/.test(aliasCard.text)
@@ -4787,6 +4817,10 @@ function check(name, ok, detail = '') {
     + '/' + encodeURIComponent('南京'));
   await waitFor(async () => (await cdp.eval(
     "document.querySelectorAll('.spot-card .spot-cover img[src]').length")) >= 10, 10000);
+  // currentSrc 要等浏览器真的开始取图（按 srcset 选完档）才有值：刚插完 src 就量
+  // 会读到 0/N（1x 档还没选），等至少 10 张已开始加载再取快照
+  await waitFor(async () => (await cdp.eval(
+    "[...document.querySelectorAll('.spot-card .spot-cover img')].filter(i => i.currentSrc).length")) >= 10, 12000);
   const spotCardBudget = JSON.parse(await cdp.eval(`(async () => {
     const imgs = [...document.querySelectorAll('.spot-card .spot-cover img')];
     const srcs = [...new Set(imgs.map(i => i.getAttribute('src')).filter(Boolean))];
@@ -4907,9 +4941,13 @@ function check(name, ok, detail = '') {
   // 19c-1a3) 图集第 2/3 格是 360 图床热链（/dr/720_720_/，抽样中位 67KB、最大 127KB），
   //          可格子只有 215 CSS px 宽。现在写 240/360/480/720 四档 srcset 让浏览器
   //          按屏挑（1x 桌面取 240 档，中位 12KB），灯箱仍按 data-full 取 720 档原图。
+  // 图集库分片到货前第 2/3 格是 data: 占位图（同样 complete 且 naturalWidth>0），
+  // 必须等 currentSrc 变成真实 http(s) 图（分片到货 rebuildGallery 之后）再取样，
+  // 否则量到的是占位图（currentSrc 是 data: URI，看不出档位）。
   const galExtraRaw = await waitFor(() => cdp.eval(`(() => {
     const imgs = [...document.querySelectorAll('#intro-gallery figure img')].slice(1);
-    if (imgs.length < 2 || !imgs.every(i => i.complete && i.naturalWidth > 0)) return '';
+    if (imgs.length < 2 || !imgs.every(i => i.complete && i.naturalWidth > 0
+      && /^https?:/.test(i.currentSrc || ''))) return '';
     return JSON.stringify(imgs.map(i => ({ src: i.getAttribute('src') || '',
       cur: i.currentSrc || '', srcset: i.getAttribute('srcset') || '',
       sizes: i.getAttribute('sizes') || '', full: i.getAttribute('data-full') || '' })));
@@ -4939,7 +4977,8 @@ function check(name, ok, detail = '') {
     + encodeURIComponent('中山陵'));
   const gal2xRaw = await waitFor(() => cdp.eval(`(() => {
     const imgs = [...document.querySelectorAll('#intro-gallery figure img')].slice(1);
-    if (imgs.length < 2 || !imgs.every(i => i.complete && i.naturalWidth > 0)) return '';
+    if (imgs.length < 2 || !imgs.every(i => i.complete && i.naturalWidth > 0
+      && /^https?:/.test(i.currentSrc || ''))) return '';
     return JSON.stringify(imgs.map(i => i.currentSrc || ''));
   })()`), 15000);
   const gal2x = gal2xRaw ? JSON.parse(gal2xRaw) : [];
@@ -4957,7 +4996,8 @@ function check(name, ok, detail = '') {
     + encodeURIComponent('中山陵'));
   const galFbRaw = await waitFor(() => cdp.eval(`(() => {
     const imgs = [...document.querySelectorAll('#intro-gallery figure img')].slice(1);
-    if (imgs.length < 2 || !imgs.every(i => i.complete && i.naturalWidth > 0)) return '';
+    if (imgs.length < 2 || !imgs.every(i => i.complete && i.naturalWidth > 0
+      && /^https?:/.test(i.currentSrc || ''))) return '';
     return JSON.stringify(imgs.map(i => ({ cur: i.currentSrc || '',
       srcset: i.getAttribute('srcset') || '' })));
   })()`), 15000);
@@ -4980,7 +5020,8 @@ function check(name, ok, detail = '') {
     const m = document.getElementById('intro-modal');
     if (!m || m.hidden) return '';
     const imgs = [...document.querySelectorAll('#intro-gallery figure img')].slice(1);
-    if (imgs.length < 2 || !imgs.every(i => i.complete && i.naturalWidth > 0)) return '';
+    if (imgs.length < 2 || !imgs.every(i => i.complete && i.naturalWidth > 0
+      && /^https?:/.test(i.currentSrc || ''))) return '';
     return JSON.stringify(imgs.map(i => ({ src: i.getAttribute('src') || '',
       cur: i.currentSrc || '', srcset: i.getAttribute('srcset') || '',
       full: i.getAttribute('data-full') || '', nw: i.naturalWidth })));
@@ -5333,6 +5374,141 @@ function check(name, ok, detail = '') {
   check('输入法定稿后照常出搜索结果',
     !!sd && sd.show && sd.n > 0 && sd.val === '西湖',
     sd ? `结果 ${sd.n} 条，值=${sd.val}，${sd.head}` : '定稿后未出结果');
+
+  // 21) 地区数据按层加载：省/市网格只用省/市目录（js/spot-index.js 43KB），
+  //     完整景点表（9 个 js/data/*.js 183KB）等真点进某市、或开始搜索才下。
+  //     验三条路径：进省网格不下景点表 → 进城市网格也不下 → 点进城市才下并出景点卡；
+  //     另验停在省网格直接搜索也会自动把景点表拉下来出结果。
+  await cdp.eval('localStorage.clear(); sessionStorage.clear();');
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?e2e=' + Date.now());
+  const gate21 = await waitFor(() => cdp.eval(
+    "!document.getElementById('gate').hidden && document.getElementById('home').hidden"), 8000);
+  // 上一页还在飞的异步 renderNav 可能晚于上面的 clear 才把 nr_last_nav 写回
+  // （它带市名时 tryEnter 会当成「回到景点层」直接预取 9 个 js/data）；
+  // 新文档加载完再清一次，保证真是无历史的新访客。
+  await cdp.eval('localStorage.clear(); sessionStorage.clear();');
+  await cdp.eval(`document.getElementById('gate-name').focus();
+    document.getElementById('gate-name').value = '测试员';
+    document.getElementById('gate-enter').click();`);
+  const provStageRaw21 = await waitFor(async () => {
+    const raw = await cdp.eval(`(() => {
+      const h = document.getElementById('home');
+      if (!h || h.hidden) return '';
+      const cards = document.querySelectorAll('#spot-grid .spot-card');
+      if (cards.length !== 34) return '';
+      const rs = performance.getEntriesByType('resource');
+      return JSON.stringify({
+        cards: cards.length,
+        dataReq: rs.filter(r => /\\/js\\/data\\/[a-z]+\\.js/.test(r.name)).length,
+        idxReq: rs.filter(r => /\\/js\\/spot-index\\.js/.test(r.name)).length,
+      });
+    })()`);
+    return raw || null;
+  }, 12000);
+  const ps21 = provStageRaw21 ? JSON.parse(provStageRaw21) : null;
+  check('新访客进站到省网格：只下省/市目录，不下 9 个 js/data',
+    !!gate21 && !!ps21 && ps21.cards === 34 && ps21.idxReq >= 1 && ps21.dataReq === 0,
+    ps21 ? `省卡=${ps21.cards} 目录=${ps21.idxReq} 景点表=${ps21.dataReq}` : '未进站或省卡不足 34');
+
+  // 下钻到省（城市网格）：仍然只用目录（每市景点数来自目录）
+  await cdp.eval(`(() => {
+    const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+      .find(x => ((x.querySelector('h3') || {}).textContent || '') === '江苏');
+    if (c) c.click();
+  })()`);
+  const cityStageRaw21 = await waitFor(async () => {
+    const raw = await cdp.eval(`(() => {
+      const names = [...document.querySelectorAll('#spot-grid .spot-card h3')].map(x => x.textContent);
+      if (!names.includes('南京')) return '';
+      const rs = performance.getEntriesByType('resource');
+      const nanjing = [...document.querySelectorAll('#spot-grid .spot-card')]
+        .find(x => ((x.querySelector('h3') || {}).textContent || '') === '南京');
+      const meta = nanjing ? (nanjing.querySelector('.spot-meta b') || {}).textContent : '';
+      return JSON.stringify({
+        n: names.length,
+        meta,
+        dataReq: rs.filter(r => /\\/js\\/data\\/[a-z]+\\.js/.test(r.name)).length,
+      });
+    })()`);
+    return raw || null;
+  }, 10000);
+  const cs21 = cityStageRaw21 ? JSON.parse(cityStageRaw21) : null;
+  check('进到城市网格仍不下景点表（每市景点数由目录提供）',
+    !!cs21 && cs21.n > 0 && /^\d+$/.test(cs21.meta || '') && cs21.dataReq === 0,
+    cs21 ? `城市卡=${cs21.n} 南京景点数=${cs21.meta} 景点表请求=${cs21.dataReq}` : '未进入城市网格');
+
+  // 点进南京（景点网格）：这一步才该下完整景点表，并正常渲染景点卡片
+  await cdp.eval(`(() => {
+    const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+      .find(x => ((x.querySelector('h3') || {}).textContent || '') === '南京');
+    if (c) c.click();
+  })()`);
+  const spotStageRaw21 = await waitFor(async () => {
+    const raw = await cdp.eval(`(() => {
+      const cards = [...document.querySelectorAll('#spot-grid .spot-card')];
+      const names = cards.map(c => ((c.querySelector('h3') || {}).textContent || ''));
+      if (!names.includes('中山陵')) return '';
+      const rs = performance.getEntriesByType('resource');
+      const data = new Set(rs.filter(r => /\\/js\\/data\\/[a-z]+\\.js/.test(r.name))
+        .map(r => r.name.split('/').pop()));
+      return JSON.stringify({
+        n: cards.length, data: data.size,
+        first: names[0] || '',
+        desc: ((cards[0].querySelector('p') || {}).textContent || '').length,
+      });
+    })()`);
+    return raw || null;
+  }, 15000);
+  const ss21 = spotStageRaw21 ? JSON.parse(spotStageRaw21) : null;
+  check('点进城市才加载完整景点表（9 个 js/data），景点卡片正常渲染',
+    !!ss21 && ss21.data === 9 && ss21.n > 0 && ss21.desc > 0,
+    ss21 ? `景点卡=${ss21.n} 首卡=${ss21.first} 景点表=${ss21.data} 份 首卡文案=${ss21.desc} 字`
+      : '未渲染出南京景点卡片（中山陵）');
+
+  // 停在省网格直接搜索：名称命中要景点表，搜索自己把它拉下来并出结果
+  await cdp.eval('localStorage.clear(); sessionStorage.clear();');
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?e2e=' + Date.now());
+  await waitFor(() => cdp.eval(
+    "!document.getElementById('gate').hidden && document.getElementById('home').hidden"), 8000);
+  // 同上：新文档里再清一次，避免上一页迟到的 renderNav 把 nr_last_nav 写回来
+  // （否则 tryEnter 会把这次进站当成回景点层，提前把 9 个 js/data 拉下来）。
+  await cdp.eval('localStorage.clear(); sessionStorage.clear();');
+  await cdp.eval(`document.getElementById('gate-name').value = '测试员';
+    document.getElementById('gate-enter').click();`);
+  await waitFor(() => cdp.eval(
+    "document.querySelectorAll('#spot-grid .spot-card').length === 34"), 12000);
+  const preSearch = JSON.parse(await cdp.eval(`(() => {
+    const rs = performance.getEntriesByType('resource');
+    return JSON.stringify({
+      dataReq: rs.filter(r => /\\/js\\/data\\/[a-z]+\\.js/.test(r.name)).length,
+    });
+  })()`));
+  // 不聚焦输入框（不走 focus 预取），直接点搜索按钮，验证 doSearch 自己会等景点表
+  await cdp.eval(`(() => {
+    const i = document.getElementById('search-input');
+    i.value = '故宫';
+    document.getElementById('search-btn').click();
+  })()`);
+  const searchStageRaw21 = await waitFor(async () => {
+    const raw = await cdp.eval(`(() => {
+      const items = [...document.querySelectorAll('#search-results.show .sr-item')];
+      if (!items.length) return '';
+      const rs = performance.getEntriesByType('resource');
+      const data = new Set(rs.filter(r => /\\/js\\/data\\/[a-z]+\\.js/.test(r.name))
+        .map(r => r.name.split('/').pop()));
+      return JSON.stringify({
+        n: items.length,
+        hasPalace: items.some(x => /故宫/.test(x.textContent || '')),
+        data: data.size,
+      });
+    })()`);
+    return raw || null;
+  }, 12000);
+  const qs21 = searchStageRaw21 ? JSON.parse(searchStageRaw21) : null;
+  check('停在省网格直接搜索：自动加载景点表并用名称命中出结果',
+    !!qs21 && qs21.n > 0 && qs21.hasPalace && qs21.data === 9 && preSearch.dataReq === 0,
+    qs21 ? `搜前景点表=${preSearch.dataReq}，搜后=${qs21.data} 份，结果 ${qs21.n} 条（含故宫=${qs21.hasPalace}）`
+      : '搜索未出结果');
 
   console.log('\n通过 ' + results.filter(r => r.ok).length + '/' + results.length);
   const failed = results.filter(r => !r.ok);
