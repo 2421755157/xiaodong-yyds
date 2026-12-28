@@ -51,7 +51,7 @@ export const HUANAN = [
       { n: '中山', desc: '伟人故里。', cover: 'linear-gradient(135deg,#3a5a4a,#6a8a7a)',
         spots: [
           { n: '孙中山故居', t: 'ruin', d: '翠亨村。' },
-          { n: '中山纪念堂', t: 'ruin', d: '纪念。' },
+          { n: '中山纪念堂', t: 'ruin', d: '中山石岐的孙中山纪念堂，建筑鸟瞰成「中」字。' },
           { n: '詹园', t: 'garden', d: '岭南。' },
           { n: '五桂山', t: 'mountain', d: '生态。' },
           { n: '岐江公园', t: 'park', d: '粤中造船厂。' },
@@ -166,7 +166,7 @@ export const HUANAN = [
           { n: '进贤门', t: 'ruin', d: '古城。' },
           { n: '黄满寨', t: 'water', d: '瀑布群。' },
           { n: '阳美', t: 'town', d: '玉都。' },
-          { n: '惠来海滨', t: 'coast', d: '客鸟尾。' },
+          { n: '惠来海滨', t: 'coast', d: '惠来海岸的滨海景区，客鸟尾石笋与沙滩相映成趣。' },
         ] },
       { n: '云浮', desc: '石都，禅宗。', cover: 'linear-gradient(135deg,#4a4a3a,#7a7a5a)',
         spots: [
@@ -212,7 +212,7 @@ export const HUANAN = [
           { n: '马鞍山', t: 'mountain', d: '观柳州。' },
           { n: '龙潭', t: 'park', d: '喀斯特。' },
           { n: '三江侗寨', t: 'town', d: '程阳风雨桥。' },
-          { n: '融水', t: 'town', d: '苗族。' },
+          { n: '融水', t: 'town', d: '柳州融水苗族自治县，苗寨、坡会与山水风光浓郁。' },
         ] },
       { n: '梧州', desc: '百年商埠，骑楼。', cover: 'linear-gradient(135deg,#4a4a3a,#7a7a5a)',
         spots: [
@@ -224,9 +224,9 @@ export const HUANAN = [
         ] },
       { n: '玉林', desc: '岭南美玉。', cover: 'linear-gradient(135deg,#3a5a3a,#6a8a6a)',
         spots: [
-          { n: '都峤山', t: 'mountain', d: '丹霞。' },
+          { n: '都峤山', t: 'mountain', d: '容县都峤山，道教名山，以丹霞地貌与洞穴闻名。' },
           { n: '真武阁', t: 'ruin', d: '容县，四大名楼。' },
-          { n: '鹿峰园', t: 'park', d: '5A。' },
+          { n: '鹿峰园', t: 'park', d: '兴业县鹿峰山景区，龙泉洞溶洞与石林公园闻名。' },
           { n: '大容山', t: 'mountain', d: '森林公园。' },
           { n: '谢鲁山庄', t: 'garden', d: '岭南。' },
         ] },
@@ -243,7 +243,7 @@ export const HUANAN = [
           { n: '巴马', t: 'town', d: '长寿之乡。' },
           { n: '百魔洞', t: 'cave', d: '磁疗。' },
           { n: '水晶宫', t: 'mountain', d: '溶洞。' },
-          { n: '凤山', t: 'mountain', d: '世界地质公园。' },
+          { n: '凤山', t: 'mountain', d: '河池凤山世界地质公园，喀斯特峰丛、天坑与溶洞密布。' },
           { n: '七百弄', t: 'mountain', d: '喀斯特。' },
         ] },
       { n: '崇左', desc: '德天瀑布，花山。', cover: 'linear-gradient(135deg,#3a5a3a,#6a8a6a)',
@@ -260,7 +260,7 @@ export const HUANAN = [
           { n: '金滩', t: 'coast', d: '京族三岛。' },
           { n: '东兴', t: 'town', d: '中越口岸。' },
           { n: '十万大山', t: 'forest', d: '森林公园。' },
-          { n: '火山岛', t: 'island', d: '怪石滩。' },
+          { n: '火山岛', t: 'island', d: '防城港港口区海域的火山岩海岛，岩礁与蚝排成景。' },
         ] },
       { n: '钦州', desc: '坭兴陶，三娘湾。', cover: 'linear-gradient(135deg,#2a5a6a,#5a8a9a)',
         spots: [
@@ -371,7 +371,7 @@ export const HUANAN = [
           { n: '槟榔谷', t: 'town', d: '黎苗文化。' },
           { n: '七仙岭', t: 'mountain', d: '温泉。' },
           { n: '神玉岛', t: 'water', d: '湖。' },
-          { n: '布隆赛', t: 'town', d: '乡村。' },
+          { n: '布隆赛', t: 'town', d: '保亭三道镇的黎族乡村度假区，田园民宿与农事体验。' },
         ] },
       { n: '陵水', desc: '猴岛，清水湾。', cover: 'linear-gradient(135deg,#2a6a9a,#5a8aca)',
         spots: [

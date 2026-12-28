@@ -175,7 +175,7 @@ export const HUAZHONG = [
         spots: [
           { n: '神农顶', t: 'mountain', d: '华中第一峰。' },
           { n: '大九湖', t: 'water', d: '高山湿地。' },
-          { n: '天生桥', t: 'mountain', d: '瀑布。' },
+          { n: '天生桥', t: 'mountain', d: '神农架的天然石桥与飞瀑，穿行林间清凉宜人。' },
           { n: '官门山', t: 'forest', d: '生态馆。' },
           { n: '天燕', t: 'mountain', d: '燕子洞彩虹桥。' },
         ] },
@@ -207,7 +207,7 @@ export const HUAZHONG = [
         spots: [
           { n: '明显陵', t: 'ruin', d: '世界遗产，明嘉靖父母陵。' },
           { n: '漳河', t: 'water', d: '水库。' },
-          { n: '莫愁村', t: 'town', d: '民俗。' },
+          { n: '莫愁村', t: 'town', d: '钟祥莫愁湖畔的民俗村，楚风市井与老街小吃汇聚。' },
           { n: '黄仙洞', t: 'cave', d: '溶洞。' },
           { n: '太子山', t: 'forest', d: '生态。' },
         ] },

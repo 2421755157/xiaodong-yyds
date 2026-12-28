@@ -287,7 +287,7 @@ export const HUADONG = [
       { n: '淮北', desc: '相城。', cover: 'linear-gradient(135deg,#3a3a3a,#6a6a6a)',
         spots: [
           { n: '相山', t: 'mountain', d: '城市山。' },
-          { n: '南湖', t: 'water', d: '湿地。' },
+          { n: '南湖', t: 'water', d: '采煤塌陷区治理而成的城市湿地公园，湖岸栈道环绕。' },
           { n: '隋唐运河古镇', t: 'town', d: '复原。' },
           { n: '临涣古镇', t: 'town', d: '茶馆。' },
           { n: '双堆集', t: 'ruin', d: '淮海战役。' },
@@ -420,7 +420,7 @@ export const HUADONG = [
         ] },
       { n: '宁德', desc: '畲族，霞滩。', cover: 'linear-gradient(135deg,#3a5a4a,#6a8a7a)',
         spots: [
-          { n: '霞浦', t: 'coast', d: '滩涂摄影圣地。' },
+          { n: '霞浦', t: 'coast', d: '中国著名的滩涂摄影地，海带紫菜养殖排竿成景。' },
           { n: '太姥山', t: 'mountain', d: '海上仙都。' },
           { n: '白水洋', t: 'water', d: '浅水广场。' },
           { n: '鸳鸯溪', t: 'water', d: '猕猴。' },
@@ -484,7 +484,7 @@ export const HUADONG = [
           { n: '安源', t: 'ruin', d: '罢工。' },
           { n: '孽龙洞', t: 'cave', d: '溶洞。' },
           { n: '杨岐山', t: 'mountain', d: '普通寺。' },
-          { n: '麻山', t: 'park', d: '乡村。' },
+          { n: '麻山', t: 'park', d: '萍乡湘东区的麻山幸福村，葡萄采摘与乡村休闲闻名。' },
         ] },
       { n: '新余', desc: '仙女湖。', cover: 'linear-gradient(135deg,#3a4a5a,#6a7a8a)',
         spots: [
@@ -499,8 +499,8 @@ export const HUADONG = [
           { n: '龙虎山', t: 'mountain', d: '道教祖庭，丹霞悬棺。' },
           { n: '上清宫', t: 'temple', d: '张天师。' },
           { n: '泸溪河', t: 'water', d: '竹筏。' },
-          { n: '象鼻山', t: 'mountain', d: '丹霞。' },
-          { n: '天门山', t: 'mountain', d: '生态。' },
+          { n: '象鼻山', t: 'mountain', d: '龙虎山的丹霞奇峰，山形酷似巨象伸鼻饮水。' },
+          { n: '天门山', t: 'mountain', d: '龙虎山南部的丹霞山岳，林深谷幽，适合徒步。' },
         ] },
       { n: '赣州', desc: '宋城，客家。', cover: 'linear-gradient(135deg,#4a4a3a,#7a7a5a)',
         spots: [
@@ -562,7 +562,7 @@ export const HUADONG = [
           { n: '成山头', t: 'coast', d: '中国好望角。' },
           { n: '海驴岛', t: 'island', d: '海鸥。' },
           { n: '华夏城', t: 'park', d: '5A。' },
-          { n: '环海路', t: 'coast', d: '最美海岸。' },
+          { n: '环海路', t: 'coast', d: '威海沿岸的滨海观景路，串起海湾、沙滩与渔村。' },
         ] },
       { n: '泰安', desc: '五岳独尊，泰山。', cover: 'linear-gradient(135deg,#4a4a3a,#7a7a5a)',
         spots: [
@@ -688,7 +688,7 @@ export const HUADONG = [
           { n: '淡水', t: 'town', d: '渔人码头夕阳。' },
           { n: '九份老街', t: 'town', d: '山城。' },
           { n: '十分瀑布', t: 'water', d: '台湾尼加拉瓜。' },
-          { n: '乌来', t: 'mountain', d: '温泉瀑布。' },
+          { n: '乌来', t: 'mountain', d: '新北山区的温泉胜地，乌来瀑布与泰雅族部落闻名。' },
         ] },
       { n: '台中', desc: '文创，逢甲夜市。', cover: 'linear-gradient(135deg,#3a5a4a,#6a8a7a)',
         spots: [

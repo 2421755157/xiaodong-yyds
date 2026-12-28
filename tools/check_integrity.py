@@ -3356,6 +3356,69 @@ try:
 except Exception as e:
     problems.append('省/市目录校验失败（%s）' % e)
 
+# 62) 景点卡片兜底简介：没有词条简介的景点，js/data 里的手写 d 就是用户在卡片和
+#     详情页看到的全部说明。早期 d 多为 2~6 字关键词（「乡村。」「瀑布。」「5A。」），
+#     一旦该景点没有本地词条（52 处），页面上就只剩这几个字 —— 读起来像残缺数据。
+#     规则：凡是没有词条简介的景点，d 必须是一句完整的话（去掉句号 ≥10 字）；
+#     有词条简介的景点 d 只是降级兜底，不在此限。
+try:
+    def _parse_spots62():
+        out = {}
+        data_dir = os.path.join(JS, 'data')
+        for fn in sorted(os.listdir(data_dir)):
+            if not fn.endswith('.js'):
+                continue
+            prov = city = ''
+            for ln in io.open(os.path.join(data_dir, fn), encoding='utf-8'):
+                mp = re.search(r"\{ n: '([^']+)', c: '[^']+'", ln)
+                if mp and ', cap:' in ln:
+                    prov = mp.group(1)
+                    city = ''
+                    continue
+                mc = re.search(r"\{ n: '([^']+)', desc: '", ln)
+                if mc:
+                    city = mc.group(1)
+                    continue
+                for m in re.finditer(r"\{ n: '([^']+)', t: '([^']+)', d: '([^']*)' \}", ln):
+                    out[(prov, city, m.group(1))] = m.group(3)
+        return out
+
+    def _thin_desc62(spots, dmap, desc_db):
+        """无词条简介的景点里，兜底 d 不足 10 字（去掉句号）的清单。"""
+        cnt = {}
+        for s in spots:
+            cnt[s['name']] = cnt.get(s['name'], 0) + 1
+        dup = {n for n, c in cnt.items() if c > 1}
+        thin = []
+        for s in spots:
+            k = '%s|%s|%s' % (s.get('prov', ''), s.get('city', ''), s['name']) \
+                if s['name'] in dup else s['name']
+            if desc_db.get(k) or (s['name'] not in dup and desc_db.get(s['name'])):
+                continue
+            d = dmap.get((s.get('prov', ''), s.get('city', ''), s['name']))
+            if d is None or len(d.rstrip('。')) < 10:
+                thin.append((s['name'], d))
+        return thin
+
+    _d62_map = _parse_spots62()
+    _sp62 = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'), encoding='utf-8'))
+    if len(_d62_map) != len(_sp62):
+        problems.append('js/data 景点解析数 %d ≠ spots_uniq %d（兜底简介校验口径失效）'
+                        % (len(_d62_map), len(_sp62)))
+    _desc62 = js_obj(os.path.join(JS, 'spot-desc-db.js'), 'SPOT_DESC_DB')
+    _thin62 = _thin_desc62(_sp62, _d62_map, _desc62)
+    if _thin62:
+        problems.append('无词条景点的兜底简介不足 10 字 %d 处（如 %s）→ '
+                        '在 js/data/*.js 把 d 写成一句完整说明'
+                        % (len(_thin62), '、'.join('%s「%s」' % (n, d or '') for n, d in _thin62[:3])))
+    # 判据自检：合成一处无词条景点的短碎片 d，必须被判出来（防止规则静默失效）
+    _st62 = _thin_desc62([{'prov': '测', 'city': '试', 'name': '样例景点'}],
+                         {('测', '试', '样例景点'): '公园。'}, {})
+    if [x[0] for x in _st62] != ['样例景点']:
+        problems.append('兜底简介闸门自检失败（短碎片 d 未被判出）—— 闸门已失效')
+except Exception as e:
+    problems.append('兜底简介校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)
