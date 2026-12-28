@@ -170,6 +170,12 @@ input,textarea{font-family:inherit;color:var(--ink)}
 }
 .spot-meta b{color:var(--teal);font-weight:600}
 .spot-enter{font-size:12px;color:var(--gold);letter-spacing:2px}
+/* 点进城市要现下 183KB 景点表（gzip 45KB）时的加载态（见 app.js openCitySpots）：
+   卡片压暗、鼠标指针变进度、右侧「查看 →」由 JS 换成「加载中…」，不再点了没反应 */
+.spot-card.is-loading{cursor:progress;border-color:var(--gold-dim)}
+.spot-card.is-loading:hover,.spot-card.is-loading:focus-visible{transform:none}
+.spot-card.is-loading .spot-cover img{opacity:.55}
+.spot-card.is-loading .spot-enter{color:var(--ink-dim);letter-spacing:1px}
 
 .home-lower{display:grid;grid-template-columns:1fr;gap:22px}
 .panel{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:22px 24px}

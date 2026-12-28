@@ -446,7 +446,9 @@ Node 工具与单测仍走 `china-data.js` 同步完整版（同一批数据文�
 巡检第 61 项守目录：逐省逐市数量与 `data/spots_uniq.json` 完全一致、`--check` 能抓出
 「改了 `js/data/*.js` 没重跑生成器」，且 `china-data-lite.js` 的 `loadProvinces` 段
 不得出现 `./data/`。E2E 第 21 节守四条路径（进省网格 / 进城市网格不下景点表，
-点进城市与停在省网格直接搜索才下并正常出结果）。
+点进城市与停在省网格直接搜索才下并正常出结果），以及慢网点击路径：点城市后卡片
+立刻进加载态（`is-loading` + `aria-busy` + 「加载中…」+ `#nav-status` 播报）、
+加载中改点另一城以最后一次点击为准、整批失败后加载态清干净并可重试（新增 5 条，本节共 9 条）。
 
 **兜底简介要是一句完整的话**（巡检第 62 项）。没有本地词条简介的景点（52 处），
 卡片与详情页显示的全部说明就是 `js/data/*.js` 里的手写 `d`。早期 `d` 多是 2~7 字的关键词
@@ -565,7 +567,7 @@ Node 工具与单测仍走 `china-data.js` 同步完整版（同一批数据文�
 ```bash
 python tools/check_integrity.py   # 静态检查：DOM id / import 路径 / 导出名 / 表单可读名字
 node tools/unit_test.mjs          # 单元测试：纯函数 162 项（无需浏览器）
-node tools/e2e_check.mjs          # 端到端：真实浏览器跑 298 项交互断言
+node tools/e2e_check.mjs          # 端到端：真实浏览器跑 308 项交互断言
 npx eslint js/ tools/ -c eslint.config.mjs   # 代码风格与潜在缺陷
 ```
 

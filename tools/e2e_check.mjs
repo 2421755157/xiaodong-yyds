@@ -372,6 +372,9 @@ function check(name, ok, detail = '') {
   let dataReqSeen = 0;      // 两类合计
   let dataFileReqSeen = 0;  // 仅 js/data/*.js（完整景点表）
   let indexReqSeen = 0;     // 仅 js/spot-index.js（省/市目录）
+  // 只用于「点进城市时景点表整批失败」用例：9 个 js/data 全部判失败，验证加载态清干净、可重试。
+  let dataFail = false;
+  let dataFailHits = 0;
   cdp.onFetch = async (params) => {
     try {
       const url = params.request.url || '';
@@ -392,6 +395,13 @@ function check(name, ok, detail = '') {
         const isIndex = /\/js\/spot-index\.js/.test(url);
         dataReqSeen++;
         if (isIndex) indexReqSeen++; else dataFileReqSeen++;
+        if (!isIndex && dataFail) {
+          dataFailHits++;
+          await cdp.send('Fetch.failRequest', {
+            requestId: params.requestId, errorReason: 'ConnectionReset',
+          });
+          return;
+        }
         if (dataHold) { dataHeld.push(params.requestId); return; }
         await cdp.send('Fetch.continueRequest', { requestId: params.requestId });
         return;
@@ -5509,6 +5519,169 @@ function check(name, ok, detail = '') {
     !!qs21 && qs21.n > 0 && qs21.hasPalace && qs21.data === 9 && preSearch.dataReq === 0,
     qs21 ? `搜前景点表=${preSearch.dataReq}，搜后=${qs21.data} 份，结果 ${qs21.n} 条（含故宫=${qs21.hasPalace}）`
       : '搜索未出结果');
+
+  // 21b) 慢网下点进城市（要现下 9 个 js/data，183KB raw）：卡片立刻进加载态并播报、
+  //      连点两座城以最后一次为准、整批失败后加载态清干净且可重试。
+  await cdp.eval('localStorage.clear(); sessionStorage.clear();');
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?e2e=' + Date.now());
+  await waitFor(() => cdp.eval(
+    "!document.getElementById('gate').hidden && document.getElementById('home').hidden"), 8000);
+  await cdp.eval('localStorage.clear(); sessionStorage.clear();');
+  await cdp.eval(`document.getElementById('gate-name').value = '测试员';
+    document.getElementById('gate-enter').click();`);
+  await waitFor(() => cdp.eval(
+    "document.querySelectorAll('#spot-grid .spot-card').length === 34"), 12000);
+  await cdp.eval(`(() => {
+    const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+      .find(x => ((x.querySelector('h3') || {}).textContent || '') === '江苏');
+    if (c) c.click();
+  })()`);
+  const cityGrid21b = await waitFor(() => cdp.eval(
+    "[...document.querySelectorAll('#spot-grid .spot-card h3')].some(x => x.textContent === '南京')"), 8000);
+  dataHeld.length = 0;
+  dataHold = true;
+  await cdp.eval(`(() => {
+    const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+      .find(x => ((x.querySelector('h3') || {}).textContent || '') === '南京');
+    if (c) c.click();
+  })()`);
+  const busyRaw21b = await waitFor(async () => {
+    const raw = await cdp.eval(`(() => {
+      const card = [...document.querySelectorAll('#spot-grid .spot-card')]
+        .find(x => x.dataset.navKey === 'c:南京');
+      if (!card) return '';
+      const o = {
+        loading: card.classList.contains('is-loading'),
+        busy: card.getAttribute('aria-busy'),
+        enter: ((card.querySelector('.spot-enter') || {}).textContent || ''),
+        status: (document.getElementById('nav-status') || {}).textContent || '',
+        cards: document.querySelectorAll('#spot-grid .spot-card').length,
+      };
+      return (o.loading && /南京/.test(o.status)) ? JSON.stringify(o) : '';
+    })()`);
+    return raw || null;
+  }, 8000);
+  const busy21b = busyRaw21b ? JSON.parse(busyRaw21b) : null;
+  check('慢网下点进城市立即给出加载态（卡片 aria-busy + 加载中 + 读屏播报）',
+    !!cityGrid21b && !!busy21b && busy21b.busy === 'true' && busy21b.enter === '加载中…'
+      && /正在加载「南京」的景点/.test(busy21b.status) && busy21b.cards === 13,
+    busy21b ? `busy=${busy21b.busy} 按钮=${busy21b.enter} 播报=${busy21b.status}` : '点击后没有进入加载态');
+
+  // 加载还没完成就改点苏州：加载态要挪到苏州那张卡上，最终打开的也得是苏州
+  await cdp.eval(`(() => {
+    const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+      .find(x => ((x.querySelector('h3') || {}).textContent || '') === '苏州');
+    if (c) c.click();
+  })()`);
+  const switched21b = JSON.parse(await cdp.eval(`(() => {
+    const find = n => [...document.querySelectorAll('#spot-grid .spot-card')]
+      .find(x => x.dataset.navKey === 'c:' + n);
+    const nj = find('南京'), sz = find('苏州');
+    return JSON.stringify({
+      njLoading: nj ? nj.classList.contains('is-loading') : null,
+      njBusy: nj ? nj.getAttribute('aria-busy') : null,
+      njEnter: nj ? ((nj.querySelector('.spot-enter') || {}).textContent || '') : '',
+      szLoading: sz ? sz.classList.contains('is-loading') : null,
+      szBusy: sz ? sz.getAttribute('aria-busy') : null,
+      status: (document.getElementById('nav-status') || {}).textContent || '',
+    });
+  })()`));
+  check('加载中改点另一城：加载态随最后一次点击走，不两张卡同时转圈',
+    switched21b.njLoading === false && switched21b.njBusy === null
+      && switched21b.njEnter === '查看 →' && switched21b.szLoading === true
+      && switched21b.szBusy === 'true' && /正在加载「苏州」的景点/.test(switched21b.status),
+    `南京 loading=${switched21b.njLoading} 苏州 loading=${switched21b.szLoading} 播报=${switched21b.status}`);
+
+  // 放行被扣住的 9 个 js/data：最终应打开最后一次点的苏州（以前是第一次点的南京）
+  dataHold = false;
+  for (const rid of dataHeld) await cdp.send('Fetch.continueRequest', { requestId: rid }).catch(() => {});
+  const lastWinRaw21b = await waitFor(async () => {
+    const raw = await cdp.eval(`(() => {
+      const names = [...document.querySelectorAll('#spot-grid .spot-card h3')].map(x => x.textContent);
+      if (!names.includes('拙政园')) return '';
+      return JSON.stringify({
+        names: names.slice(0, 4),
+        crumb: (document.getElementById('breadcrumb') || {}).textContent || '',
+        status: (document.getElementById('nav-status') || {}).textContent || '',
+        loading: document.querySelectorAll('#spot-grid .spot-card.is-loading').length,
+      });
+    })()`);
+    return raw || null;
+  }, 15000);
+  const lw21b = lastWinRaw21b ? JSON.parse(lastWinRaw21b) : null;
+  check('加载完打开的是最后一次点的苏州（连点不再吞掉后一次）',
+    !!lw21b && /江苏 › 苏州/.test(lw21b.crumb) && lw21b.names[0] === '拙政园'
+      && lw21b.loading === 0 && /江苏 苏州 · 共 12 处景点/.test(lw21b.status),
+    lw21b ? `首卡=${lw21b.names[0]} 面包屑=${lw21b.crumb} 残留加载态=${lw21b.loading}` : '未打开苏州景点列表');
+
+  // 21c) 景点表整批失败：加载态要清干净、播报复位、toast 报错，网络恢复后再点能成功
+  await cdp.eval('localStorage.clear(); sessionStorage.clear();');
+  await cdp.navigate(BASE.replace(/\/$/, '') + '/?e2e=' + Date.now());
+  await waitFor(() => cdp.eval(
+    "!document.getElementById('gate').hidden && document.getElementById('home').hidden"), 8000);
+  await cdp.eval('localStorage.clear(); sessionStorage.clear();');
+  await cdp.eval(`document.getElementById('gate-name').value = '测试员';
+    document.getElementById('gate-enter').click();`);
+  await waitFor(() => cdp.eval(
+    "document.querySelectorAll('#spot-grid .spot-card').length === 34"), 12000);
+  await cdp.eval(`(() => {
+    const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+      .find(x => ((x.querySelector('h3') || {}).textContent || '') === '江苏');
+    if (c) c.click();
+  })()`);
+  await waitFor(() => cdp.eval(
+    "[...document.querySelectorAll('#spot-grid .spot-card h3')].some(x => x.textContent === '南京')"), 8000);
+  dataFail = true;
+  dataFailHits = 0;
+  await cdp.eval(`(() => {
+    const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+      .find(x => ((x.querySelector('h3') || {}).textContent || '') === '南京');
+    if (c) c.click();
+  })()`);
+  const failRaw21c = await waitFor(async () => {
+    const raw = await cdp.eval(`(() => {
+      const card = [...document.querySelectorAll('#spot-grid .spot-card')]
+        .find(x => x.dataset.navKey === 'c:南京');
+      const toast = document.getElementById('toast');
+      if (!card || !toast || toast.hidden || !/景点数据没加载下来/.test(toast.textContent || '')) return '';
+      return JSON.stringify({
+        loading: document.querySelectorAll('#spot-grid .spot-card.is-loading').length,
+        busy: card.getAttribute('aria-busy'),
+        enter: ((card.querySelector('.spot-enter') || {}).textContent || ''),
+        status: (document.getElementById('nav-status') || {}).textContent || '',
+        cards: document.querySelectorAll('#spot-grid .spot-card').length,
+      });
+    })()`);
+    return raw || null;
+  }, 12000);
+  const fr21c = failRaw21c ? JSON.parse(failRaw21c) : null;
+  check('景点表加载失败：加载态清干净、播报复位并提示重试',
+    !!fr21c && fr21c.loading === 0 && fr21c.busy === null && fr21c.enter === '查看 →'
+      && /江苏 · 共 13 个城市/.test(fr21c.status) && fr21c.cards === 13 && dataFailHits > 0,
+    fr21c ? `残留加载态=${fr21c.loading} 播报=${fr21c.status} 掐断=${dataFailHits}` : '失败后未出现提示或加载态未清');
+
+  dataFail = false;
+  await cdp.eval(`(() => {
+    const c = [...document.querySelectorAll('#spot-grid .spot-card')]
+      .find(x => ((x.querySelector('h3') || {}).textContent || '') === '南京');
+    if (c) c.click();
+  })()`);
+  const retryRaw21c = await waitFor(async () => {
+    const raw = await cdp.eval(`(() => {
+      const names = [...document.querySelectorAll('#spot-grid .spot-card h3')].map(x => x.textContent);
+      if (!names.includes('中山陵')) return '';
+      return JSON.stringify({
+        names: names.slice(0, 3),
+        crumb: (document.getElementById('breadcrumb') || {}).textContent || '',
+        loading: document.querySelectorAll('#spot-grid .spot-card.is-loading').length,
+      });
+    })()`);
+    return raw || null;
+  }, 15000);
+  const rt21c = retryRaw21c ? JSON.parse(retryRaw21c) : null;
+  check('景点表失败后网络恢复再点：重新拉取并正常打开该市景点',
+    !!rt21c && /江苏 › 南京/.test(rt21c.crumb) && rt21c.names[0] === '中山陵' && rt21c.loading === 0,
+    rt21c ? `首卡=${rt21c.names[0]} 面包屑=${rt21c.crumb} 残留加载态=${rt21c.loading}` : '重试后仍未打开南京景点列表');
 
   console.log('\n通过 ' + results.filter(r => r.ok).length + '/' + results.length);
   const failed = results.filter(r => !r.ok);

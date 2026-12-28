@@ -466,21 +466,65 @@ function renderHomeStats(st) {
 // 从城市网格下钻到某市的景点列表。景点表（js/data/*.js）此时可能还没下——
 // 省/市目录只有每市景点数。先下完再换层；等下过程中用户点了别处（nav 被换掉）
 // 就作废，不把人从正在看的地方拽走。已就绪时同步切换（原来的一步到位）。
+//
+// 慢网下这一步要下 183KB raw（gzip 45KB）。以前点了没有任何反馈：卡片不动、
+// 读屏不播报，用户以为没点上再点第二座城市 —— 两次回调拿的是同一个 loadSpots
+// Promise，先点的先跑并把 nav 换掉，后点的那次被 `nav !== from` 当成"用户走了"
+// 静默丢弃，打开的永远是第一座城。现在：被点的卡立刻进加载态（aria-busy +
+// 「加载中…」）并由 #nav-status 播报；连点用 cityOpenSeq 取最后一次；
+// 成功、作废、失败都把加载态清干净。
+let cityOpenSeq = 0;
+
+function setCityBusy(key, on) {
+  const card = [...document.querySelectorAll('#spot-grid .spot-card')]
+    .find(el => el.dataset.navKey === key);
+  if (!card) return;
+  card.classList.toggle('is-loading', on);
+  if (on) card.setAttribute('aria-busy', 'true');
+  else card.removeAttribute('aria-busy');
+  const ent = card.querySelector('.spot-enter');
+  if (ent) ent.textContent = on ? '加载中…' : '查看 →';
+}
+
+function clearCityBusy() {
+  document.querySelectorAll('#spot-grid .spot-card.is-loading').forEach(card => {
+    card.classList.remove('is-loading');
+    card.removeAttribute('aria-busy');
+    const ent = card.querySelector('.spot-enter');
+    if (ent) ent.textContent = '查看 →';
+  });
+}
+
 function openCitySpots(p, c) {
   if (spotsReady) {
+    cityOpenSeq++;
     hashPush = true; navFocus = { key: null };
     nav = { level: 'spot', prov: p, city: c };
     renderNav();
     return;
   }
   const from = nav;
+  const seq = ++cityOpenSeq;
+  clearCityBusy();
+  setCityBusy('c:' + c.n, true);
+  const st = $('#nav-status');
+  if (st) { lastNavAnnounce = ''; st.textContent = '正在加载「' + c.n + '」的景点…'; }
   ensureSpots().then(() => {
+    if (seq !== cityOpenSeq) return;        // 之后又点了别的城市：交给最新那次
+    clearCityBusy();
     if (nav !== from) return;
     hashPush = true; navFocus = { key: null };
     nav = { level: 'spot', prov: p, city: c };
     renderNav();
   }).catch(() => {
-    if (nav === from) toast('景点数据没加载下来，检查一下网络再点一次。', 4000);
+    if (seq !== cityOpenSeq) return;
+    clearCityBusy();
+    if (nav === from) {
+      // 播报位别停在「正在加载…」：复位成当前层级，失败原因由 toast 负责播报
+      lastNavAnnounce = '';
+      announceNav();
+      toast('景点数据没加载下来，检查一下网络再点一次。', 4000);
+    }
   });
 }
 
