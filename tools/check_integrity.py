@@ -3419,6 +3419,79 @@ try:
 except Exception as e:
     problems.append('兜底简介校验失败（%s）' % e)
 
+# 63) 历史沿革末尾不得粘着「外部链接 / 参考资料」栏残渣
+#     维基全文的「外部链接 / 参考」小节被抽成纯文本后会直接粘在正文最后，详情页
+#     「展开全文」就能看到链接文字、书目 ISBN、图注、参见（2026-12-31 清理 98 条）。
+#     规则：① 通用规则：末尾不得再出现《钦定古今图书集成》整栏（common.GJT_TAIL）；
+#           ② 账本 data/long_ref_trim.json 每条都已裁干净（不以 cut 结尾、字数/结尾对得上）；
+#           ③ 账本键必须都在库里（无幽灵）；④ 尾部常见外链/书目特征 0 命中；
+#           ⑤ 自检：残渣样例必须判出来、干净正文不误报，clean_wiki_sections 真的裁得掉。
+try:
+    from common import GJT_TAIL as _GJT63, clean_wiki_sections as _cws63
+
+    _REF_TAIL63 = (
+        ('《钦定古今图书集成》外链栏', _GJT63),
+        ('网址', re.compile(r'https?://\S*$|www\.\S*$', re.I)),
+        ('ISBN 书目', re.compile(r'ISBN[^。]{0,60}。?$', re.I)),
+        ('官方网站/主页', re.compile(r'官方(?:网站|网址|主页|网页|微博|微信公众号)[。.]?$')),
+        ('参见', re.compile(r'（参见[^）]{0,30}）[。]?$')),
+        ('参考栏标题', re.compile(r'【(?:参考|参考资料|外部链接|参见)】')),
+        ('存档标签', re.compile(r'(?:页面存档|原始内容|已失效)')),
+    )
+
+    def _ref_residue63(body):
+        """长介绍末尾像不像「外部链接 / 参考资料」栏残渣；命中返回类别名，否则 None。"""
+        for _nm, _rx in _REF_TAIL63:
+            if _rx.search(body):
+                return _nm
+        return None
+
+    _trim63 = json.load(io.open(os.path.join(ROOT, 'data', 'long_ref_trim.json'), encoding='utf-8'))
+    _long63 = json.load(io.open(os.path.join(ROOT, 'data', 'long_db.json'), encoding='utf-8'))
+    if len(_trim63) < 50:
+        problems.append('data/long_ref_trim.json 只有 %d 条（应 ≥50 条）—— 账本被清空会让下面的校验空转'
+                        % len(_trim63))
+    _bad63 = []
+    for _k, _ent in _trim63.items():
+        _b = _long63.get(_k)
+        if not isinstance(_b, str):
+            _bad63.append('%s（库里没有这条）' % _k)
+            continue
+        if not _ent.get('cut') or not _ent.get('why') or not _ent.get('tail'):
+            _bad63.append('%s（账本缺 cut/why/tail）' % _k)
+            continue
+        if _b.endswith(_ent['cut']):
+            _bad63.append('%s（残渣还在）' % _k)
+            continue
+        if len(_b) != _ent['after'] or not _b.endswith(_ent['tail']):
+            _bad63.append('%s（%d 字/结尾与账本 %d 字对不上）' % (_k, len(_b), _ent['after']))
+    if _bad63:
+        problems.append('已裁的长介绍又长出外链/参考残渣，或与账本对不上 %d 条（如 %s）→ '
+                        'python tools/clean_wiki_refs.py'
+                        % (len(_bad63), '、'.join(_bad63[:3])))
+    _res63 = []
+    for _k, _v in _long63.items():
+        _why = _ref_residue63(_v)
+        if _why:
+            _res63.append((_k, _why))
+    if _res63:
+        problems.append('长介绍末尾残留外部链接/参考栏 %d 条（如 %s）→ python tools/clean_wiki_refs.py'
+                        % (len(_res63), '、'.join('%s「%s」' % x for x in _res63[:3])))
+    # 判据自检：合成的残渣必须判出来、干净正文不能误报、通用规则确实接进了清洗
+    _gjt63 = '《钦定古今图书集成·方舆汇编·山川典·恒山部》，出自陈梦雷《古今图书集成》。'
+    if _ref_residue63('恒山主峰海拔2016.1米。' + _gjt63) is None:
+        problems.append('外链残渣闸门自检失败：尾部《钦定古今图书集成》未被判出')
+    if _ref_residue63('山势雄伟。景区官方网站。') is None:
+        problems.append('外链残渣闸门自检失败：尾部「官方网站。」未被判出')
+    if _ref_residue63('主峰海拔2016.1米。景区位于山西省大同市。') is not None:
+        problems.append('外链残渣闸门自检失败：干净正文被误判')
+    if '钦定古今图书集成' in _cws63('恒山主峰海拔2016.1米。' + _gjt63):
+        problems.append('common.clean_wiki_sections 没有接入 GJT_TAIL（新抓的数据还会带尾巴）')
+    if '钦定古今图书集成' not in _cws63('馆内藏有《钦定古今图书集成》一部，为镇馆之宝。此后又扩建东院。'):
+        problems.append('common.clean_wiki_sections 误删了正文中间提到的《钦定古今图书集成》')
+except Exception as e:
+    problems.append('外链残渣校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

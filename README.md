@@ -344,6 +344,28 @@
 长介绍 1482 → 1462。清洗前的原文记在 `data/long_markup.json`，可复查可回滚；
 `check_integrity.py` 第 34 项盯着别再长回来（含正反例自检）。
 
+### 历史沿革末尾的「外部链接 / 参考资料」栏残渣
+
+维基词条的「外部链接 / 参考」小节一旦**没有独立小节标题**（或标题被上一步截掉），
+整栏条目会被抽成纯文本直接粘在正文最后，详情页点「展开全文」就能看到：
+官方链接文字（「天涯海角官网海南省政府旅游网（中文）…」）、书目 ISBN
+（「（清）兰浦原著…ISBN 7806037926」）、图注（「纥升骨城遗址照片。」）、
+参见（「（参见香港日占时期行政区划）。」）、电视节目（「国宝档案第22集…」）、
+截断残字（「2025。」「19。」）等。2026-12-31 全量扫出 **98 条**、共裁掉 4262 字，
+按「景点名 → { cut 截掉的原文, why 类别, before/after 字数, tail 结尾 16 字 }」
+逐条记在 `data/long_ref_trim.json`（可复查可回滚）。
+
+- **通用规则**：其中 25 条是同一套《钦定古今图书集成》书目模板（全是山岳词条），
+  写成 `common.GJT_TAIL` 并接进 `common.clean_wiki_sections`，抓取入库前即裁掉；
+  只认贴到文本结尾的那一段，正文中间提到这套书的（张氏帅府）不受影响。
+- **存量清洗**：`tools/clean_wiki_refs.py` 按账本精确截断（只认「当前文本以 cut 结尾」，
+  对不上就报错不动手，幂等），裁完补句末标点并重导出 `js/long-db-*.js` 分片；
+  账本外的新残渣再用 `GJT_TAIL` 扫一遍自动补录入账。
+- **巡检第 63 项**：账本 98 条逐条核对「不以 cut 结尾、字数与结尾对得上」；
+  全库再扫 `GJT_TAIL`、网址尾巴、ISBN、官方网站/主页、参见、参考栏标题、存档标签；
+  并自检合成残渣必须判出、干净正文不误报、`clean_wiki_sections` 真的裁得掉。
+  负向注入（粘回 GJT 尾巴 / 官方网站 / 改账本字数）三组均报红。
+
 ### 简介 / 长介绍里原样上屏的维基残留
 两类脏字既不报错也不触发地域闸门，却直接印在卡片和详情页上（都是 `textContent`）：
 
@@ -648,6 +670,7 @@ python tools/clean_desc.py                   # 简介整段讲别处（剔完自
 python tools/trim_dup_long.py                # 历史沿革别把简介再说一遍（整条重复删、整句重复裁）
 python tools/clean_wiki_markup.py            # 清掉历史沿革里的维基小节标记/存档标签（幂等）
 python tools/clean_text_residue.py           # 清掉简介/长介绍里的 HTML 实体与行首经纬度（幂等，先 --dry-run）
+python tools/clean_wiki_refs.py              # 裁掉历史沿革末尾粘着的「外部链接/参考」栏残渣（按 data/long_ref_trim.json，幂等）
 python tools/fix_wrong_subject.py            # 修简介/长介绍配错对象（同名派生实体/概念门类/多地总述；按 data/subject_fix.json，幂等，先 --dry-run）
 node   tools/baidu_retry.mjs                 # 百科 HTML 通道低频重试（风控解封后自动补抓）
 node   tools/fetch_baike.mjs --all           # 百科 HTML 通道（需无头浏览器，被风控时用不了）

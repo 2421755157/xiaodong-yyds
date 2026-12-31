@@ -112,6 +112,9 @@ tools/
 ├── clean_wiki_markup.py  清掉长介绍里的维基小节标记 / 存档标签 / 书目尾巴（幂等，先 --dry-run）
 ├── clean_text_residue.py 清掉简介/长介绍里原样上屏的 HTML 实体（&#34;）与行首经纬度
 │                          （幂等，先 --dry-run；规则在 common.clean_text_residue，巡检第 49 项守）
+├── clean_wiki_refs.py    裁掉长介绍末尾粘着的「外部链接 / 参考」栏残渣（官方链接文字、书目
+│                          ISBN、图注、参见、截断残字）；按 data/long_ref_trim.json 精确截断，
+│                          《钦定古今图书集成》整栏走通用规则 common.GJT_TAIL（巡检第 63 项守）
 ├── fix_wrong_subject.py  修简介/长介绍配错对象（同名派生实体/概念门类/多地总述）：
 │                          按 data/subject_fix.json 换稿或撤掉长介绍（幂等，先 --dry-run；
 │                          判据 place_guard.derived_subject + concept_subject 同时接进闸门与巡检第 53 项）
@@ -487,6 +490,24 @@ await send('Network.clearBrowserCache');   // 关键
 
 > 踩坑一：`check_integrity.py` 必须校验**导出的 `js/long-db-*.js`**，不是 `data/long_db.json`。
 > 改了 data 忘了 `--export-only`，用户拿到的还是旧分片——校验 data 只能证明自己没改错数据。
+
+### 长介绍末尾的「外部链接 / 参考」栏残渣（12-31）
+
+「外部链接 / 参考」小节没有独立标题（或标题在清洗时被并进正文）时，整栏条目会被抽成
+纯文本粘在正文最后，详情页展开全文直接上屏：官方链接文字（「天涯海角官网海南省政府旅游网」）、
+书目 ISBN（「（清）兰浦原著…ISBN 7806037926」）、图注（「纥升骨城遗址照片。」）、
+参见（「（参见香港日占时期行政区划）。」）、电视节目、矿物数据库串、截断残字
+（「2025。」「19。」）等。全量扫出 **98 条**（裁掉 4262 字），逐条截断点、理由、裁后
+字数与结尾 16 字记在 `data/long_ref_trim.json`。
+
+- 其中 25 条是同一套《钦定古今图书集成》书目模板，通用规则 `common.GJT_TAIL`
+  接在 `clean_wiki_sections` 里，新抓入库即裁掉；只认贴到结尾的那段，正文中间提到
+  这套书的不受影响（自检里有一条反例守着）。
+- 存量清洗 `tools/clean_wiki_refs.py`：只认「当前文本以 cut 结尾」，对不上就报错不动手
+  （幂等）；改完重导出长介绍分片；账本外再用 `GJT_TAIL` 扫一遍自动补录入账。
+- `check_integrity.py` 第 63 项守门：账本逐条核对字数/结尾/残渣不在；全库再扫
+  `GJT_TAIL`、网址尾巴、ISBN、官方网站·主页、参见、参考栏标题、存档标签；带 4 条判据自检。
+  （已做负向注入：粘回 GJT 尾巴 / 官方网站 / 改账本 after 三组均报红。）
 
 
 ### 长介绍不能是境外的同名事物（12-09）
