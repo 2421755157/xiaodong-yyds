@@ -2848,6 +2848,7 @@ try:
     import fill_baike_cache as _bf                                   # noqa: E402
     from fetch_descriptions import desc_ok as _bf_desc_ok           # noqa: E402
     from place_guard import long_reject as _bf_long_reject          # noqa: E402
+    from trim_trunc_tail import normalized as _bf_tail_norm         # noqa: E402
     _bf_ledger = json.load(io.open(os.path.join(ROOT, 'data', 'baike_backfill.json'), encoding='utf-8'))
     _bf_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'), encoding='utf-8'))
     _bf_desc = json.load(io.open(os.path.join(ROOT, 'data', 'desc_db.json'), encoding='utf-8'))
@@ -2874,7 +2875,7 @@ try:
             continue
         _a = _bf.abs_of(_bf_baike, _s['name'])
         _v = _bf_desc.get(_k)
-        if not isinstance(_v, list) or _v[0] != _a:
+        if not isinstance(_v, list) or _v[0] not in (_a, _bf_tail_norm(_a)):
             _bf_bad.append('desc %s 与缓存摘要不一致（未回填？）' % _k)
         elif not _bf_desc_ok(_a, _s['name'], _s.get('city', ''), _s.get('prov', '')):
             _bf_bad.append('desc %s 过不了地域闸门' % _k)
@@ -2885,7 +2886,7 @@ try:
             continue
         _a = _bf.normalize_long(_bf.abs_of(_bf_baike, _s['name']))
         _st = _bf.desc_text(_bf_desc.get(_k))
-        if len(_a) < _bf.LONG_MIN or _bf_long.get(_k) != _a:
+        if len(_a) < _bf.LONG_MIN or _bf_long.get(_k) not in (_a, _bf_tail_norm(_a)):
             _bf_bad.append('long %s 与缓存摘要不一致（未回填？）' % _k)
         elif not _bf_desc_ok(_a[:400], _s['name'], _s.get('city', ''), _s.get('prov', '')):
             _bf_bad.append('long %s 过不了简介闸门' % _k)
@@ -3491,6 +3492,82 @@ try:
         problems.append('common.clean_wiki_sections 误删了正文中间提到的《钦定古今图书集成》')
 except Exception as e:
     problems.append('外链残渣校验失败（%s）' % e)
+
+# 64) 简介 / 长介绍不得以「...」截断的半句收尾
+#     百科摘要接口在约 400 字处硬截断并补上「...」，抓进 desc_db / long_db 后
+#     详情页「展开全文」读到的最后一句就断在半截（2026-12 全量扫出简介 122 条、
+#     长介绍 16 条，均恰为 403 字）。tools/trim_trunc_tail.py 按末句 。！？
+#     裁掉残尾，账本 data/text_tail_trim.json 逐条留痕。本项守三头：
+#       ① 简介库（导出的 SPOT_DESC_DB）与长介绍库（data/long_db.json）都不许
+#          再出现以「...」/「…」结尾的文本；
+#       ② 账本每条都已落地（当前文本字数/结尾与 after/tail 对得上，且不是截断样）；
+#       ③ 自检：截断样例判得出、正常句号结尾不误报、trim_tail 真能把半句残尾裁干净。
+try:
+    from trim_trunc_tail import ends_truncated as _tr64, trim_tail as _tt64
+
+    _desc64 = js_obj(os.path.join(JS, 'spot-desc-db.js'), 'SPOT_DESC_DB') or {}
+    _long64 = json.load(io.open(os.path.join(ROOT, 'data', 'long_db.json'), encoding='utf-8'))
+    _book64 = json.load(io.open(os.path.join(ROOT, 'data', 'text_tail_trim.json'), encoding='utf-8'))
+
+    # ① 两个库都不许再有省略号收尾
+    _hits64 = []
+    for _k, _v in _desc64.items():
+        if _tr64(_v if isinstance(_v, str) else (_v[0] if isinstance(_v, list) and _v else '')):
+            _hits64.append('简介:' + _k)
+    for _k, _v in _long64.items():
+        if isinstance(_v, str) and _tr64(_v):
+            _hits64.append('长介绍:' + _k)
+    if _hits64:
+        problems.append('简介/长介绍以「...」截断的半句收尾 %d 条（如 %s）→ python tools/trim_trunc_tail.py'
+                        % (len(_hits64), '、'.join(_hits64[:3])))
+
+    # ② 账本必须落地（逐条核对 after/tail，防止清洗后又被别的工具改回去）
+    if not isinstance(_book64, dict):
+        problems.append('data/text_tail_trim.json 结构不对（应为 {desc:{…}, long:{…}}）')
+    else:
+        _d64 = _book64.get('desc') if isinstance(_book64.get('desc'), dict) else {}
+        _l64 = _book64.get('long') if isinstance(_book64.get('long'), dict) else {}
+        _ldup64 = json.load(io.open(os.path.join(ROOT, 'data', 'long_dup.json'), encoding='utf-8'))
+        if len(_d64) < 100 or len(_l64) < 10:
+            problems.append('data/text_tail_trim.json 只有 简介 %d / 长介绍 %d 条（应 ≥100 / ≥10）'
+                            '—— 账本被清空会让下面的校验空转' % (len(_d64), len(_l64)))
+        _b64 = []
+        for _sec, _led, _get in (
+                ('简介', _d64, lambda k: (_desc64.get(k) if isinstance(_desc64.get(k), str)
+                                        else ((_desc64.get(k) or [None])[0]
+                                              if isinstance(_desc64.get(k), list) else None))),
+                ('长介绍', _l64, lambda k: _long64.get(k))):
+            for _k, _ent in _led.items():
+                _t = _get(_k)
+                if not isinstance(_t, str):
+                    # 裁掉残尾后整条长介绍可能只剩「复述简介」，trim_dup_long 会把它删掉；
+                    # 账本带 dropped=dup 且 long_dup 里有 drop 记录时放行（简介账本仍留着原文）
+                    if (_sec == '长介绍' and _ent.get('dropped') == 'dup'
+                            and (_ldup64.get(_k) or {}).get('action') == 'drop'):
+                        continue
+                    _b64.append('%s:%s（库里没有这条）' % (_sec, _k))
+                elif not _ent.get('cut') or not _ent.get('why') or not _ent.get('tail'):
+                    _b64.append('%s:%s（账本缺 cut/why/tail）' % (_sec, _k))
+                elif _tr64(_t):
+                    _b64.append('%s:%s（仍是省略号结尾）' % (_sec, _k))
+                elif len(_t) != _ent.get('after') or not _t.endswith(_ent.get('tail') or '\0'):
+                    _b64.append('%s:%s（%d 字/结尾与账本 %d 字对不上）'
+                                % (_sec, _k, len(_t), _ent.get('after', -1)))
+        if _b64:
+            problems.append('省略号截断账本与库对不上 %d 条（如 %s）→ 重跑 python tools/trim_trunc_tail.py'
+                            % (len(_b64), '、'.join(_b64[:3])))
+
+    # ③ 判据自检：截断样例必须判出来、干净结尾不误报、裁完必须落在完整句号上
+    if not _tr64('尾句断在半截...') or not _tr64('尾句断在半截…') or _tr64('以句号收尾。'):
+        problems.append('省略号截断闸门自检失败：判据认不出 ... / … 或误判正常结尾')
+    _keep64, _cut64 = _tt64('甲' * 50 + '乙' * 20 + '。' + '丙' * 10 + '丁' * 20 + '半截残句...')
+    if (not _keep64 or not _keep64.endswith('。') or _tr64(_keep64)
+            or '半截残句' in _keep64 or not _cut64.endswith('...')):
+        problems.append('省略号截断闸门自检失败：trim_tail 没有把半句残尾裁干净')
+    if _tt64('甲' * 80 + '。')[0] is not None:
+        problems.append('省略号截断闸门自检失败：正常句号结尾被 trim_tail 改动')
+except Exception as e:
+    problems.append('省略号截断残尾校验失败（%s）' % e)
 
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:

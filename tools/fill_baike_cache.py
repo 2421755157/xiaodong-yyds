@@ -36,6 +36,7 @@ from common import (DATA, NOISE_PAREN, PINYIN_PAREN, dup_names, pick_keyed,  # n
                     load_json, save_json, spot_key)
 from fetch_descriptions import desc_ok                                       # noqa: E402
 from place_guard import intro_repeat, long_reject                            # noqa: E402
+from trim_trunc_tail import normalized as tail_normalized                    # noqa: E402
 
 LEDGER = os.path.join(DATA, 'baike_backfill.json')
 LONG_MIN = 140
@@ -136,8 +137,8 @@ def main():
             errors.append('desc %s 摘要未过地域闸门' % key)
             continue
         cur = desc_text(desc_db.get(key))
-        if cur == a:
-            continue                                   # 已回填
+        if cur == a or cur == tail_normalized(a):
+            continue                                   # 已回填（含省略号残尾裁过的版本）
         old = ent.get('old') or ''
         if cur:
             if not (old and cur.startswith(old)):
@@ -180,8 +181,8 @@ def main():
         if intro_repeat(a, st):
             errors.append('long %s 与短简介整句重复' % key)
             continue
-        if long_db.get(key) == a:
-            continue                                   # 已回填
+        if long_db.get(key) in (a, tail_normalized(a)):
+            continue                                   # 已回填（含省略号残尾裁过的版本）
         if key in long_db:
             errors.append('long %s 已有别的长介绍，拒绝覆盖' % key)
             continue

@@ -115,6 +115,9 @@ tools/
 ├── clean_wiki_refs.py    裁掉长介绍末尾粘着的「外部链接 / 参考」栏残渣（官方链接文字、书目
 │                          ISBN、图注、参见、截断残字）；按 data/long_ref_trim.json 精确截断，
 │                          《钦定古今图书集成》整栏走通用规则 common.GJT_TAIL（巡检第 63 项守）
+├── trim_trunc_tail.py    裁掉简介/长介绍末尾「被界面截断的半句 + ...」：按末句 。！？ 裁到
+│                          完整句，账本 data/text_tail_trim.json 逐条留痕（幂等，先 --dry-run；
+│                          巡检第 64 项守；裁后整条与简介重复的交给 trim_dup_long.py）
 ├── fix_wrong_subject.py  修简介/长介绍配错对象（同名派生实体/概念门类/多地总述）：
 │                          按 data/subject_fix.json 换稿或撤掉长介绍（幂等，先 --dry-run；
 │                          判据 place_guard.derived_subject + concept_subject 同时接进闸门与巡检第 53 项）
@@ -508,6 +511,21 @@ await send('Network.clearBrowserCache');   // 关键
 - `check_integrity.py` 第 63 项守门：账本逐条核对字数/结尾/残渣不在；全库再扫
   `GJT_TAIL`、网址尾巴、ISBN、官方网站·主页、参见、参考栏标题、存档标签；带 4 条判据自检。
   （已做负向注入：粘回 GJT 尾巴 / 官方网站 / 改账本 after 三组均报红。）
+
+### 简介/长介绍末尾的「省略号截断半句」清洗（12-31）
+
+百科摘要接口在约 400 字处硬截断并补「...」，简介 122 条、长介绍 219 条以半句收尾
+（另有 203 条长介绍早先把 `...` 换成 `。`，形状是「残句...。」）；详情页展开全文
+直接读到断句。
+
+- `tools/trim_trunc_tail.py`（幂等，`--dry-run`）：只认省略号结尾，向前找最后一个
+  `。！？`（含后随右引号/括号）裁掉残尾，裁后不足 60 字不动；账本
+  `data/text_tail_trim.json` 记 `cut/why/before/after/tail`，裁完重导出简介分片与长介绍分片。
+  3 条长介绍裁完整条就是简介复述，转 `long_dup.json`，账本标 `dropped: "dup"`。
+- `check_integrity.py` 第 64 项：两个库不许以省略号结尾；账本逐条核对字数/结尾/落地
+  （`dropped: "dup"` 需有 `long_dup` 的 drop 记录）；带 3 条判据自检。
+- `trim_trunc_tail.normalized()` 同步接进 `fill_baike_cache.py` 与巡检第 54 项的行文比对，
+  裁过的条目不会被当成「未回填」；候选闭环里被删掉的 2 条记入 `baike_backfill.reject.long`。
 
 
 ### 长介绍不能是境外的同名事物（12-09）
