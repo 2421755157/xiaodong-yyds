@@ -3569,6 +3569,82 @@ try:
 except Exception as e:
     problems.append('省略号截断残尾校验失败（%s）' % e)
 
+# 65) Photon 来源坐标必须真的在本市（同省异市的同名点不许写进来）
+#     2027-01-02：fetch_coords.feature_ok 旧判据是「任一行政区字段命中本市**或**本省」，
+#     省字段一票就放行 —— 同省异市的同名点被写成坐标。实测 3 条 osm 坐标跑到了
+#     200~350km 外的另一座城（廊坊龙泉寺→邢台、奉节龙桥河→涪陵一条 primary 道路、
+#     唐山南湖公园→省外方向），其中前两条已删除、唐山南湖改用维基词条坐标。
+#     本项守两头：① 全库不再有偏离本城（除自身外中位中心 >160km）的 osm 坐标；
+#     ② 闸门自检：同省异市 / 同名道路 / 外省同市名必须拦下，同城 / 县级市同名 /
+#        本城中位 60km 内必须放行（防止判据被改回旧写法后检查空转）。
+try:
+    from fetch_coords import feature_ok as _ph_ok, haversine_km as _ph_km
+    _ph_db = js_obj(os.path.join(JS, 'coords-db.js'), 'COORD_DB') or {}
+    _ph_spots = json.load(io.open(os.path.join(ROOT, 'data', 'spots_uniq.json'), encoding='utf-8'))
+    _ph_cnt = {}
+    for _s in _ph_spots:
+        _ph_cnt[_s['name']] = _ph_cnt.get(_s['name'], 0) + 1
+
+    def _ph_key(_s):
+        return ('%s|%s|%s' % (_s['prov'], _s['city'], _s['name'])
+                if _ph_cnt.get(_s['name'], 0) > 1 else _s['name'])
+
+    _ph_pts = {}
+    for _s in _ph_spots:
+        _v = _ph_db.get(_ph_key(_s))
+        if (isinstance(_v, list) and len(_v) >= 2
+                and isinstance(_v[0], (int, float)) and isinstance(_v[1], (int, float))):
+            _ph_pts.setdefault((_s['prov'], _s['city']), []).append((_ph_key(_s), _v[0], _v[1]))
+    _ph_far = []
+    for _s in _ph_spots:
+        _k = _ph_key(_s)
+        _v = _ph_db.get(_k)
+        if not (isinstance(_v, list) and len(_v) > 2 and _v[2] == 'osm'):
+            continue
+        _others = [(lo, la) for kk, lo, la in _ph_pts.get((_s['prov'], _s['city']), []) if kk != _k]
+        if len(_others) < 2:
+            continue
+        _lons = sorted(x[0] for x in _others)
+        _lats = sorted(x[1] for x in _others)
+        _d = _ph_km((_v[0], _v[1]), (_lons[len(_lons) // 2], _lats[len(_lats) // 2]))
+        if _d > 160:
+            _ph_far.append('%s·%s %s（离本城 %.0fkm）' % (_s['prov'], _s['city'], _s['name'], _d))
+    if _ph_far:
+        problems.append('Photon（osm）坐标落在本城之外 %d 条（如 %s）→ 删掉错点或按同市重查'
+                        % (len(_ph_far), '、'.join(_ph_far[:3])))
+
+    def _ph_feat(_name, _coord, _val, **kw):
+        _prop = {'name': _name, 'osm_value': _val, 'country': '中国'}
+        _prop.update(kw)
+        return {'properties': _prop, 'geometry': {'coordinates': list(_coord)}}
+
+    _ph_bad = []
+    if _ph_ok(_ph_feat('西塘', (118.787, 28.825), 'hamlet', city='衢州市', state='浙江省'),
+              '西塘', '嘉兴', '浙江'):
+        _ph_bad.append('放行了同省异市（西塘→衢州）')
+    if _ph_ok(_ph_feat('龙桥河', (107.311, 29.695), 'primary', city='涪陵区', state='重庆市'),
+              '龙桥河', '奉节', '重庆'):
+        _ph_bad.append('放行了同名道路（龙桥河→涪陵 primary）')
+    if _ph_ok(_ph_feat('龙泉寺', (114.165, 37.078), 'hamlet', city='邢台市', state='河北省'),
+              '龙泉寺', '廊坊', '河北', (116.7, 39.5, 2)):
+        _ph_bad.append('放行了同省异市（龙泉寺→邢台）')
+    if _ph_ok(_ph_feat('西塘', (120.92, 30.95), 'town', city='嘉兴市', state='浙江省'),
+              '西塘', '嘉兴', '江苏'):
+        _ph_bad.append('放行了外省（省份不符）')
+    if not _ph_ok(_ph_feat('西塘', (120.92, 30.95), 'town', city='嘉兴市', county='嘉善县', state='浙江省'),
+                  '西塘', '嘉兴', '浙江'):
+        _ph_bad.append('误拦同城市名匹配')
+    if not _ph_ok(_ph_feat('龙泉', (119.13, 28.07), 'town', county='龙泉市', state='浙江省'),
+                  '龙泉', '丽水', '浙江'):
+        _ph_bad.append('误拦县级市同名（龙泉市）')
+    if not _ph_ok(_ph_feat('沈园', (120.585, 30.0), 'tourism', state='浙江省'),
+                  '沈园', '绍兴', '浙江', (120.58, 30.0, 3)):
+        _ph_bad.append('误拦本城中位 60km 内')
+    if _ph_bad:
+        problems.append('Photon 本市闸门自检失败：' + '；'.join(_ph_bad))
+except Exception as e:
+    problems.append('Photon 坐标本市闸门校验失败（%s）' % e)
+
 print('检查完成：%d 个问题' % len(problems))
 for p in problems:
     print('  ✗', p)

@@ -130,7 +130,8 @@ tools/
 │                          （substring 重叠排除、同省异地首句、行政区划/派生实体/同名企业/
 │                          传说生物/山脉河流/概念门类/多地总述、索引页与同名作品；自检见巡检第 26/37/40/53 项）
 ├── fetch_panorama.py     抓真实全景图 → js/panorama-db.js（sphere/wide；导出后自动按省分片）
-├── fetch_coords.py       抓景点坐标 → js/coords-db.js（维基 + Wikidata + Photon，无需密钥；导出后自动按省分片）
+├── fetch_coords.py       抓景点坐标 → js/coords-db.js（维基 + Wikidata + Photon，无需密钥；导出后自动按省分片；
+│                          Photon 结果须同时命中省与市——字段命中/县级市同名/本城中位 60km 内，巡检第 65 项守）
 ├── shard_detail_db.py    坐标库 / 全景库一省一片 → js/{coords,panorama}-shard-*.js + 映射表
 │                          （详情页只下本省那一片，不再整库 64KB + 26KB；巡检第 48 项守）
 ├── fill_missing_coords.py 补缺口坐标 → 同上（Nominatim，1 条/秒，五道闸门，来源记 osm-nb；
@@ -526,6 +527,16 @@ await send('Network.clearBrowserCache');   // 关键
   （`dropped: "dup"` 需有 `long_dup` 的 drop 记录）；带 3 条判据自检。
 - `trim_trunc_tail.normalized()` 同步接进 `fill_baike_cache.py` 与巡检第 54 项的行文比对，
   裁过的条目不会被当成「未回填」；候选闭环里被删掉的 2 条记入 `baike_backfill.reject.long`。
+
+### Photon 坐标「只认省不认市」修正（2027-01-02）
+
+`fetch_coords.feature_ok` 旧判据是「任一行政区字段命中本市**或**本省」，省字段命中就放行，
+同省异市的同名点（西塘→衢州、月河→台州、溪口→温州）会被写成坐标。全库复查 60 条 `osm`
+来源坐标，有 3 条跑到了 200~350km 外：`河北|廊坊|龙泉寺`（→邢台）、`龙桥河`（奉节→涪陵一条
+primary 道路）、`河北|唐山|南湖公园`（→衡水方向）。前两条删除（宁缺不错），唐山南湖改用
+维基词条「南湖 (唐山)」坐标（来源 `osm-fix`）；`fetch_coords.py` 闸门改为「省必须对 +
+市必须对（字段命中本市 / 县级市与景点同名 / 离本城中位 ≤60km）」，`BAD_VALUES` 补车站与
+各级道路；`check_integrity.py` 第 65 项守「osm 坐标离本城 ≤160km」并带 7 条闸门自检。
 
 
 ### 长介绍不能是境外的同名事物（12-09）

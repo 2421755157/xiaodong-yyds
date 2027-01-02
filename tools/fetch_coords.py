@@ -43,12 +43,20 @@ UA = ('xiaodong-yyds/1.0 (static travel guide build; '
       '+https://github.com/2421755157/xiaodong-yyds)')
 GAP = 0.25          # 公共地理编码服务，靠并发盖住延迟，总速率仍压着打
 
-# 这些类别是同名的非景点机构/设施，命中它会把地图指到校区、医院或服务区里
+# 这些类别是同名的非景点机构/设施，命中它会把地图指到校区、医院或服务区里。
+# 2027-01-02 补：车站/轨道与各级道路。Photon 对「龙桥河」只回一条 primary
+# 道路（涪陵龙桥河大桥），旧名单没拦住，奉节龙桥河就被标到了 260km 外的涪陵。
 BAD_VALUES = {'school', 'university', 'college', 'kindergarten', 'hospital',
               'clinic', 'restaurant', 'fast_food', 'cafe', 'bar', 'pub',
               'bank', 'fuel', 'supermarket', 'convenience', 'hotel',
               'pharmacy', 'bus_stop', 'parking', 'motorway_junction',
-              'services', 'rest_area', 'company', 'office', 'townhall'}
+              'services', 'rest_area', 'company', 'office', 'townhall',
+              'station', 'halt', 'tram_stop', 'railway', 'subway_entrance',
+              'train_station', 'bus_station', 'ferry_terminal', 'marina', 'pier',
+              'motorway', 'trunk', 'primary', 'secondary', 'tertiary',
+              'residential', 'service', 'unclassified', 'living_street',
+              'pedestrian', 'footway', 'path', 'steps', 'track', 'cycleway',
+              'construction', 'road'}
 
 # 这些类别的同名对象通常就是景点本身（山、湖、寺、景区…），排序时优先
 GOOD_KEYS = {'tourism', 'natural', 'historic', 'leisure', 'waterway',
@@ -192,13 +200,16 @@ def photon_search(q, limit=10):
     return {'features': []}
 
 
-def feature_ok(f, name, city, prov):
+def feature_ok(f, name, city, prov, med=None):
     """判定这条 Photon 结果是不是这处景点
 
     四道关，缺一条就宁可不写坐标——错坐标比没坐标更糟，用户会真按导航开过去：
       ① 名字对得上（同名加上后缀也算，如「金山」→「金山公园」）；
-      ② 落在本市或本省（只对省不对市的话，「龙泉寺·廊坊」会拿到邢台的廊坊村）；
-      ③ 类别不是学校/医院/餐馆/高速服务区这类同名对象；
+      ② 省必须对得上，且**市必须对得上**：行政区字段命中本市 / 县级市与景点同名 /
+         离本城已有坐标的中位中心 ≤60km。旧实现只要求「命中市或省」——
+         省一票就放行，同省异市的同名点全被写成坐标（实测西塘→衢州 250km、
+         月河→台州、溪口→温州；已有 3 条 osm 坐标就是这么错的）；
+      ③ 类别不是学校/医院/餐馆/车站/道路这类同名对象；
       ④ 在中国境内。
     """
     p = f.get('properties') or {}
@@ -209,18 +220,31 @@ def feature_ok(f, name, city, prov):
         return False
     if (p.get('country') or '') not in CN_COUNTRY:
         return False
-    regions = [p.get('city'), p.get('county'), p.get('district'),
-               p.get('locality'), p.get('state')]
-    if not any(region_match(r, city) or region_match(r, prov) for r in regions):
+    regions = [p.get('city'), p.get('county'), p.get('district'), p.get('locality')]
+    state = p.get('state')
+    # 港澳台在 Photon 里省字段写法不一，只靠 country + 坐标范围兜底
+    if prov and prov not in ('台湾', '香港', '澳门'):
+        fields = [r for r in regions + [state] if r]
+        if fields and not any(region_match(r, prov) for r in fields):
+            return False
+    city_hit = bool(city) and any(region_match(r, city) for r in regions if r)
+    # 县级市/区与景点同名（「龙泉」属丽水，county=龙泉市）
+    self_hit = any(region_match(r, name) for r in regions if r)
+    near = False
+    if med:
+        c = ((f.get('geometry') or {}).get('coordinates') or [0, 0])
+        near = haversine_km((float(c[0]), float(c[1])), (med[0], med[1])) <= LEGACY_MAX_KM
+    if not (city_hit or self_hit or near):
         return False
     return True
 
 
-def photon_lookup(name, city, prov):
+def photon_lookup(name, city, prov, med=None):
     """返回 ('ok', [lng, lat]) / ('miss', None) / ('err', None)。
 
     查询串按「名字+城市 → 名字+省份 → 裸名」逐级放宽。
     'err' 与 'miss' 必须分开：网络失败不能记成"这地方查不到"，否则永远不再重试。
+    med 是本城已有坐标的中位中心 (lng, lat, 样本数)，用于「市」级校验。
     """
     # 先查裸名：Photon 是前缀/模糊检索，带上城市反而会把结果压到 1 条
     # （「故宫 北京」只回 1 条，「故宫」回 8 条，其中就有北京市那条）。
@@ -236,7 +260,7 @@ def photon_lookup(name, city, prov):
             d = photon_search(q)
         except Exception:
             return 'err', None
-        feats = [f for f in (d.get('features') or []) if feature_ok(f, name, city, prov)]
+        feats = [f for f in (d.get('features') or []) if feature_ok(f, name, city, prov, med)]
         if not feats:
             continue
         # 同名候选按「名字完全一致 > 天然/人文景点类」排序
@@ -397,7 +421,8 @@ def main():
 
         def work(item):
             k, s = item
-            return k, photon_lookup(s['name'], s.get('city', ''), s.get('prov', ''))
+            return k, photon_lookup(s['name'], s.get('city', ''), s.get('prov', ''),
+                                    centroids.get((s.get('prov', ''), s.get('city', ''))))
 
         with ThreadPoolExecutor(max_workers=args.conc) as ex:
             for i, (k, (st, pts)) in enumerate(ex.map(work, pending), 1):
